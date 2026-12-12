@@ -73,7 +73,7 @@ export default function TasksHeader({
           className={`h-10 px-4 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-2xs focus-visible:ring-2 focus-visible:ring-emerald-500/40 w-full sm:w-auto ${
             isTodayLocked
               ? 'bg-slate-200 text-slate-500 cursor-not-allowed opacity-80'
-              : 'bg-[#05331F] hover:bg-[#0a4a2f] text-white cursor-pointer'
+              : 'bg-[#14283F] hover:bg-[#0a4a2f] text-white cursor-pointer'
           }`}
           title={isTodayLocked ? "Today's work log is locked. Entries can no longer be modified." : "Add today's work"}
         >
@@ -106,7 +106,7 @@ export default function TasksHeader({
                 onClick={() => onViewModeChange(tab.id)}
                 className={`flex items-center gap-2 py-3 text-sm transition-colors relative whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'text-[#05331F] font-semibold border-b-2 border-emerald-600'
+                    ? 'text-[#14283F] font-semibold border-b-2 border-emerald-600'
                     : 'text-slate-500 hover:text-slate-900 border-b-2 border-transparent'
                 }`}
               >
@@ -114,7 +114,7 @@ export default function TasksHeader({
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                    isActive ? 'bg-emerald-100 text-[#05331F]' : 'bg-slate-200 text-slate-600'
+                    isActive ? 'bg-emerald-100 text-[#14283F]' : 'bg-slate-200 text-slate-600'
                   }`}>
                     {tab.count}
                   </span>

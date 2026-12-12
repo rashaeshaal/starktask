@@ -1,0 +1,291 @@
+import React, { useState, useMemo } from 'react';
+import {
+  Kanban, Table2, List, Calendar as CalendarIcon, Search, X, PlusCircle
+} from 'lucide-react';
+
+function normalizeStatus(status) {
+  const s = String(status || '').toLowerCase();
+  if (s === 'done' || s === 'completed' || s === 'approved') return 'done';
+  if (['review', 'awaiting_review', 'pending review', 'pending_review', 'pending approval'].includes(s)) return 'review';
+  if (s === 'in_progress' || s === 'in progress' || s === 'doing') return 'in_progress';
+  if (s === 'blocked' || s === 'returned') return 'blocked';
+  return 'todo';
+}
+
+export default function GMTaskOversightView({
+  tasks = [],
+  departments = [],
+  employees = [],
+  crossDeptOnly = false,
+  onOpenAssignModal
+}) {
+  const [viewMode, setViewMode] = useState('table');
+  const [deptFilter, setDeptFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [selectedTask, setSelectedTask] = useState(null);
+
+  const filteredTasks = useMemo(() => {
+    return tasks.filter((t) => {
+      if (crossDeptOnly && !t.isCrossDepartment && !t.crossDepartment) return false;
+      if (deptFilter !== 'all') {
+        const tDept = String(t.departmentId || t.department || '').toLowerCase();
+        if (tDept !== deptFilter.toLowerCase()) return false;
+      }
+      if (statusFilter !== 'all' && normalizeStatus(t.status) !== statusFilter) return false;
+      if (priorityFilter !== 'all' && String(t.priority || '').toLowerCase() !== priorityFilter) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const hay = `${t.title || ''} ${t.assigneeName || ''} ${t.department || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [tasks, crossDeptOnly, deptFilter, statusFilter, priorityFilter, search]);
+
+  const columns = [
+    { id: 'todo', label: 'To Do', color: 'border-slate-400' },
+    { id: 'in_progress', label: 'In Progress', color: 'border-emerald-500' },
+    { id: 'review', label: 'Pending Approval', color: 'border-amber-500' },
+    { id: 'done', label: 'Done', color: 'border-sky-500' }
+  ];
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-bold text-[#142444]">{viewMode === 'kanban' ? 'Task Board' : 'All Tasks'}</h2>
+      <div className="flex flex-wrap gap-3">{[['All tasks', tasks.length], ['Due today', tasks.filter(t => (t.deadlineDate || t.dueDate || '').slice(0, 10) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })).length], ['Pending approval', tasks.filter(t => normalizeStatus(t.status) === 'review').length], ['Completed', tasks.filter(t => normalizeStatus(t.status) === 'done').length]].map(([label, count]) => <div key={label} className="min-w-24 rounded-xl border border-slate-200 bg-white px-4 py-3"><div className="text-xs text-slate-500">{label}</div><div className="text-xl font-bold">{count}</div></div>)}</div>
+      {/* Toolbar */}
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search tasks..."
+              className="pl-9 pr-3 py-1.5 text-xs bg-[#F3F6FA] border border-[#E2E8F0] rounded-xl w-48"
+            />
+          </div>
+          <select
+            value={deptFilter}
+            onChange={(e) => setDeptFilter(e.target.value)}
+            className="px-3 py-1.5 text-xs border border-[#E2E8F0] rounded-xl bg-white"
+          >
+            <option value="all">All Departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-3 py-1.5 text-xs border border-[#E2E8F0] rounded-xl bg-white"
+          >
+            <option value="all">All Statuses</option>
+            <option value="todo">To Do</option>
+            <option value="in_progress">In Progress</option>
+            <option value="review">Review</option>
+            <option value="done">Done</option>
+            <option value="blocked">Blocked</option>
+          </select>
+          <select
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="px-3 py-1.5 text-xs border border-[#E2E8F0] rounded-xl bg-white"
+          >
+            <option value="all">All Priorities</option>
+            <option value="urgent">Urgent</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F3F6FA] p-1">
+            {[
+              { id: 'kanban', icon: Kanban, label: 'Kanban' },
+              { id: 'table', icon: Table2, label: 'Table' },
+              { id: 'list', icon: List, label: 'List' },
+              { id: 'calendar', icon: CalendarIcon, label: 'Calendar' }
+            ].map((m) => {
+              const Icon = m.icon;
+              return (
+                <button
+                  key={m.id}
+                  onClick={() => setViewMode(m.id)}
+                  title={m.label}
+                  className={`p-1.5 rounded-lg text-xs ${
+                    viewMode === m.id ? 'bg-[#14283F] text-white' : 'text-[#64748B]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </button>
+              );
+            })}
+          </div>
+          <button
+            onClick={() => onOpenAssignModal?.()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14283F] text-white text-xs font-semibold"
+          >
+            <PlusCircle className="w-3.5 h-3.5" /> Assign
+          </button>
+        </div>
+      </div>
+
+      {/* Views */}
+      {viewMode === 'kanban' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          {columns.map((col) => {
+            const colTasks = filteredTasks.filter((t) => normalizeStatus(t.status) === col.id);
+            return (
+              <div key={col.id} className="bg-white border border-[#E2E8F0] rounded-2xl p-3.5">
+                <div className={`pb-2 mb-3 border-b-2 ${col.color} flex items-center justify-between`}>
+                  <span className="text-xs font-bold text-[#172B40]">{col.label}</span>
+                  <span className="text-[11px] font-semibold text-[#64748B]">{colTasks.length}</span>
+                </div>
+                <div className="space-y-2.5 max-h-[520px] overflow-y-auto">
+                  {colTasks.length === 0 ? (
+                    <div className="text-xs text-[#64748B] text-center py-6 border border-dashed border-[#E2E8F0] rounded-xl">
+                      No tasks
+                    </div>
+                  ) : (
+                    colTasks.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => setSelectedTask(t)}
+                        className="w-full text-left p-3 rounded-xl bg-[#F3F6FA] hover:bg-emerald-50/50 border border-transparent hover:border-[#087F8C]/30 transition-all"
+                      >
+                        <div className="text-xs font-semibold text-[#172B40] line-clamp-2">{t.title}</div>
+                        <div className="text-[11px] text-[#64748B] mt-1">
+                          {t.assignedToName || t.assigneeName || 'Unassigned'} · {(t.deadlineDate || t.dueDate || '').slice(0, 10) || 'No date'}
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {viewMode === 'table' && (
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#F3F6FA] text-[#64748B] border-b border-[#E2E8F0]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Task</th>
+                  <th className="px-4 py-3 font-semibold">Assignee</th>
+                  <th className="px-4 py-3 font-semibold">Department</th>
+                  <th className="px-4 py-3 font-semibold">Priority</th>
+                  <th className="px-4 py-3 font-semibold">Due Date</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0]">
+                {filteredTasks.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-[#64748B]">
+                      No tasks match the current filters.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTasks.map((t) => (
+                    <tr
+                      key={t.id}
+                      onClick={() => setSelectedTask(t)}
+                      className="hover:bg-[#F3F6FA]/60 cursor-pointer"
+                    >
+                      <td className="px-4 py-3 font-semibold text-[#172B40]">{t.title}</td>
+                      <td className="px-4 py-3 text-[#64748B]">{t.assigneeName || 'Unassigned'}</td>
+                      <td className="px-4 py-3 text-[#64748B]">{t.department || t.departmentId || '—'}</td>
+                      <td className="px-4 py-3">{t.priority || 'Medium'}</td>
+                      <td className="px-4 py-3 text-[#64748B]">{t.dueDate?.slice(0, 10) || '—'}</td>
+                      <td className="px-4 py-3 capitalize">{t.status || 'todo'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {(viewMode === 'list' || viewMode === 'calendar') && (
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 space-y-2">
+          {filteredTasks.length === 0 ? (
+            <p className="text-xs text-[#64748B] text-center py-6">No tasks to display.</p>
+          ) : (
+            filteredTasks.map((t) => (
+              <div
+                key={t.id}
+                onClick={() => setSelectedTask(t)}
+                className="p-3 rounded-xl bg-[#F3F6FA] hover:bg-emerald-50/40 flex items-center justify-between text-xs cursor-pointer"
+              >
+                <div>
+                  <div className="font-semibold text-[#172B40]">{t.title}</div>
+                  <div className="text-[#64748B]">
+                    {t.assigneeName || 'Unassigned'} · {t.department || t.departmentId || 'General'}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="font-medium text-[#172B40]">{t.dueDate?.slice(0, 10) || 'No due date'}</div>
+                  <div className="text-[#64748B] capitalize">{t.status || 'todo'}</div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Task Detail Drawer */}
+      {selectedTask && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/35">
+          <div className="w-full max-w-md bg-white h-full p-6 overflow-y-auto shadow-xl">
+            <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+              <div>
+                <h3 className="text-base font-bold text-[#172B40]">{selectedTask.title}</h3>
+                <p className="text-xs text-[#64748B] mt-1">
+                  {selectedTask.department || selectedTask.departmentId || 'General'} · {selectedTask.priority || 'Medium'}
+                </p>
+              </div>
+              <button onClick={() => setSelectedTask(null)} className="p-1.5 rounded-lg hover:bg-[#F3F6FA]">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 text-xs">
+              <div>
+                <span className="font-semibold text-[#64748B]">Description:</span>
+                <p className="text-[#172B40] mt-1">{selectedTask.description || 'No description provided.'}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3 bg-[#F3F6FA] p-3 rounded-xl">
+                <div>
+                  <div className="text-[#64748B]">Assignee</div>
+                  <div className="font-semibold text-[#172B40]">{selectedTask.assigneeName || 'Unassigned'}</div>
+                </div>
+                <div>
+                  <div className="text-[#64748B]">Status</div>
+                  <div className="font-semibold text-[#172B40] capitalize">{selectedTask.status || 'todo'}</div>
+                </div>
+                <div>
+                  <div className="text-[#64748B]">Due Date</div>
+                  <div className="font-semibold text-[#172B40]">{selectedTask.dueDate?.slice(0, 10) || '—'}</div>
+                </div>
+                <div>
+                  <div className="text-[#64748B]">Assigned By</div>
+                  <div className="font-semibold text-[#172B40]">{selectedTask.assignedByName || 'Manager'}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

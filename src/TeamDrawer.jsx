@@ -99,7 +99,7 @@ export default function TeamDrawer({
 
             {/* Team Leader Banner */}
             <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#05331F] text-emerald-300 text-xs font-bold flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[#14283F] text-emerald-300 text-xs font-bold flex items-center justify-center flex-shrink-0">
                 {leaderName.charAt(0)}
               </div>
               <div className="min-w-0 flex-1">

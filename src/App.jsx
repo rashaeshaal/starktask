@@ -28,7 +28,7 @@ import {
   subscribeToDealers,
   subscribeToDealerBookings
 } from './firestoreService';
-import { getScope, canAccess, SCOPES, PAGES } from './permissions';
+import { getScope, canAccess, SCOPES, PAGES, normalizeRoleName } from './permissions';
 import { canAccessSales } from './salesPermissions';
 import { db } from './firebase';
 import { 
@@ -57,6 +57,13 @@ import DealersDirectoryView from './DealersDirectoryView';
 import DealerBookingsView from './DealerBookingsView';
 import PwaInstallPrompt from './PwaInstallPrompt';
 import DevRoleSwitcher, { TEST_PERSONAS } from './DevRoleSwitcher';
+import GMAppContainer from './gm/GMAppContainer';
+import DirectorOpsAppContainer from './operations/DirectorOpsAppContainer';
+import RoleDashboard, { getRoleDashboard } from './operations/RoleDashboard';
+import ApprovalsInbox from './operations/ApprovalsInbox';
+import { SalesAreaDesign, SalesExecutiveMobile } from './components/SalesDesignViews';
+import { SalesDirectoryOverview, SalesOrdersOverview } from './components/SalesOperationsViews';
+import DailyDepartmentReport from './components/DailyDepartmentReport';
 
 export default function App() {
   const { currentUser, userProfile, loading: authLoading, logout } = useAuth();
@@ -66,9 +73,9 @@ export default function App() {
   const [devOverrideUser, setDevOverrideUser] = useState(null);
 
   // Master Data from Live Firestore
-  const [departments, setDepartments] = useState(MASTER_DEPARTMENTS);
-  const [designations, setDesignations] = useState(MASTER_DESIGNATIONS);
-  const [employees, setEmployees] = useState(ENTERPRISE_EMPLOYEE_DIRECTORY);
+  const [departments, setDepartments] = useState([]);
+  const [designations, setDesignations] = useState([]);
+  const [employees, setEmployees] = useState([]);
   const [teams, setTeams] = useState(() => {
     try {
       const saved = localStorage.getItem('salesdoor_teams_cache');
@@ -97,6 +104,7 @@ export default function App() {
 
   // Active view tab
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [salesDetailView, setSalesDetailView] = useState('');
   const [employeeSubFilter, setEmployeeSubFilter] = useState('all');
 
   // Modal Dialogs
@@ -135,7 +143,7 @@ export default function App() {
 
   // Route Guard Helper with Toast Notification
   const navigateToTabSafe = (targetTab, subFilter = null) => {
-    if (!canAccess(activeEmployee, targetTab)) {
+    if (targetTab !== 'daily_report' && !canAccess(activeEmployee, targetTab)) {
       showToast("Access Restricted: You don't have permission to view that page.", "warning");
       setActiveTab('dashboard');
       return;
@@ -146,7 +154,7 @@ export default function App() {
 
   // Route Guard check whenever activeTab or activeEmployee changes
   useEffect(() => {
-    if (activeTab !== 'dashboard' && !canAccess(activeEmployee, activeTab)) {
+    if (activeTab !== 'dashboard' && activeTab !== 'daily_report' && !canAccess(activeEmployee, activeTab)) {
       showToast("Access Restricted: You don't have permission to view that page.", "warning");
       setActiveTab('dashboard');
     }
@@ -429,8 +437,8 @@ export default function App() {
   // Loading Screen
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-6 space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-[#05331F] flex items-center justify-center font-bold text-white shadow-xl animate-pulse text-lg">
+      <div className="min-h-screen bg-[#F3F6FA] flex flex-col items-center justify-center p-6 space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-[#14283F] flex items-center justify-center font-bold text-white shadow-xl animate-pulse text-lg">
           SS
         </div>
         <div className="text-center">
@@ -446,8 +454,103 @@ export default function App() {
     return <LoginScreen />;
   }
 
+  if (normalizeRoleName(activeEmployee?.role) === 'General Manager') {
+    return (
+      <>
+        <GMAppContainer
+          currentUser={activeEmployee}
+          tasks={tasks}
+          employees={employees}
+          departments={departments}
+          designations={designations}
+          notifications={notifications}
+          reports={[]}
+          onSignOut={logout}
+          onOpenAssignModal={() => setIsAssignModalOpen(true)}
+          onReviewReport={(report, status) => {
+            showToast(`Report marked as ${status}`, 'success');
+          }}
+          onSubmitCorporateReport={() => {
+            showToast('Consolidated report submitted to Managing Director', 'success');
+          }}
+        />
+        {isAssignModalOpen && (
+          <TaskAssignmentModal
+            isOpen={isAssignModalOpen}
+            onClose={() => {
+              setIsAssignModalOpen(false);
+              setAssignModalPreset(null);
+            }}
+            employees={employees}
+            departments={departments}
+            currentUser={activeEmployee}
+            teams={teams}
+            teamMembers={teamMembers}
+            preset={assignModalPreset}
+            onTaskCreated={() => {
+              setIsAssignModalOpen(false);
+              setAssignModalPreset(null);
+              showToast('Strategic task assigned successfully', 'success');
+            }}
+          />
+        )}
+        <DevRoleSwitcher
+          activeEmployee={activeEmployee}
+          onSwitchRole={(persona) => setDevOverrideUser(persona)}
+        />
+      </>
+    );
+  }
+
+  if (
+    normalizeRoleName(activeEmployee?.role) === 'Director Operations' ||
+    normalizeRoleName(activeEmployee?.role) === 'Director of Operations (DOO)'
+  ) {
+    return (
+      <>
+        <DirectorOpsAppContainer
+          currentUser={activeEmployee}
+          tasks={tasks}
+          employees={employees}
+          departments={departments}
+          dealers={dealers}
+          dealerBookings={dealerBookings}
+          doorEvents={[]}
+          onSignOut={logout}
+          onOpenAssignModal={() => setIsAssignModalOpen(true)}
+          showToast={showToast}
+        />
+        {isAssignModalOpen && (
+          <TaskAssignmentModal
+            isOpen={isAssignModalOpen}
+            onClose={() => {
+              setIsAssignModalOpen(false);
+              setAssignModalPreset(null);
+            }}
+            employees={employees}
+            departments={departments}
+            currentUser={activeEmployee}
+            teams={teams}
+            teamMembers={teamMembers}
+            preset={assignModalPreset}
+            onTaskCreated={async (task) => {
+              await createFirestoreTask(task, activeEmployee);
+              setIsAssignModalOpen(false);
+              setAssignModalPreset(null);
+              showToast('Operational task assigned successfully', 'success');
+            }}
+          />
+        )}
+        <DevRoleSwitcher
+          activeEmployee={activeEmployee}
+          onSwitchRole={(persona) => setDevOverrideUser(persona)}
+        />
+      </>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#172B4D] font-sans flex flex-row">
+    <div className="min-h-screen bg-[#F3F6FA] text-[#172B4D] font-sans flex flex-row">
 
       {/* 1. Left Navigation Sidebar (In-flow fixed width column on desktop, NO double margin) */}
       <Sidebar
@@ -491,7 +594,7 @@ export default function App() {
 
         {/* Global Announcement Banner */}
         {announcements.length > 0 && (
-          <div className="bg-[#05331F] text-white px-4 sm:px-6 lg:px-8 py-2 text-xs flex items-center justify-between border-b border-[#07472B] w-full">
+          <div className="bg-[#14283F] text-white px-4 sm:px-6 lg:px-8 py-2 text-xs flex items-center justify-between border-b border-[#1D3854] w-full">
             <div className="w-full flex items-center justify-between">
               <div className="flex items-center gap-2 truncate">
                 <Megaphone className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -510,7 +613,16 @@ export default function App() {
           <div className="w-full space-y-6">
             
             {/* VIEW 1: Performance Dashboard (Tailored strictly by scope) */}
-            {activeTab === 'dashboard' && (
+            {activeTab === 'dashboard' && ['expansion manager', 'expansion head', 'marketing manager', 'marketing head'].includes(String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase()) && (
+              <SalesAreaDesign type={String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase().includes('marketing') ? 'marketing' : 'expansion'} tasks={tasks} />
+            )}
+            {activeTab === 'dashboard' && getRoleDashboard(activeEmployee?.role || activeEmployee?.designation) && (
+              <RoleDashboard config={getRoleDashboard(activeEmployee?.role || activeEmployee?.designation)} currentUser={activeEmployee} tasks={tasks} bookings={dealerBookings} onNavigate={navigateToTabSafe} />
+            )}
+            {activeTab === 'dashboard' && !getRoleDashboard(activeEmployee?.role || activeEmployee?.designation) && !['expansion manager', 'expansion head', 'marketing manager', 'marketing head'].includes(String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase()) && (
+              <>
+              {['sales executive', 'sales executives', 'field sales executive'].includes(String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase()) && <div className="sm:hidden"><SalesExecutiveMobile currentUser={activeEmployee} tasks={tasks} onNavigate={navigateToTabSafe} onOpenTask={setSelectedTaskForExec} onAdd={() => navigateToTabSafe('my_tasks')} /></div>}
+              <div className={['sales executive', 'sales executives', 'field sales executive'].includes(String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase()) ? 'hidden sm:block' : ''}>
               <CompanyDashboardView 
                 tasks={tasks} 
                 departments={departments}
@@ -525,6 +637,8 @@ export default function App() {
                 onQuickAddTodo={handleDashboardQuickAddTodo}
                 onToggleTodoDone={handleToggleTodoDone}
               />
+              </div>
+              </>
             )}
 
             {/* VIEW 1.5: Team Performance View (Company, Dept & Downline scopes) */}
@@ -546,6 +660,7 @@ export default function App() {
 
             {/* VIEW 2: Dealer Bookings (Daily Order Management) */}
             {activeTab === 'bookings' && canAccess(activeEmployee, PAGES.BOOKINGS) && (
+              salesDetailView !== 'bookings' ? <SalesOrdersOverview currentUser={activeEmployee} bookings={dealerBookings} employees={employees} onManage={() => setSalesDetailView('bookings')} /> : <div><button onClick={() => setSalesDetailView('')} className="mb-4 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold">← Orders overview</button>
               <DealerBookingsView
                 currentUser={activeEmployee}
                 bookings={dealerBookings}
@@ -557,11 +672,12 @@ export default function App() {
                   setIsAssignModalOpen(true);
                 }}
                 onOpenTaskDetails={(task) => setSelectedTaskForExec(task)}
-              />
+              /></div>
             )}
 
             {/* VIEW 2.5: Dedicated Dealers Directory View */}
             {activeTab === 'dealers' && canAccess(activeEmployee, PAGES.DEALERS) && (
+              salesDetailView !== 'dealers' ? <SalesDirectoryOverview currentUser={activeEmployee} dealers={dealers} bookings={dealerBookings} employees={employees} onManage={() => setSalesDetailView('dealers')} /> : <div><button onClick={() => setSalesDetailView('')} className="mb-4 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold">← Dealer overview</button>
               <DealersDirectoryView
                 currentUser={activeEmployee}
                 dealers={dealers}
@@ -572,7 +688,7 @@ export default function App() {
                   setIsAssignModalOpen(true);
                 }}
                 onNavigateToTab={navigateToTabSafe}
-              />
+              /></div>
             )}
 
             {/* VIEW 3: Organization Management & Real Employee Directory (Company scope only) */}
@@ -633,100 +749,7 @@ export default function App() {
 
             {/* VIEW 4: Approvals & Exception Queue */}
             {activeTab === 'approvals' && canAccess(activeEmployee, PAGES.APPROVALS) && (
-              <div className="space-y-4">
-                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs flex items-center justify-between">
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900">Approvals & Sign-Off Queue</h2>
-                    <p className="text-xs text-slate-500">
-                      Sign-off requests waiting for your approval
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full border border-amber-200">
-                    {pendingApprovals.length} Pending
-                  </span>
-                </div>
-
-                {pendingApprovals.length === 0 ? (
-                  <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 text-slate-400 space-y-3">
-                    <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-500/50" />
-                    <p className="font-semibold text-sm text-slate-600">All submissions are reviewed!</p>
-                    <p className="text-xs text-slate-400 max-w-md mx-auto">
-                      No pending sign-offs waiting for your approval right now. Newly assigned tasks appear under <strong>My Tasks</strong> or on your <strong>Dashboard</strong> until completed and submitted by staff for sign-off.
-                    </p>
-                    <div className="pt-2 flex items-center justify-center gap-2">
-                      <button
-                        onClick={() => navigateToTabSafe('dashboard')}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white text-xs font-semibold transition"
-                      >
-                        Go to Dashboard
-                      </button>
-                      <button
-                        onClick={() => navigateToTabSafe('my_tasks')}
-                        className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition"
-                      >
-                        View My Tasks
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {pendingApprovals.map(t => {
-                      const waitingHours = t.lastUpdated || t.completedAt ? Math.round((Date.now() - new Date(t.lastUpdated || t.completedAt).getTime()) / (1000 * 60 * 60)) : 0;
-                      const isWaitingLong = waitingHours >= 24;
-
-                      return (
-                        <div key={t.id} className={`bg-white p-5 rounded-2xl border shadow-2xs space-y-3 ${isWaitingLong ? 'border-amber-300 ring-1 ring-amber-300/40 bg-amber-50/20' : 'border-slate-200'}`}>
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-semibold bg-slate-100 px-2 py-0.5 rounded text-slate-700">
-                              {t.departmentName || t.department || 'Sales'}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              {isWaitingLong && (
-                                <span className="text-[10px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full border border-amber-300">
-                                  Waiting &gt;24h ({waitingHours}h)
-                                </span>
-                              )}
-                              <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full border border-amber-200">
-                                Pending Sign-Off
-                              </span>
-                            </div>
-                          </div>
-
-                          <h3 className="font-bold text-sm text-slate-900">{t.title}</h3>
-                          <p className="text-xs text-slate-600">{t.description}</p>
-
-                          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-xs space-y-1">
-                            <div className="text-slate-500">Assignee: <span className="font-semibold text-slate-800">{t.assignedToName}</span></div>
-                            <div className="text-slate-500">Approver: <span className="font-semibold text-emerald-800">{activeEmployee.fullName || activeEmployee.name} (You)</span></div>
-                            {t.submissionNotes && (
-                              <div className="text-slate-700 italic">"{t.submissionNotes}"</div>
-                            )}
-                          </div>
-
-                          <div className="pt-2 flex items-center justify-between">
-                            <button
-                              onClick={() => handleFollowUpTask(t)}
-                              className="flex items-center gap-1 text-[11px] text-slate-500 hover:text-[#05331F] font-semibold"
-                              title="Bookmark follow-up in my to-dos"
-                            >
-                              <Bookmark className="w-3.5 h-3.5" />
-                              <span>Add to My Planner</span>
-                            </button>
-
-                            <button
-                              onClick={() => setSelectedTaskForApproval(t)}
-                              className="flex items-center gap-1.5 px-4 py-2 bg-[#05331F] hover:bg-[#07472B] text-white rounded-xl text-xs font-bold shadow-2xs transition"
-                            >
-                              <span>Review & Decide</span>
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <ApprovalsInbox tasks={pendingApprovals.filter(t => t.approvalStatus !== 'approved')} onReview={setSelectedTaskForApproval} />
             )}
 
             {/* VIEW 5: Escalations & Operational Bottlenecks (Company & Dept scope only) */}
@@ -776,6 +799,7 @@ export default function App() {
             )}
 
             {/* VIEW 7: Operational Reports (Company & Dept scopes) */}
+            {activeTab === 'daily_report' && <DailyDepartmentReport currentUser={activeEmployee} employees={employees} />}
             {activeTab === 'reports' && canAccess(activeEmployee, PAGES.REPORTS) && (
               <ReportsView
                 tasks={tasks}
@@ -850,7 +874,7 @@ export default function App() {
               setIsMobileMoreOpen(false);
             }}
             className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl transition ${
-              activeTab === 'my_tasks' ? 'text-[#05331F] font-bold' : 'text-slate-400'
+              activeTab === 'my_tasks' ? 'text-[#14283F] font-bold' : 'text-slate-400'
             }`}
           >
             <Inbox className="w-5 h-5" />
@@ -864,7 +888,7 @@ export default function App() {
                 setIsMobileMoreOpen(false);
               }}
               className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl transition ${
-                activeTab === 'bookings' ? 'text-[#05331F] font-bold' : 'text-slate-400'
+                activeTab === 'bookings' ? 'text-[#14283F] font-bold' : 'text-slate-400'
               }`}
             >
               <Package className="w-5 h-5" />
@@ -878,7 +902,7 @@ export default function App() {
                   setIsMobileMoreOpen(false);
                 }}
                 className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl transition ${
-                  activeTab === 'team_performance' ? 'text-[#05331F] font-bold' : 'text-slate-400'
+                  activeTab === 'team_performance' ? 'text-[#14283F] font-bold' : 'text-slate-400'
                 }`}
               >
                 <Users className="w-5 h-5" />
@@ -891,7 +915,7 @@ export default function App() {
           {(userScope === SCOPES.COMPANY || userScope === SCOPES.DEPARTMENT || userScope === SCOPES.DOWNLINE) && (
             <button
               onClick={() => setIsAssignModalOpen(true)}
-              className="w-11 h-11 -mt-5 rounded-2xl bg-[#05331F] text-white flex items-center justify-center shadow-lg active:scale-95 transition border-2 border-white"
+              className="w-11 h-11 -mt-5 rounded-2xl bg-[#14283F] text-white flex items-center justify-center shadow-lg active:scale-95 transition border-2 border-white"
               title="Assign Task"
             >
               <PlusCircle className="w-6 h-6 text-emerald-300" />
@@ -905,7 +929,7 @@ export default function App() {
                 setIsMobileMoreOpen(false);
               }}
               className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl transition ${
-                activeTab === 'reports' ? 'text-[#05331F] font-bold' : 'text-slate-400'
+                activeTab === 'reports' ? 'text-[#14283F] font-bold' : 'text-slate-400'
               }`}
             >
               <BarChart3 className="w-5 h-5" />
@@ -916,7 +940,7 @@ export default function App() {
           <button
             onClick={() => setIsMobileMoreOpen(prev => !prev)}
             className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl transition relative ${
-              isMobileMoreOpen ? 'text-[#05331F] font-bold' : 'text-slate-400'
+              isMobileMoreOpen ? 'text-[#14283F] font-bold' : 'text-slate-400'
             }`}
           >
             <Menu className="w-5 h-5" />
@@ -947,7 +971,7 @@ export default function App() {
                   onClick={() => { navigateToTabSafe('dashboard'); setIsMobileMoreOpen(false); }}
                   className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#05331F] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#14283F] flex items-center justify-center">
                     <Layers className="w-5 h-5" />
                   </div>
                   <span className="text-xs font-semibold text-slate-700">Dashboard</span>

@@ -148,7 +148,7 @@ export default function SupervisorApprovalModal({
                 <p className="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed">{task.description}</p>
               )}
               {task.reference && (
-                <p className="text-xs text-[#05331F] font-medium pt-0.5">
+                <p className="text-xs text-[#14283F] font-medium pt-0.5">
                   Reference: {task.reference}
                 </p>
               )}
@@ -289,7 +289,7 @@ export default function SupervisorApprovalModal({
                   disabled={isSubmitting}
                   className={`px-4 py-2 rounded-lg text-white text-xs font-semibold transition cursor-pointer shadow-xs ${
                     decision === 'approve'
-                      ? 'bg-[#05331F] hover:bg-[#07472B]'
+                      ? 'bg-[#14283F] hover:bg-[#1D3854]'
                       : 'bg-rose-700 hover:bg-rose-800'
                   }`}
                 >

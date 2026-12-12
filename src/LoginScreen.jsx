@@ -59,12 +59,12 @@ export default function LoginScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-4 sm:p-6 safe-pb safe-pt">
+    <div className="min-h-screen bg-[#F3F6FA] flex flex-col items-center justify-center p-4 sm:p-6 safe-pb safe-pt">
       <div className="w-full max-w-[420px] bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-6 sm:p-8 space-y-6">
         
         {/* Company Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#05331F] text-white shadow-sm mb-1">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#14283F] text-white shadow-sm mb-1">
             <Building2 className="w-6 h-6 text-emerald-400" />
           </div>
         
@@ -103,7 +103,7 @@ export default function LoginScreen() {
                   placeholder="e.g. Rajiv Mehra"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-xs text-[#0F172A] placeholder-[#64748B]/60 outline-none transition focus:bg-white focus:border-[#05331F] focus:ring-1 focus:ring-[#05331F]"
+                  className="w-full bg-[#F3F6FA] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-xs text-[#0F172A] placeholder-[#64748B]/60 outline-none transition focus:bg-white focus:border-[#14283F] focus:ring-1 focus:ring-[#14283F]"
                 />
               </div>
 
@@ -114,7 +114,7 @@ export default function LoginScreen() {
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
-                  className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-xs text-[#0F172A] outline-none transition focus:bg-white focus:border-[#05331F] focus:ring-1 focus:ring-[#05331F]"
+                  className="w-full bg-[#F3F6FA] border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-xs text-[#0F172A] outline-none transition focus:bg-white focus:border-[#14283F] focus:ring-1 focus:ring-[#14283F]"
                 >
                   <option value="Executive Director">Executive Director (Top Leadership)</option>
                   <option value="Director Operations">Director Operations (Operations Head)</option>
@@ -147,7 +147,7 @@ export default function LoginScreen() {
                 placeholder="name@starkdoors.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl pl-3.5 pr-10 py-2.5 text-xs text-[#0F172A] placeholder-[#64748B]/60 outline-none transition focus:bg-white focus:border-[#05331F] focus:ring-1 focus:ring-[#05331F]"
+                className="w-full bg-[#F3F6FA] border border-[#E2E8F0] rounded-xl pl-3.5 pr-10 py-2.5 text-xs text-[#0F172A] placeholder-[#64748B]/60 outline-none transition focus:bg-white focus:border-[#14283F] focus:ring-1 focus:ring-[#14283F]"
               />
               <Mail className="w-4 h-4 text-[#64748B] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -162,7 +162,7 @@ export default function LoginScreen() {
                 <button
                   type="button"
                   onClick={handleResetPassword}
-                  className="text-[11px] font-medium text-[#05331F] hover:underline"
+                  className="text-[11px] font-medium text-[#14283F] hover:underline"
                 >
                   Forgot password?
                 </button>
@@ -176,7 +176,7 @@ export default function LoginScreen() {
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl pl-3.5 pr-10 py-2.5 text-xs text-[#0F172A] placeholder-[#64748B]/60 outline-none transition focus:bg-white focus:border-[#05331F] focus:ring-1 focus:ring-[#05331F]"
+                className="w-full bg-[#F3F6FA] border border-[#E2E8F0] rounded-xl pl-3.5 pr-10 py-2.5 text-xs text-[#0F172A] placeholder-[#64748B]/60 outline-none transition focus:bg-white focus:border-[#14283F] focus:ring-1 focus:ring-[#14283F]"
               />
               <button
                 type="button"
@@ -196,7 +196,7 @@ export default function LoginScreen() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full flex items-center justify-center gap-2 bg-[#05331F] hover:bg-[#07472c] active:bg-[#032214] text-white font-medium py-2.5 px-4 rounded-xl shadow-xs transition duration-150 disabled:opacity-60 text-xs mt-3 cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 bg-[#14283F] hover:bg-[#07472c] active:bg-[#032214] text-white font-medium py-2.5 px-4 rounded-xl shadow-xs transition duration-150 disabled:opacity-60 text-xs mt-3 cursor-pointer"
           >
             {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>
@@ -221,7 +221,7 @@ export default function LoginScreen() {
                   setErrorMsg('');
                   setSuccessMsg('');
                 }}
-                className="font-semibold text-[#05331F] hover:underline cursor-pointer"
+                className="font-semibold text-[#14283F] hover:underline cursor-pointer"
               >
                 Sign In
               </button>
@@ -236,7 +236,7 @@ export default function LoginScreen() {
                   setErrorMsg('');
                   setSuccessMsg('');
                 }}
-                className="font-semibold text-[#05331F] hover:underline cursor-pointer"
+                className="font-semibold text-[#14283F] hover:underline cursor-pointer"
               >
                 Register account
               </button>

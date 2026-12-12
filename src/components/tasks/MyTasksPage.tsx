@@ -395,7 +395,7 @@ export default function MyTasksPage({
               className={`h-10 px-4 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer ${
                 isTodayLocked
                   ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                  : 'bg-[#0B3D2E] hover:bg-[#07472B] text-white'
+                  : 'bg-[#14283F] hover:bg-[#1D3854] text-white'
               }`}
             >
               <Plus className="w-4 h-4 text-emerald-300" />
@@ -414,7 +414,7 @@ export default function MyTasksPage({
               onClick={() => handleLayoutChange('board')}
               className={`h-8 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                 layoutMode === 'board'
-                  ? 'bg-white text-[#0B3D2E] shadow-2xs'
+                  ? 'bg-white text-[#14283F] shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -426,7 +426,7 @@ export default function MyTasksPage({
               onClick={() => handleLayoutChange('table')}
               className={`h-8 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                 layoutMode === 'table'
-                  ? 'bg-white text-[#0B3D2E] shadow-2xs'
+                  ? 'bg-white text-[#14283F] shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -448,7 +448,7 @@ export default function MyTasksPage({
                 onClick={() => setDateFilter(tab.id as any)}
                 className={`h-8 px-3 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                   dateFilter === tab.id
-                    ? 'bg-[#0B3D2E] text-white shadow-2xs'
+                    ? 'bg-[#14283F] text-white shadow-2xs'
                     : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
                 }`}
               >
@@ -461,7 +461,7 @@ export default function MyTasksPage({
                 htmlFor="customDatePicker" 
                 className={`h-8 px-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition flex items-center gap-1.5 ${
                   dateFilter === 'custom' 
-                    ? 'bg-emerald-50 border-emerald-300 text-[#0B3D2E]' 
+                    ? 'bg-emerald-50 border-emerald-300 text-[#14283F]' 
                     : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                 }`}
                 title="Select date"
@@ -491,7 +491,7 @@ export default function MyTasksPage({
                 placeholder="Search tasks, orders…"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full h-8 pl-8 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-[#0B3D2E]"
+                className="w-full h-8 pl-8 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-[#14283F]"
               />
             </div>
 

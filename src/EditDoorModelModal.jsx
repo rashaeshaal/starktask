@@ -105,7 +105,7 @@ export default function EditDoorModelModal({
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#05331F] flex items-center justify-center font-bold">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#14283F] flex items-center justify-center font-bold">
               <Layers className="w-5 h-5 text-emerald-700" />
             </div>
             <div>
@@ -146,7 +146,7 @@ export default function EditDoorModelModal({
                 placeholder="e.g. SRK 250, SRK 600"
                 value={modelCode}
                 onChange={(e) => setModelCode(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#05331F] font-semibold text-slate-800"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#14283F] font-semibold text-slate-800"
                 required
               />
             </div>
@@ -157,7 +157,7 @@ export default function EditDoorModelModal({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#05331F] text-slate-800"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#14283F] text-slate-800"
               >
                 <option value="Standard Series">Standard Series</option>
                 <option value="Luxury Series">Luxury Series</option>
@@ -178,7 +178,7 @@ export default function EditDoorModelModal({
               placeholder="e.g. Premium embossed heavy steel finish with sound dampening core..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#05331F] text-slate-700 resize-none"
+              className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#14283F] text-slate-700 resize-none"
             />
           </div>
 
@@ -208,7 +208,7 @@ export default function EditDoorModelModal({
                     handleAddVariant();
                   }
                 }}
-                className="flex-1 px-3 py-1.5 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#05331F]"
+                className="flex-1 px-3 py-1.5 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#14283F]"
               />
               <select
                 value={newVariantStatus}
@@ -295,7 +295,7 @@ export default function EditDoorModelModal({
             <button
               type="submit"
               disabled={isSaving}
-              className="px-5 py-2 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white font-semibold flex items-center gap-2 shadow-sm transition disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white font-semibold flex items-center gap-2 shadow-sm transition disabled:opacity-50"
             >
               {isSaving ? (
                 <span>Saving...</span>

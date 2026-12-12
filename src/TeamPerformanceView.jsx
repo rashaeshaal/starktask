@@ -16,6 +16,8 @@ import {
 import { formatName, formatDepartment } from './orgHelpers';
 import { useDepartments } from './useDepartments';
 import EmployeeProfileDrawer from './EmployeeProfileDrawer';
+import { SalesTeamDesign, SalesAreaDesign } from './components/SalesDesignViews';
+import { SalesCollectionsOverview, SalesTargetsOverview } from './components/SalesOperationsViews';
 
 /**
  * TeamPerformanceView (STARK STEEL SalesDoor Enterprise)
@@ -68,6 +70,7 @@ export default function TeamPerformanceView({
 
   // Period Date Control (Single Calendar Date Picker)
   const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [designPage, setDesignPage] = useState('overview');
 
   // Quick Tab Filter
   const [quickTab, setQuickTab] = useState('all'); // 'all' | 'top' | 'attention'
@@ -340,8 +343,14 @@ export default function TeamPerformanceView({
     setSelectedEmployee(emp);
   };
 
+  const isSalesHead = ['cso', 'chief sales officer'].includes(String(currentUser?.role || '').toLowerCase());
+  if (isSalesHead && designPage !== 'details') {
+    return <div className="space-y-4"><div className="flex flex-wrap gap-2">{[['overview','Team Performance'],['expansion','Expansion'],['marketing','Marketing & Leads'],['collections','Collections'],['targets','Target Setting'],['team_targets','Team Targets'],['details','Detailed view']].map(([id,label]) => <button key={id} onClick={() => setDesignPage(id)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${designPage === id ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600'}`}>{label}</button>)}</div>{designPage === 'overview' ? <SalesTeamDesign employees={inScopeEmployees} tasks={tasks} onOpenEmployee={employee => { handleOpenEmployeeDrawer(employee); setDesignPage('details'); }} /> : designPage === 'collections' ? <SalesCollectionsOverview /> : designPage === 'targets' || designPage === 'team_targets' ? <SalesTargetsOverview employees={inScopeEmployees} mode={designPage === 'team_targets' ? 'team' : 'company'} /> : <SalesAreaDesign type={designPage} tasks={tasks} />}</div>;
+  }
+
   return (
     <div className="space-y-6">
+      {isSalesHead && <button onClick={() => setDesignPage('overview')} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold">← Performance overview</button>}
       
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -442,7 +451,7 @@ export default function TeamPerformanceView({
               onClick={() => setQuickTab('all')}
               className={`px-3 py-1.5 rounded-xl font-medium transition ${
                 quickTab === 'all' 
-                  ? 'bg-[#05331F] text-white shadow-xs' 
+                  ? 'bg-[#14283F] text-white shadow-xs' 
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -452,7 +461,7 @@ export default function TeamPerformanceView({
               onClick={() => setQuickTab('top')}
               className={`px-3 py-1.5 rounded-xl font-medium transition flex items-center gap-1 ${
                 quickTab === 'top' 
-                  ? 'bg-[#05331F] text-white shadow-xs' 
+                  ? 'bg-[#14283F] text-white shadow-xs' 
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -463,7 +472,7 @@ export default function TeamPerformanceView({
               onClick={() => setQuickTab('attention')}
               className={`px-3 py-1.5 rounded-xl font-medium transition flex items-center gap-1 ${
                 quickTab === 'attention' 
-                  ? 'bg-[#05331F] text-white shadow-xs' 
+                  ? 'bg-[#14283F] text-white shadow-xs' 
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -483,7 +492,7 @@ export default function TeamPerformanceView({
                 placeholder="Search employee..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#05331F]"
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#14283F]"
               />
             </div>
 
@@ -607,7 +616,7 @@ export default function TeamPerformanceView({
                             <div className="font-bold text-slate-900 flex items-center gap-1.5">
                               <span>{emp.displayName}</span>
                               {emp.isSelf && (
-                                <span className="text-[10px] bg-[#05331F] text-white px-1.5 py-0.2 rounded font-bold">
+                                <span className="text-[10px] bg-[#14283F] text-white px-1.5 py-0.2 rounded font-bold">
                                   You
                                 </span>
                               )}
@@ -652,7 +661,7 @@ export default function TeamPerformanceView({
                           <span>{emp.completionRate}%</span>
                         </div>
                         <div className="w-16 bg-slate-100 h-1 rounded-full mx-auto mt-1 overflow-hidden">
-                          <div className="bg-[#05331F] h-full" style={{ width: `${emp.completionRate}%` }} />
+                          <div className="bg-[#14283F] h-full" style={{ width: `${emp.completionRate}%` }} />
                         </div>
                       </td>
 
@@ -698,7 +707,7 @@ export default function TeamPerformanceView({
                         <div className="font-bold text-slate-900 text-xs flex items-center gap-1">
                           <span>{emp.displayName}</span>
                           {emp.isSelf && (
-                            <span className="text-[9px] bg-[#05331F] text-white px-1.5 py-0.2 rounded font-bold">
+                            <span className="text-[9px] bg-[#14283F] text-white px-1.5 py-0.2 rounded font-bold">
                               You
                             </span>
                           )}
@@ -726,7 +735,7 @@ export default function TeamPerformanceView({
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400">Done %</span>
-                      <p className="font-bold text-[#05331F]">{emp.completionRate}%</p>
+                      <p className="font-bold text-[#14283F]">{emp.completionRate}%</p>
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400">Overdue</span>

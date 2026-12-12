@@ -341,7 +341,7 @@ export default function AddTodayWorkModal({
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#05331F] flex items-center justify-center font-bold">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#14283F] flex items-center justify-center font-bold">
                 <PlusCircle className="w-5 h-5 text-emerald-700" />
               </div>
               <div>
@@ -411,7 +411,7 @@ export default function AddTodayWorkModal({
                     <select
                       value={financeTaskType}
                       onChange={(e) => setFinanceTaskType(e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs font-semibold focus:outline-none focus:border-[#05331F]"
+                      className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs font-semibold focus:outline-none focus:border-[#14283F]"
                     >
                       {FINANCE_TASK_TYPES.map(t => (
                         <option key={t} value={t}>{t}</option>
@@ -426,7 +426,7 @@ export default function AddTodayWorkModal({
                       placeholder="Order, booking or invoice #"
                       value={reference}
                       onChange={(e) => setReference(e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs focus:outline-none focus:border-[#05331F]"
+                      className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs focus:outline-none focus:border-[#14283F]"
                     />
                   </div>
                 </div>
@@ -438,7 +438,7 @@ export default function AddTodayWorkModal({
                     placeholder="e.g. Apex Steel Traders, Falcon Hardware"
                     value={partyName}
                     onChange={(e) => setPartyName(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs focus:outline-none focus:border-[#05331F]"
+                    className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs focus:outline-none focus:border-[#14283F]"
                   />
                 </div>
 
@@ -461,7 +461,7 @@ export default function AddTodayWorkModal({
                       type="button"
                       disabled={isFinanceUploading}
                       onClick={() => financeDocInputRef.current && financeDocInputRef.current.click()}
-                      className="px-3.5 py-2 rounded-xl border border-dashed border-[#05331F] bg-white hover:bg-emerald-50 text-[#05331F] font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[44px]"
+                      className="px-3.5 py-2 rounded-xl border border-dashed border-[#14283F] bg-white hover:bg-emerald-50 text-[#14283F] font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[44px]"
                     >
                       {isFinanceUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                       <span>{isFinanceUploading ? 'Uploading...' : 'Upload Slip / Invoice'}</span>
@@ -515,7 +515,7 @@ export default function AddTodayWorkModal({
                     <select
                       value={opTaskType}
                       onChange={(e) => setOpTaskType(e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs font-semibold focus:outline-none focus:border-[#05331F]"
+                      className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs font-semibold focus:outline-none focus:border-[#14283F]"
                     >
                       {OPERATIONS_TASK_TYPES.map(t => (
                         <option key={t} value={t}>{t}</option>
@@ -530,7 +530,7 @@ export default function AddTodayWorkModal({
                       placeholder="Order or Booking #"
                       value={reference}
                       onChange={(e) => setReference(e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs focus:outline-none focus:border-[#05331F]"
+                      className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs focus:outline-none focus:border-[#14283F]"
                     />
                   </div>
                 </div>
@@ -545,7 +545,7 @@ export default function AddTodayWorkModal({
                     placeholder="e.g. Bay 3, Central Warehouse, Calicut site"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs focus:outline-none focus:border-[#05331F]"
+                    className="w-full border border-slate-200 rounded-xl p-2 bg-white text-xs focus:outline-none focus:border-[#14283F]"
                   />
                 </div>
 
@@ -568,7 +568,7 @@ export default function AddTodayWorkModal({
                       type="button"
                       disabled={isPhotoUploading}
                       onClick={() => photoInputRef.current && photoInputRef.current.click()}
-                      className="px-3.5 py-2 rounded-xl border border-dashed border-[#05331F] bg-white hover:bg-emerald-50 text-[#05331F] font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[44px]"
+                      className="px-3.5 py-2 rounded-xl border border-dashed border-[#14283F] bg-white hover:bg-emerald-50 text-[#14283F] font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[44px]"
                     >
                       {isPhotoUploading ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -664,7 +664,7 @@ export default function AddTodayWorkModal({
                 }
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs focus:outline-none focus:border-[#05331F] min-h-[44px]"
+                className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs focus:outline-none focus:border-[#14283F] min-h-[44px]"
               />
             </div>
 
@@ -680,7 +680,7 @@ export default function AddTodayWorkModal({
                 }
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs focus:outline-none focus:border-[#05331F]"
+                className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 text-xs focus:outline-none focus:border-[#14283F]"
               />
             </div>
 
@@ -727,7 +727,7 @@ export default function AddTodayWorkModal({
               <button
                 type="submit"
                 disabled={isCutoffLocked || isSubmitting || isPhotoUploading || isUploading || isFinanceUploading}
-                className="px-5 py-2.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white font-semibold shadow-xs transition disabled:opacity-50 min-h-[44px]"
+                className="px-5 py-2.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white font-semibold shadow-xs transition disabled:opacity-50 min-h-[44px]"
               >
                 {isSubmitting 
                   ? 'Saving...' 

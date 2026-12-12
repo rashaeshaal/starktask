@@ -29,7 +29,7 @@ export default function FollowUpLink({ linkedTask, onNavigateToTask }) {
         <button
           type="button"
           onClick={() => onNavigateToTask(linkedTask)}
-          className="text-[11px] font-bold text-[#05331F] hover:underline flex items-center gap-0.5 shrink-0 ml-2 cursor-pointer"
+          className="text-[11px] font-bold text-[#14283F] hover:underline flex items-center gap-0.5 shrink-0 ml-2 cursor-pointer"
         >
           <span>View Task</span>
           <ArrowRight className="w-3 h-3" />

@@ -176,7 +176,7 @@ export default function TaskRow({
       {/* 3. Assignee (Avatar + Name + Designation) */}
       <td className="w-40 px-3 align-middle">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-[#05331F] text-emerald-200 text-xs font-semibold flex items-center justify-center flex-shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-[#14283F] text-emerald-200 text-xs font-semibold flex items-center justify-center flex-shrink-0">
             {assigneeName.charAt(0)}
           </div>
           <div className="min-w-0">

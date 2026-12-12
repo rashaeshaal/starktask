@@ -210,7 +210,7 @@ export default function TaskTable({ tasks, onTaskClick, onStatusChange, onPriori
       {/* Main Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
-          <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-600 font-semibold sticky top-0 z-10 text-[11px]">
+          <thead className="bg-[#F3F6FA] border-b border-slate-200 text-slate-600 font-semibold sticky top-0 z-10 text-[11px]">
             <tr>
               <th className="py-3 px-4 w-72">Task</th>
               <th className="py-3 px-4 w-36">Status</th>
@@ -249,7 +249,7 @@ export default function TaskTable({ tasks, onTaskClick, onStatusChange, onPriori
                   >
                     {/* Task Title + Subtitle */}
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900 group-hover:text-[#0B3D2E] text-xs">
+                      <div className="font-semibold text-slate-900 group-hover:text-[#14283F] text-xs">
                         {task.title}
                       </div>
                       {task.description && (
@@ -337,7 +337,7 @@ export default function TaskTable({ tasks, onTaskClick, onStatusChange, onPriori
                 onClick={() => setPage(pageNum)}
                 className={`w-7 h-7 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer ${
                   isActive
-                    ? 'bg-[#0B3D2E] text-white shadow-2xs'
+                    ? 'bg-[#14283F] text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >

@@ -37,7 +37,7 @@ export default function ActivityLeaderboard({ employees = [], tasks = [], curren
             <select
               value={zoneFilter}
               onChange={(e) => setZoneFilter(e.target.value)}
-              className="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:border-[#05331F]"
+              className="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:border-[#14283F]"
             >
               <option value="all">All Zones ({rows.length})</option>
               {zones.map(z => (

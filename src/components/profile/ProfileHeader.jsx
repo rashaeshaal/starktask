@@ -32,7 +32,7 @@ export default function ProfileHeader({ employee, reportingManager, isMe = false
         
         {/* Avatar */}
         <div className="relative shrink-0">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#05331F] text-emerald-300 font-bold text-xl sm:text-2xl flex items-center justify-center shadow-sm border-2 border-white ring-1 ring-slate-200">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#14283F] text-emerald-300 font-bold text-xl sm:text-2xl flex items-center justify-center shadow-sm border-2 border-white ring-1 ring-slate-200">
             {initials}
           </div>
           <span 

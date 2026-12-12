@@ -64,7 +64,7 @@ export default function LogDoorUpdateModal({
       <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#05331F] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#14283F] flex items-center justify-center">
               <Truck className="w-5 h-5" />
             </div>
             <div>
@@ -96,7 +96,7 @@ export default function LogDoorUpdateModal({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white text-slate-800 focus:outline-none focus:border-[#05331F]"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white text-slate-800 focus:outline-none focus:border-[#14283F]"
               >
                 <option value="booked">Booked</option>
                 <option value="loaded">Loaded</option>
@@ -113,7 +113,7 @@ export default function LogDoorUpdateModal({
                 placeholder="e.g. 12"
                 value={doors}
                 onChange={(e) => setDoors(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#05331F]"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#14283F]"
                 required
               />
             </div>
@@ -126,7 +126,7 @@ export default function LogDoorUpdateModal({
               placeholder="e.g. Nair Traders"
               value={dealerName}
               onChange={(e) => setDealerName(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#05331F]"
+              className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#14283F]"
               required
             />
           </div>
@@ -139,7 +139,7 @@ export default function LogDoorUpdateModal({
                 placeholder="e.g. SRK 001"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#05331F]"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#14283F]"
               />
             </div>
 
@@ -150,7 +150,7 @@ export default function LogDoorUpdateModal({
                 placeholder="e.g. ORD-104"
                 value={ref}
                 onChange={(e) => setRef(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#05331F]"
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#14283F]"
               />
             </div>
           </div>
@@ -162,7 +162,7 @@ export default function LogDoorUpdateModal({
               placeholder="e.g. KL 07 AB 1234"
               value={vehicle}
               onChange={(e) => setVehicle(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#05331F]"
+              className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-[#14283F]"
             />
           </div>
 
@@ -177,7 +177,7 @@ export default function LogDoorUpdateModal({
             <button
               type="submit"
               disabled={isSaving}
-              className="px-4 py-2 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
               <span>{isSaving ? 'Saving...' : 'Save update'}</span>

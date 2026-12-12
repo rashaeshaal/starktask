@@ -29,7 +29,7 @@ export default function TeamMemberRow({
       
       {/* Left: Avatar + Details */}
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-        <div className="w-8 h-8 rounded-lg bg-[#05331F] text-emerald-200 text-xs font-semibold flex items-center justify-center flex-shrink-0">
+        <div className="w-8 h-8 rounded-lg bg-[#14283F] text-emerald-200 text-xs font-semibold flex items-center justify-center flex-shrink-0">
           {fullName.charAt(0)}
         </div>
 

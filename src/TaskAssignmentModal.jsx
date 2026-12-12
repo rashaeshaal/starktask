@@ -548,6 +548,38 @@ export default function TaskAssignmentModal({
     }
   };
 
+  if (['Director Operations', 'Director of Operations (DOO)'].includes(userRole) && assignmentMode === 'assign') {
+    const selectedPerson = employees.find(emp => (emp.id || emp.uid) === assignedToIds[0]);
+    return (
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-[#f0f3f8] text-[#142444]">
+        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-5 sm:px-8 py-4">
+          <div><h2 className="text-xl font-bold">Tasks &amp; Approvals</h2><p className="text-xs text-slate-500">Create and assign a task</p></div>
+          <button type="button" onClick={onClose} aria-label="Close new task" className="rounded-lg border border-slate-200 p-2 hover:bg-slate-50"><X size={18}/></button>
+        </header>
+        <main className="mx-auto max-w-6xl p-5 sm:p-8">
+          <h1 className="mb-4 text-xl font-bold">New Task</h1>
+          <form onSubmit={handleSubmit} className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+              {validationError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{validationError}</p>}
+              <label className="task-form-label">Task title<input required value={title} onChange={e => setTitle(e.target.value)} className="task-form-input" placeholder="Enter task title" /></label>
+              <label className="task-form-label">Description<textarea value={description} onChange={e => setDescription(e.target.value)} className="task-form-input min-h-24" placeholder="Describe what needs to be done" /></label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="task-form-label">Department<select value={selectedDept} onChange={e => { setSelectedDept(e.target.value); setAssignedToIds([]); }} className="task-form-input">{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+                <label className="task-form-label">Assign to<select required value={assignedToIds[0] || ''} onChange={e => setAssignedToIds(e.target.value ? [e.target.value] : [])} className="task-form-input"><option value="">Select an assignee</option>{assignableEmployees.map(emp => <option key={emp.id || emp.uid} value={emp.id || emp.uid}>{emp.fullName || emp.name} {emp.role ? `— ${emp.role}` : ''}</option>)}</select></label>
+                <label className="task-form-label">Due date<input type="date" required value={deadlineDate} onChange={e => setDeadlineDate(e.target.value)} className="task-form-input" /></label>
+                <label className="task-form-label">Due time<input type="time" value={deadlineTime} onChange={e => setDeadlineTime(e.target.value)} className="task-form-input" /></label>
+              </div>
+              <fieldset><legend className="task-form-label">Priority</legend><div className="grid grid-cols-3 gap-2 mt-2">{['Low','Medium','High'].map(p => <button type="button" key={p} onClick={() => setPriority(p)} className={`rounded-lg border px-3 py-2.5 text-xs font-semibold ${priority === p ? 'border-[#10284b] bg-[#10284b] text-white' : 'border-slate-300 bg-white'}`}>{p}</button>)}</div></fieldset>
+              <div><span className="task-form-label">Attachments</span><label className="task-form-input block cursor-pointer text-slate-500">{isPhotoUploading ? 'Uploading…' : 'Add files or photos'}<input ref={photoInputRef} type="file" multiple accept="image/*" onChange={handlePhotoUpload} className="sr-only" /></label>{photos.length > 0 && <p className="mt-1 text-xs text-green-700">{photos.length} photo(s) attached</p>}{photoError && <p className="mt-1 text-xs text-red-700">{photoError}</p>}</div>
+              <div className="flex gap-2 pt-1"><button disabled={isSubmitting || isPhotoUploading} type="submit" className="rounded-lg bg-[#1968c3] px-5 py-3 text-xs font-bold text-white disabled:opacity-50">{isSubmitting ? 'Assigning…' : 'Assign task'}</button><button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-5 py-3 text-xs font-semibold">Cancel</button></div>
+            </div>
+            <div className="space-y-4"><section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="font-bold">Assignment</h3><div className="mt-4 flex items-start gap-3"><span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-xs font-bold">1</span><div><strong className="block text-sm">{selectedPerson?.fullName || selectedPerson?.name || 'Select an assignee'}</strong><span className="text-xs text-slate-500">Assignee</span></div></div><p className="mt-4 text-xs leading-5 text-slate-500">The task will be assigned to the selected team member.</p></section><section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="font-bold">Due date</h3><p className="mt-3 text-sm text-slate-500">{deadlineDate || 'Select a date'} {deadlineTime && `· ${deadlineTime}`}</p></section></div>
+          </form>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
@@ -555,7 +587,7 @@ export default function TaskAssignmentModal({
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#05331F] flex items-center justify-center font-bold">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#14283F] flex items-center justify-center font-bold">
               <PlusCircle className="w-5 h-5" />
             </div>
             <div>
@@ -587,7 +619,7 @@ export default function TaskAssignmentModal({
               onClick={() => setAssignmentMode('assign')}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
                 assignmentMode === 'assign'
-                  ? 'bg-[#05331F] text-white shadow-xs'
+                  ? 'bg-[#14283F] text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-200/60'
               }`}
             >
@@ -602,7 +634,7 @@ export default function TaskAssignmentModal({
               onClick={() => setAssignmentMode('request_branch')}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
                 assignmentMode === 'request_branch'
-                  ? 'bg-[#05331F] text-white shadow-xs'
+                  ? 'bg-[#14283F] text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-200/60'
               }`}
             >
@@ -616,7 +648,7 @@ export default function TaskAssignmentModal({
             onClick={() => setAssignmentMode('request_marketing')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
               assignmentMode === 'request_marketing'
-                ? 'bg-[#05331F] text-white shadow-xs'
+                ? 'bg-[#14283F] text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-200/60'
             }`}
           >
@@ -654,7 +686,7 @@ export default function TaskAssignmentModal({
                     onClick={() => setTargetBranchId(b.id)}
                     className={`p-2.5 rounded-xl border text-left transition ${
                       targetBranchId === b.id
-                        ? 'border-[#05331F] bg-emerald-50 text-[#05331F] font-bold'
+                        ? 'border-[#14283F] bg-emerald-50 text-[#14283F] font-bold'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
@@ -696,7 +728,7 @@ export default function TaskAssignmentModal({
                     placeholder="Search personnel in your authorized downline..."
                     value={assigneeSearch}
                     onChange={(e) => setAssigneeSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50 focus:outline-none focus:border-[#05331F]"
+                    className="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50 focus:outline-none focus:border-[#14283F]"
                   />
                 </div>
 
@@ -726,7 +758,7 @@ export default function TaskAssignmentModal({
                                 <p className="text-[10px] text-slate-400">{emp.designation || emp.role} {' \u00B7 '} {emp.department}</p>
                               </div>
                               <div className={`w-4 h-4 rounded border flex items-center justify-center ${
-                                isSelected ? 'bg-[#05331F] border-[#05331F] text-white' : 'border-slate-300'
+                                isSelected ? 'bg-[#14283F] border-[#14283F] text-white' : 'border-slate-300'
                               }`}>
                                 {isSelected && <CheckSquare className="w-3 h-3" />}
                               </div>
@@ -839,7 +871,7 @@ export default function TaskAssignmentModal({
               placeholder="e.g. Stage 15 luxury doors for Ernakulam transport"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 focus:outline-none focus:border-[#05331F] min-h-[44px]"
+              className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 focus:outline-none focus:border-[#14283F] min-h-[44px]"
             />
           </div>
 
@@ -851,7 +883,7 @@ export default function TaskAssignmentModal({
               placeholder="Specify door models, safety packing, loading sequence or recipient contact..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 focus:outline-none focus:border-[#05331F]"
+              className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 focus:outline-none focus:border-[#14283F]"
             />
           </div>
 
@@ -894,7 +926,7 @@ export default function TaskAssignmentModal({
             <button
               type="submit"
               disabled={isSubmitting || isPhotoUploading}
-              className="px-5 py-2.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white font-semibold shadow-xs transition disabled:opacity-50 min-h-[44px]"
+              className="px-5 py-2.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white font-semibold shadow-xs transition disabled:opacity-50 min-h-[44px]"
             >
               {isSubmitting 
                 ? 'Assigning...' 

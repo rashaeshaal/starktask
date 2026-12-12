@@ -148,7 +148,7 @@ export default function EmployeeProfileDrawer({
             <div className="p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="relative shrink-0">
-                  <div className="w-16 h-16 rounded-2xl bg-[#05331F] text-emerald-300 font-bold text-xl flex items-center justify-center shadow-sm border-2 border-white ring-1 ring-slate-200">
+                  <div className="w-16 h-16 rounded-2xl bg-[#14283F] text-emerald-300 font-bold text-xl flex items-center justify-center shadow-sm border-2 border-white ring-1 ring-slate-200">
                     {initials}
                   </div>
                   <span 
@@ -220,7 +220,7 @@ export default function EmployeeProfileDrawer({
                 onClick={() => setActiveTab('overview')}
                 className={`py-3 px-3 text-xs font-bold border-b-2 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                   activeTab === 'overview'
-                    ? 'border-[#05331F] text-[#05331F]'
+                    ? 'border-[#14283F] text-[#14283F]'
                     : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -233,7 +233,7 @@ export default function EmployeeProfileDrawer({
                 onClick={() => setActiveTab('performance')}
                 className={`py-3 px-3 text-xs font-bold border-b-2 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                   activeTab === 'performance'
-                    ? 'border-[#05331F] text-[#05331F]'
+                    ? 'border-[#14283F] text-[#14283F]'
                     : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -247,7 +247,7 @@ export default function EmployeeProfileDrawer({
                   onClick={() => setActiveTab('notes')}
                   className={`py-3 px-3 text-xs font-bold border-b-2 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     activeTab === 'notes'
-                      ? 'border-[#05331F] text-[#05331F]'
+                      ? 'border-[#14283F] text-[#14283F]'
                       : 'border-transparent text-slate-500 hover:text-slate-800'
                   }`}
                 >
@@ -416,7 +416,7 @@ export default function EmployeeProfileDrawer({
                       onClose && onClose();
                       onEdit && onEdit(employee);
                     }}
-                    className="flex-1 sm:flex-none h-10 px-4 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+                    className="flex-1 sm:flex-none h-10 px-4 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
                   >
                     <Edit className="w-4 h-4 text-emerald-300" />
                     <span>Edit Profile</span>

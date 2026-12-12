@@ -122,7 +122,7 @@ export default function DepartmentCard({
 
         {/* Head of Department with avatar */}
         <div className="flex items-center gap-2 pt-1 text-xs text-slate-600">
-          <div className="w-6 h-6 rounded-md bg-[#05331F] text-emerald-200 flex items-center justify-center font-bold text-[10px] flex-shrink-0">
+          <div className="w-6 h-6 rounded-md bg-[#14283F] text-emerald-200 flex items-center justify-center font-bold text-[10px] flex-shrink-0">
             {leadPerson ? leadDisplayName.charAt(0) : <User className="w-3.5 h-3.5 text-emerald-400" />}
           </div>
           <span className="truncate">

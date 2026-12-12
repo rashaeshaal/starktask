@@ -472,7 +472,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                   {task.id}
                 </span>
                 {task.isLinkedSalesWork && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-[#05331F] border border-emerald-300">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-[#14283F] border border-emerald-300">
                     From Sales
                   </span>
                 )}
@@ -562,7 +562,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                     <CreditCard className="w-3.5 h-3.5 text-emerald-700" />
                     <span>Payment Token Verification</span>
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#05331F] border border-emerald-200">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#14283F] border border-emerald-200">
                     From Sales
                   </span>
                 </div>
@@ -619,7 +619,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                               href={att.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#05331F] font-bold text-[11px] hover:bg-emerald-100 flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#14283F] font-bold text-[11px] hover:bg-emerald-100 flex items-center gap-1"
                             >
                               <span>View</span>
                               <ExternalLink className="w-3 h-3" />
@@ -655,7 +655,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                       type="button"
                       disabled={isDocUploading}
                       onClick={() => docInputRef.current && docInputRef.current.click()}
-                      className="px-3 py-1.5 rounded-xl border border-dashed border-[#05331F] text-[#05331F] hover:bg-emerald-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer min-h-[40px]"
+                      className="px-3 py-1.5 rounded-xl border border-dashed border-[#14283F] text-[#14283F] hover:bg-emerald-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer min-h-[40px]"
                     >
                       {isDocUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                       <span>{isDocUploading ? 'Uploading...' : 'Upload Additional Proof'}</span>
@@ -695,7 +695,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                   <button
                     type="button"
                     onClick={handleFinanceClear}
-                    className="py-3 px-4 rounded-2xl bg-[#05331F] hover:bg-[#07472B] active:bg-[#032214] text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2 min-h-[48px] cursor-pointer"
+                    className="py-3 px-4 rounded-2xl bg-[#14283F] hover:bg-[#1D3854] active:bg-[#032214] text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2 min-h-[48px] cursor-pointer"
                   >
                     <Check className="w-4 h-4 text-emerald-400" />
                     <span>Cleared (Proceed)</span>
@@ -745,7 +745,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
               {/* Driver Selection & Vehicle Registration */}
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3.5">
                 <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <UserCheck className="w-4 h-4 text-[#05331F]" />
+                  <UserCheck className="w-4 h-4 text-[#14283F]" />
                   <span>Assign Vehicle & Driver for Route</span>
                 </h4>
 
@@ -841,7 +841,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                     type="button"
                     disabled={isDispatchSubmitting}
                     onClick={handleAssignDriverAndDispatch}
-                    className="w-full py-3.5 px-4 rounded-2xl bg-[#05331F] hover:bg-[#07472B] active:bg-[#032214] text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2 min-h-[48px] cursor-pointer"
+                    className="w-full py-3.5 px-4 rounded-2xl bg-[#14283F] hover:bg-[#1D3854] active:bg-[#032214] text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2 min-h-[48px] cursor-pointer"
                   >
                     <Truck className="w-4 h-4 text-emerald-400" />
                     <span>{isDispatchSubmitting ? 'Dispatching...' : 'Confirm Driver & Mark Dispatched'}</span>
@@ -884,7 +884,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                     </span>
                   )}
                   {task.reference && (
-                    <span className="text-[#05331F] font-bold bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200 text-[11px]">
+                    <span className="text-[#14283F] font-bold bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200 text-[11px]">
                       Ref: {task.reference}
                     </span>
                   )}
@@ -899,7 +899,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                       <Layers className="w-4 h-4 text-emerald-700" />
                       <span>Task Progress Quantity Tracking</span>
                     </span>
-                    <span className="text-xs font-bold text-[#05331F]">
+                    <span className="text-xs font-bold text-[#14283F]">
                       {completedQuantity} / {assignedQuantity} Doors
                     </span>
                   </div>
@@ -977,7 +977,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                     type="button"
                     disabled={isPhotoUploading || locked}
                     onClick={() => photoInputRef.current && photoInputRef.current.click()}
-                    className="w-full py-3.5 bg-white border-2 border-dashed border-[#05331F] text-[#05331F] hover:bg-emerald-50 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 min-h-[50px] cursor-pointer transition"
+                    className="w-full py-3.5 bg-white border-2 border-dashed border-[#14283F] text-[#14283F] hover:bg-emerald-50 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 min-h-[50px] cursor-pointer transition"
                   >
                     {isPhotoUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4 text-emerald-700" />}
                     <span>
@@ -1018,7 +1018,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
               {/* Status Indicator */}
               <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200 flex items-center justify-between">
                 <span className="text-xs text-slate-600">Current Status:</span>
-                <span className="text-xs font-bold text-[#05331F]">{task.status}</span>
+                <span className="text-xs font-bold text-[#14283F]">{task.status}</span>
               </div>
 
               {/* Large Touch Targets for Frontline Actions (>= 48px) */}
@@ -1047,7 +1047,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                     <button
                       type="button"
                       onClick={handleQuickDone}
-                      className="py-3.5 px-3 rounded-2xl bg-[#05331F] hover:bg-[#07472B] active:bg-[#032214] text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 min-h-[48px] cursor-pointer"
+                      className="py-3.5 px-3 rounded-2xl bg-[#14283F] hover:bg-[#1D3854] active:bg-[#032214] text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 min-h-[48px] cursor-pointer"
                     >
                       <Check className="w-4 h-4 text-emerald-400" />
                       <span>{(userRole === 'Driver' || userRole === 'Delivery Partner') ? 'Mark Delivered (Send POD)' : 'Done (Sign-Off)'}</span>
@@ -1178,7 +1178,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                   <span className="font-bold text-slate-700 block mb-1">Brief / Instructions:</span>
                   <p className="text-slate-600 whitespace-pre-wrap">{task.description}</p>
                   {task.reference && (
-                    <p className="text-[#05331F] font-bold pt-1.5">
+                    <p className="text-[#14283F] font-bold pt-1.5">
                       Reference: {task.reference}
                     </p>
                   )}
@@ -1209,7 +1209,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                             href={att.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-2 py-0.5 rounded bg-emerald-100 text-[#05331F] font-semibold text-[11px] hover:underline"
+                            className="px-2 py-0.5 rounded bg-emerald-100 text-[#14283F] font-semibold text-[11px] hover:underline"
                           >
                             Open
                           </a>
@@ -1310,7 +1310,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                     step="5"
                     value={progress}
                     onChange={(e) => setProgress(e.target.value)}
-                    className="w-full accent-[#05331F] mt-2 cursor-pointer"
+                    className="w-full accent-[#14283F] mt-2 cursor-pointer"
                   />
                 </div>
               </div>
@@ -1324,7 +1324,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                   placeholder="Record verification notes, transaction UTR, voucher number, or reason..."
                   value={progressRemarks}
                   onChange={(e) => setProgressRemarks(e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-[#05331F]"
+                  className="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:border-[#14283F]"
                 />
               </div>
 
@@ -1341,7 +1341,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
                   <button
                     type="submit"
                     disabled={isPhotoUploading || isDocUploading}
-                    className="px-5 py-2.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white font-semibold shadow-xs transition min-h-[44px]"
+                    className="px-5 py-2.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white font-semibold shadow-xs transition min-h-[44px]"
                   >
                     Save Updates
                   </button>

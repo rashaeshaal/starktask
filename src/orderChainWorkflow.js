@@ -60,34 +60,11 @@ export function checkOrderTaskDependency(task, allTasks = [], booking = null) {
     return { isLocked: false }; // Never locked, must be accessible by Accounts
   }
 
-  // 2. WAREHOUSE TASKS (Picking, packing, staging)
+  // 2. WAREHOUSE TASKS (Picking, packing, QC)
+  // Warehouse runs in parallel with Accounts after Sales Coordinator verification.
   const isWarehouse = (task.department || task.departmentId || '').toLowerCase() === 'warehouse' ||
                       (task.title && task.title.toLowerCase().includes('warehouse picking'));
   if (isWarehouse) {
-    if (isHold) {
-      return {
-        isLocked: true,
-        reason: 'Payment is currently on Payment Hold by Accounts. Warehouse picking is blocked.',
-        prerequisiteDept: 'Accounts',
-        prerequisiteName: 'Advance Payment Clearance',
-        prerequisiteStatus: 'Payment Hold'
-      };
-    }
-    const isPaymentCleared = bookingStatus === BOOKING_STAGES.ACCOUNTS_CLEARED || 
-                            bookingStatus === BOOKING_STAGES.PICKED ||
-                            bookingStatus === BOOKING_STAGES.LOADING ||
-                            bookingStatus === BOOKING_STAGES.DISPATCHED ||
-                            bookingStatus === BOOKING_STAGES.DELIVERED ||
-                            booking?.paymentStatus === 'Cleared';
-    if (!isPaymentCleared) {
-      return {
-        isLocked: true,
-        reason: 'Warehouse picking is waiting for Accounts payment token verification.',
-        prerequisiteDept: 'Accounts',
-        prerequisiteName: 'Advance Payment Clearance',
-        prerequisiteStatus: 'Pending Verification'
-      };
-    }
     return { isLocked: false };
   }
 

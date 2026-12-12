@@ -203,7 +203,7 @@ export default function TeamModal({
         {/* Header */}
         <div className="flex items-center justify-between border-b pb-4 border-slate-100 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#05331F] flex items-center justify-center font-bold border border-emerald-200">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#14283F] flex items-center justify-center font-bold border border-emerald-200">
               <Users className="w-5 h-5" />
             </div>
             <div>
@@ -334,15 +334,15 @@ export default function TeamModal({
           {/* Live Tree Preview */}
           {leaderObj && (
             <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
-              <span className="text-xs font-semibold text-[#05331F] flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-[#14283F] flex items-center gap-1.5">
                 <GitFork className="w-3.5 h-3.5 text-emerald-700" />
                 <span>Live Hierarchy Preview: Strict Downline Reporting</span>
               </span>
 
               <div className="bg-white p-3 rounded-xl border border-emerald-200/60 space-y-1.5 text-xs">
                 {/* Leader node */}
-                <div className="flex items-center gap-2 font-semibold text-[#05331F]">
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#05331F] text-emerald-300">
+                <div className="flex items-center gap-2 font-semibold text-[#14283F]">
+                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#14283F] text-emerald-300">
                     LEADER (L{getRoleLevel(leaderObj.role)})
                   </span>
                   <span>{formatName(leaderObj.fullName || leaderObj.name)}</span>
@@ -397,7 +397,7 @@ export default function TeamModal({
             <button
               type="submit"
               disabled={loading}
-              className="h-10 px-5 rounded-xl bg-[#05331F] hover:bg-[#0a4a2f] text-white text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50 shadow-2xs"
+              className="h-10 px-5 rounded-xl bg-[#14283F] hover:bg-[#0a4a2f] text-white text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50 shadow-2xs"
             >
               {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-300" />}
               <span>{isEditing ? 'Save Changes' : 'Create Team'}</span>

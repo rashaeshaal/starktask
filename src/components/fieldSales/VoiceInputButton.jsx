@@ -82,7 +82,7 @@ export default function VoiceInputButton({ onSpeechInput, disabled = false }) {
                   setShowLangMenu(false);
                 }}
                 className={`w-full text-left px-2.5 py-1.5 text-xs flex items-center justify-between hover:bg-slate-50 ${
-                  selectedLanguage === lang.code ? 'font-bold text-[#05331F] bg-emerald-50/60' : 'text-slate-700'
+                  selectedLanguage === lang.code ? 'font-bold text-[#14283F] bg-emerald-50/60' : 'text-slate-700'
                 }`}
               >
                 <span>{lang.native}</span>

@@ -111,8 +111,8 @@ export const DEPT_DOT_COLORS = {
  * Level styling tokens (L1 to L6)
  */
 export const LEVEL_STYLES = {
-  1: { bg: 'bg-[#05331F]', text: 'text-emerald-300', border: 'border-[#05331F]', label: 'L1 · Executive Leadership' },
-  2: { bg: 'bg-[#07472B]', text: 'text-emerald-200', border: 'border-[#07472B]', label: 'L2 · Senior Operations & GM' },
+  1: { bg: 'bg-[#14283F]', text: 'text-emerald-300', border: 'border-[#14283F]', label: 'L1 · Executive Leadership' },
+  2: { bg: 'bg-[#1D3854]', text: 'text-emerald-200', border: 'border-[#1D3854]', label: 'L2 · Senior Operations & GM' },
   3: { bg: 'bg-emerald-800', text: 'text-white', border: 'border-emerald-800', label: 'L3 · Department Heads & CSO' },
   4: { bg: 'bg-emerald-600', text: 'text-white', border: 'border-emerald-600', label: 'L4 · Branch & State Managers' },
   5: { bg: 'bg-emerald-100', text: 'text-emerald-900', border: 'border-emerald-300', label: 'L5 · Assistant Managers & Leads' },

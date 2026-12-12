@@ -193,7 +193,7 @@ export default function EscalationsView({
               onClick={() => setSelectedFilter('all')}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition min-h-[36px] ${
                 selectedFilter === 'all'
-                  ? 'bg-[#05331F] text-white shadow-2xs'
+                  ? 'bg-[#14283F] text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -206,7 +206,7 @@ export default function EscalationsView({
             <select
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value)}
-              className="bg-white border border-slate-200 rounded-2xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#05331F] min-h-[40px]"
+              className="bg-white border border-slate-200 rounded-2xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#14283F] min-h-[40px]"
             >
               <option value="all">All Departments</option>
               {COMPANY_DEPARTMENTS.map(d => (
@@ -294,7 +294,7 @@ export default function EscalationsView({
                         });
                       }
                     }}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-[#05331F] hover:bg-[#07472B] text-white rounded-xl font-bold text-xs shadow-2xs transition min-h-[44px]"
+                    className="flex items-center gap-1.5 px-4 py-2 bg-[#14283F] hover:bg-[#1D3854] text-white rounded-xl font-bold text-xs shadow-2xs transition min-h-[44px]"
                   >
                     <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Reassign Task</span>

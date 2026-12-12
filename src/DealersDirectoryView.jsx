@@ -199,7 +199,7 @@ export default function DealersDirectoryView({
             setFormAssignedStaff(currentUser?.fullName || currentUser?.name || '');
             setIsAddModalOpen(true);
           }}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white text-xs font-semibold shadow-2xs transition shrink-0"
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-semibold shadow-2xs transition shrink-0"
         >
           <Plus className="w-4 h-4 text-emerald-300" />
           <span>Add New Dealer</span>
@@ -215,7 +215,7 @@ export default function DealersDirectoryView({
             placeholder="Search dealer by name, code, contact or phone..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#05331F]"
+            className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#14283F]"
           />
         </div>
 
@@ -299,7 +299,7 @@ export default function DealersDirectoryView({
                       {/* Assigned Staff */}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-emerald-50 text-[#05331F] font-bold text-[10px] flex items-center justify-center">
+                          <div className="w-6 h-6 rounded-full bg-emerald-50 text-[#14283F] font-bold text-[10px] flex items-center justify-center">
                             {staffName.slice(0, 2).toUpperCase()}
                           </div>
                           <span className="font-semibold text-slate-800">{staffName}</span>
@@ -342,7 +342,7 @@ export default function DealersDirectoryView({
             {/* Drawer Header */}
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#05331F] flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#14283F] flex items-center justify-center font-bold">
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
@@ -382,7 +382,7 @@ export default function DealersDirectoryView({
                 <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
                   <span className="text-slate-500">Assigned Rep:</span>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-[#05331F]">{selectedDealer.assignedStaff || selectedDealer.assignedTo}</span>
+                    <span className="font-bold text-[#14283F]">{selectedDealer.assignedStaff || selectedDealer.assignedTo}</span>
                     {canReassign && (
                       <button
                         onClick={() => {
@@ -409,7 +409,7 @@ export default function DealersDirectoryView({
                     {selectedDealer.reassignHistory.map((hist, i) => (
                       <div key={i} className="p-2.5 bg-slate-50 rounded-xl text-[11px] text-slate-600 border border-slate-100 flex items-center justify-between">
                         <div>
-                          <span>From <strong className="text-slate-800">{hist.from}</strong> to <strong className="text-[#05331F]">{hist.to}</strong></span>
+                          <span>From <strong className="text-slate-800">{hist.from}</strong> to <strong className="text-[#14283F]">{hist.to}</strong></span>
                           <p className="text-[10px] text-slate-400 mt-0.5">By {hist.by}</p>
                         </div>
                         <span className="text-[10px] text-slate-400">{hist.timestamp?.slice(0, 10)}</span>
@@ -478,7 +478,7 @@ export default function DealersDirectoryView({
                   }
                   setSelectedDealer(null);
                 }}
-                className="flex-1 py-2.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white text-xs font-semibold shadow-2xs transition"
+                className="flex-1 py-2.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-semibold shadow-2xs transition"
               >
                 Create Booking for Dealer
               </button>
@@ -514,7 +514,7 @@ export default function DealersDirectoryView({
                   placeholder="e.g. Royal Steels & Doors"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 focus:outline-none focus:border-[#05331F]"
+                  className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 focus:outline-none focus:border-[#14283F]"
                 />
               </div>
 
@@ -605,7 +605,7 @@ export default function DealersDirectoryView({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white font-semibold"
+                  className="px-5 py-2 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white font-semibold"
                 >
                   {isSubmitting ? 'Saving...' : 'Confirm Dealer'}
                 </button>
@@ -648,7 +648,7 @@ export default function DealersDirectoryView({
                 type="button"
                 onClick={handleReassignDealer}
                 disabled={isReassigning}
-                className="px-4 py-1.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white text-xs font-semibold"
+                className="px-4 py-1.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-semibold"
               >
                 {isReassigning ? 'Reassigning...' : 'Confirm Transfer'}
               </button>

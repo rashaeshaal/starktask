@@ -543,7 +543,7 @@ export default function OrganizationManagementView({
             <button
               type="button"
               onClick={onOpenAddEmployee}
-              className="h-10 px-5 rounded-xl bg-[#05331F] hover:bg-[#0a4a2f] text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-2xs focus-visible:ring-2 focus-visible:ring-emerald-500/40 w-full sm:w-auto"
+              className="h-10 px-5 rounded-xl bg-[#14283F] hover:bg-[#0a4a2f] text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-2xs focus-visible:ring-2 focus-visible:ring-emerald-500/40 w-full sm:w-auto"
             >
               <Plus className="w-[18px] h-[18px] text-emerald-300" strokeWidth={2} />
               <span>Add Employee</span>
@@ -571,7 +571,7 @@ export default function OrganizationManagementView({
             <button
               type="button"
               onClick={downloadCredentialsSheet}
-              className="h-9 px-3.5 rounded-lg bg-[#05331F] text-white text-xs font-semibold hover:bg-[#0a4a2f] flex items-center gap-1.5 transition-colors shadow-2xs"
+              className="h-9 px-3.5 rounded-lg bg-[#14283F] text-white text-xs font-semibold hover:bg-[#0a4a2f] flex items-center gap-1.5 transition-colors shadow-2xs"
             >
               <Download className="w-4 h-4" />
               <span>Download generated passwords</span>
@@ -616,7 +616,7 @@ export default function OrganizationManagementView({
                 onClick={() => setActiveOrgTab(tab.id)}
                 className={`flex items-center gap-2 py-3 text-sm transition-colors relative whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'text-[#05331F] font-semibold border-b-2 border-emerald-600'
+                    ? 'text-[#14283F] font-semibold border-b-2 border-emerald-600'
                     : 'text-slate-500 hover:text-slate-900 border-b-2 border-transparent'
                 }`}
               >
@@ -624,7 +624,7 @@ export default function OrganizationManagementView({
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                    isActive ? 'bg-emerald-100 text-[#05331F]' : 'bg-slate-200 text-slate-600'
+                    isActive ? 'bg-emerald-100 text-[#14283F]' : 'bg-slate-200 text-slate-600'
                   }`}>
                     {tab.count}
                   </span>
@@ -737,7 +737,7 @@ export default function OrganizationManagementView({
               <button
                 type="button"
                 onClick={() => setIsAddDepartmentOpen(true)}
-                className="h-10 px-4 bg-[#05331F] hover:bg-[#0a4a2f] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                className="h-10 px-4 bg-[#14283F] hover:bg-[#0a4a2f] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Department</span>
@@ -785,7 +785,7 @@ export default function OrganizationManagementView({
               <button
                 type="button"
                 onClick={() => setIsAddDesignationOpen(true)}
-                className="h-10 px-4 bg-[#05331F] hover:bg-[#0a4a2f] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                className="h-10 px-4 bg-[#14283F] hover:bg-[#0a4a2f] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Designation</span>
@@ -842,7 +842,7 @@ export default function OrganizationManagementView({
                     <select
                       value={selectedAccountsAssigneeId}
                       onChange={(e) => setSelectedAccountsAssigneeId(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#05331F]"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#14283F]"
                     >
                       <option value="">-- Auto Select Department Head --</option>
                       {financeStaff.map(emp => {
@@ -877,7 +877,7 @@ export default function OrganizationManagementView({
                     <select
                       value={selectedWarehouseAssigneeId}
                       onChange={(e) => setSelectedWarehouseAssigneeId(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#05331F]"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#14283F]"
                     >
                       <option value="">-- Auto Select Department Head --</option>
                       {warehouseStaff.map(emp => {
@@ -912,7 +912,7 @@ export default function OrganizationManagementView({
                     <select
                       value={selectedTransportAssigneeId}
                       onChange={(e) => setSelectedTransportAssigneeId(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#05331F]"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#14283F]"
                     >
                       <option value="">-- Auto Select Department Head --</option>
                       {transportStaff.map(emp => {
@@ -936,7 +936,7 @@ export default function OrganizationManagementView({
                 <button
                   type="submit"
                   disabled={isSavingSettings}
-                  className="px-5 py-2.5 rounded-xl bg-[#05331F] hover:bg-[#0a4a2f] text-white font-semibold text-xs flex items-center gap-2 transition disabled:opacity-50 shadow-2xs"
+                  className="px-5 py-2.5 rounded-xl bg-[#14283F] hover:bg-[#0a4a2f] text-white font-semibold text-xs flex items-center gap-2 transition disabled:opacity-50 shadow-2xs"
                 >
                   {isSavingSettings ? (
                     <>
@@ -963,7 +963,7 @@ export default function OrganizationManagementView({
             <div>
               <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
                 <span>STARK Door Models & Specifications Master</span>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#05331F] font-bold">
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#14283F] font-bold">
                   {doorCatalogData.length} Models
                 </span>
               </h2>
@@ -979,7 +979,7 @@ export default function OrganizationManagementView({
                   setEditingDoorModel(null);
                   setIsAddDoorModelOpen(true);
                 }}
-                className="h-10 px-4 bg-[#05331F] hover:bg-[#0a4a2f] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                className="h-10 px-4 bg-[#14283F] hover:bg-[#0a4a2f] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
               >
                 <Plus className="w-4 h-4 text-emerald-300" />
                 <span>Add Door Model</span>
@@ -996,7 +996,7 @@ export default function OrganizationManagementView({
                 placeholder="Search models (e.g. SRK 001, SRK 504)..."
                 value={doorSearchTerm}
                 onChange={(e) => setDoorSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#05331F]"
+                className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-[#14283F]"
               />
             </div>
 
@@ -1005,7 +1005,7 @@ export default function OrganizationManagementView({
               <select
                 value={doorCategoryFilter}
                 onChange={(e) => setDoorCategoryFilter(e.target.value)}
-                className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white text-slate-700 focus:outline-none focus:border-[#05331F]"
+                className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white text-slate-700 focus:outline-none focus:border-[#14283F]"
               >
                 <option value="all">All Categories</option>
                 <option value="Standard Series">Standard Series</option>
@@ -1037,7 +1037,7 @@ export default function OrganizationManagementView({
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#05331F] flex items-center justify-center font-bold text-sm">
+                          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#14283F] flex items-center justify-center font-bold text-sm">
                             <Box className="w-5 h-5 text-emerald-800" />
                           </div>
                           <div>
@@ -1221,7 +1221,7 @@ export default function OrganizationManagementView({
                 type="file"
                 accept=".xlsx, .xls, .csv"
                 onChange={handleImportFileChange}
-                className="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#05331F] file:text-white hover:file:bg-[#0a4a2f] file:cursor-pointer"
+                className="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#14283F] file:text-white hover:file:bg-[#0a4a2f] file:cursor-pointer"
               />
               <button
                 type="button"
@@ -1287,7 +1287,7 @@ export default function OrganizationManagementView({
                   type="button"
                   onClick={handleExecuteBulkImport}
                   disabled={isImporting || importRows.filter(r => r.isValid).length === 0}
-                  className="h-10 px-5 rounded-xl bg-[#05331F] hover:bg-[#0a4a2f] text-white font-semibold text-xs shadow-sm disabled:opacity-50 flex items-center gap-2"
+                  className="h-10 px-5 rounded-xl bg-[#14283F] hover:bg-[#0a4a2f] text-white font-semibold text-xs shadow-sm disabled:opacity-50 flex items-center gap-2"
                 >
                   {isImporting ? (
                     <>

@@ -23,7 +23,7 @@ export default function DashboardKPICard({
     },
     success: {
       iconBg: 'bg-emerald-50 text-emerald-700',
-      valueText: 'text-[#05331F]',
+      valueText: 'text-[#14283F]',
       borderHover: 'hover:border-emerald-300'
     },
     warning: {
@@ -52,8 +52,8 @@ export default function DashboardKPICard({
       role={isInteractive ? 'button' : undefined}
       tabIndex={isInteractive ? 0 : undefined}
       onKeyDown={isInteractive ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(e); } } : undefined}
-      className={`bg-white p-3.5 sm:p-4 rounded-xl border border-[#E5EAE7] shadow-2xs transition-all duration-150 flex flex-col justify-between ${
-        isInteractive ? `cursor-pointer ${style.borderHover} hover:shadow-xs focus:outline-none focus:ring-2 focus:ring-[#05331F]/20` : ''
+      className={`bg-white p-3.5 sm:p-4 rounded-xl border border-[#E2E8F0] shadow-2xs transition-all duration-150 flex flex-col justify-between ${
+        isInteractive ? `cursor-pointer ${style.borderHover} hover:shadow-xs focus:outline-none focus:ring-2 focus:ring-[#14283F]/20` : ''
       } ${className}`}
     >
       <div className="flex items-center justify-between gap-2">

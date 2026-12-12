@@ -139,7 +139,7 @@ export default function ManagerNotes({ employeeId, currentUser, canManageNotes =
             type="button"
             onClick={() => setIsAdding(true)}
             aria-label="Add manager note"
-            className="h-8 px-3 rounded-xl bg-[#05331F] hover:bg-[#0a4a2f] text-white text-xs font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+            className="h-8 px-3 rounded-xl bg-[#14283F] hover:bg-[#0a4a2f] text-white text-xs font-semibold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-emerald-300" />
             <span>Add Note</span>

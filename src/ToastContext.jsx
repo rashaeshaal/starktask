@@ -78,7 +78,7 @@ export function ToastProvider({ children }) {
               key={toast.id}
               className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl shadow-xl border backdrop-blur-md transition-all duration-300 animate-in slide-in-from-top-3 fade-in ${
                 isSuccess
-                  ? 'bg-[#05331F]/95 text-emerald-100 border-emerald-500/40 shadow-emerald-950/20'
+                  ? 'bg-[#14283F]/95 text-emerald-100 border-emerald-500/40 shadow-emerald-950/20'
                   : isError
                   ? 'bg-[#450a0a]/95 text-rose-100 border-rose-500/40 shadow-rose-950/20'
                   : isWarning
@@ -148,7 +148,7 @@ export function ToastProvider({ children }) {
                     ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
                     : confirmDialog.type === 'warning'
                     ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
-                    : 'bg-[#05331F] hover:bg-[#07472B] shadow-emerald-900/20'
+                    : 'bg-[#14283F] hover:bg-[#1D3854] shadow-emerald-900/20'
                 }`}
               >
                 {confirmDialog.confirmText}

@@ -5,14 +5,14 @@ import {
   ChevronLeft, ChevronRight, X, LogOut, Package, Briefcase, Plus
 } from 'lucide-react';
 import { useAuth } from './AuthContext';
-import { getScope, canAccess, SCOPES, PAGES } from './permissions';
+import { getScope, canAccess, SCOPES, PAGES, normalizeRoleName } from './permissions';
 import { canAccessSales } from './salesPermissions';
 
 /**
  * Premium Deep Forest Green Sidebar for STARK STEEL Task Management System
- * - Background: #05331F
+ * - Background: #14283F
  * - Hover: #0A422B
- * - Active navigation background: #174D37
+ * - Active navigation background: #1D3854
  * - Active indicator: #34D399
  * - Primary text: #FFFFFF
  * - Secondary text: #C1D5C9
@@ -41,6 +41,8 @@ export default function Sidebar({
   
   const scope = getScope(currentUser);
   const showSalesModule = canAccessSales(currentUser);
+
+  const isGM = normalizeRoleName(currentUser?.role || '') === 'General Manager';
 
   // Permissions check by central layer
   const canSeeDashboard = canAccess(currentUser, PAGES.DASHBOARD);
@@ -74,11 +76,11 @@ export default function Sidebar({
   // Nav Item Styling with Deep Forest Green Theme:
   // Default: transparent bg, #C1D5C9 text, #D0E2D7 icons
   // Hover: #0A422B bg, #FFFFFF text
-  // Active: #174D37 bg, #FFFFFF text, #34D399 left indicator & icon accent
+  // Active: #1D3854 bg, #FFFFFF text, #34D399 left indicator & icon accent
   const navItemClass = (isActive) => `
     w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer group relative font-medium
     ${isActive 
-      ? 'bg-[#174D37] text-white font-semibold shadow-2xs' 
+      ? 'bg-[#1D3854] text-white font-semibold shadow-2xs' 
       : 'text-[#C1D5C9] hover:text-white hover:bg-[#0A422B]'
     }
   `;
@@ -97,9 +99,9 @@ export default function Sidebar({
         />
       )}
 
-      {/* Main Sidebar Aside (Dark Forest Green #05331F) */}
+      {/* Main Sidebar Aside (Dark Forest Green #14283F) */}
       <aside className={`
-        fixed lg:sticky top-0 left-0 z-50 h-screen bg-[#05331F] text-white flex flex-col justify-between shrink-0
+        fixed lg:sticky top-0 left-0 z-50 h-screen bg-[#14283F] text-white flex flex-col justify-between shrink-0
         transition-all duration-200 ease-in-out border-r border-[#35614B] shadow-lg
         ${isCollapsed ? 'w-16' : 'w-60 lg:w-64'}
         ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
@@ -108,7 +110,7 @@ export default function Sidebar({
         {/* 1. BRANDING SECTION */}
         <div className="shrink-0 px-4 h-16 flex items-center justify-between border-b border-[#35614B]">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-8 h-8 rounded-lg bg-[#174D37] border border-[#35614B] flex items-center justify-center font-bold text-white shrink-0 text-xs shadow-xs">
+            <div className="w-8 h-8 rounded-lg bg-[#1D3854] border border-[#35614B] flex items-center justify-center font-bold text-white shrink-0 text-xs shadow-xs">
               SS
             </div>
             {!isCollapsed && (
@@ -147,7 +149,7 @@ export default function Sidebar({
             <button
               onClick={onOpenAssignModal}
               title={isCollapsed ? "Assign Task" : ""}
-              className={`w-full py-2 bg-[#174D37] hover:bg-[#1f6347] active:bg-[#0A422B] border border-[#35614B] text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 shadow-xs transition cursor-pointer ${
+              className={`w-full py-2 bg-[#1D3854] hover:bg-[#1f6347] active:bg-[#0A422B] border border-[#35614B] text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 shadow-xs transition cursor-pointer ${
                 isCollapsed ? "px-0" : "px-3"
               }`}
             >
@@ -331,6 +333,7 @@ export default function Sidebar({
             </div>
           )}
 
+          <div className="space-y-0.5"><button onClick={() => handleNavClick('daily_report')} title={isCollapsed ? 'Daily Report' : ''} className={navItemClass(activeTab === 'daily_report')}>{activePill(activeTab === 'daily_report')}<FileCheck className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Daily Report</span>}</button></div>
           {/* GROUP 5: ANALYTICS */}
           {canSeeReports && (
             <div>
@@ -359,7 +362,7 @@ export default function Sidebar({
         <div className="p-3 border-t border-[#35614B] shrink-0 bg-[#0A422B]/60">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-[#174D37] text-white font-bold text-xs flex items-center justify-center shrink-0 border border-[#35614B]">
+              <div className="w-8 h-8 rounded-full bg-[#1D3854] text-white font-bold text-xs flex items-center justify-center shrink-0 border border-[#35614B]">
                 {getInitials(currentUser?.fullName || currentUser?.name)}
               </div>
               {!isCollapsed && (
@@ -377,7 +380,7 @@ export default function Sidebar({
             <button
               onClick={logout}
               title="Sign Out"
-              className="p-1.5 rounded-md text-[#C1D5C9] hover:text-rose-400 hover:bg-[#174D37] transition cursor-pointer"
+              className="p-1.5 rounded-md text-[#C1D5C9] hover:text-rose-400 hover:bg-[#1D3854] transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>

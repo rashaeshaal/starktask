@@ -81,7 +81,7 @@ export default function WorkloadMeter({ openCount = 0, defaultThreshold = 8 }) {
                 }}
                 className={`px-2 py-0.5 rounded-md text-xs font-semibold ${
                   threshold === val
-                    ? 'bg-[#05331F] text-white'
+                    ? 'bg-[#14283F] text-white'
                     : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}
               >

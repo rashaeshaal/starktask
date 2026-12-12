@@ -232,7 +232,7 @@ export default function EditEmployeeModal({
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5 truncate mr-2">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-800 flex items-center justify-center font-bold shrink-0 border border-emerald-200">
-              <UserCheck className="w-5 h-5 text-[#05331F]" />
+              <UserCheck className="w-5 h-5 text-[#14283F]" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 truncate">Edit Employee Profile</h2>
@@ -275,7 +275,7 @@ export default function EditEmployeeModal({
                 required
                 value={employeeId}
                 onChange={(e) => setEmployeeId(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono outline-none focus:ring-2 focus:ring-[#05331F]"
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono outline-none focus:ring-2 focus:ring-[#14283F]"
               />
             </div>
 
@@ -286,7 +286,7 @@ export default function EditEmployeeModal({
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
               />
             </div>
           </div>
@@ -308,7 +308,7 @@ export default function EditEmployeeModal({
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
               />
             </div>
           </div>
@@ -320,7 +320,7 @@ export default function EditEmployeeModal({
               required
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
             >
               {deptList.map(d => (
                 <option key={d.id} value={d.id}>{d.name}</option>
@@ -337,7 +337,7 @@ export default function EditEmployeeModal({
                 required
                 value={designation}
                 onChange={(e) => setDesignation(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
               />
             </div>
 
@@ -348,7 +348,7 @@ export default function EditEmployeeModal({
                 required
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
               />
             </div>
           </div>
@@ -362,7 +362,7 @@ export default function EditEmployeeModal({
               disabled={getRoleLevel(role) === 1}
               value={reportsTo}
               onChange={(e) => setReportsTo(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F] disabled:bg-slate-50"
+              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F] disabled:bg-slate-50"
             >
               <option value="">-- Choose Reporting Manager --</option>
               {eligibleManagers.map(mgr => (
@@ -379,7 +379,7 @@ export default function EditEmployeeModal({
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
             >
               <option value="active">Active (Full Portal Access)</option>
               <option value="inactive">Inactive / Deactivated (Account Disabled)</option>
@@ -401,7 +401,7 @@ export default function EditEmployeeModal({
                 onChange={(e) => setCanAssignTask(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#05331F]"></div>
+              <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#14283F]"></div>
             </label>
           </div>
 
@@ -415,7 +415,7 @@ export default function EditEmployeeModal({
               <button
                 type="button"
                 onClick={() => setIsResetPasswordOpen(p => !p)}
-                className="text-xs text-[#05331F] font-bold hover:underline"
+                className="text-xs text-[#14283F] font-bold hover:underline"
               >
                 {isResetPasswordOpen ? 'Cancel' : 'Change Password'}
               </button>
@@ -429,7 +429,7 @@ export default function EditEmployeeModal({
                     placeholder="Enter new 8+ char password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-xl pl-3 pr-9 py-2 text-xs font-mono outline-none focus:ring-2 focus:ring-[#05331F]"
+                    className="w-full bg-white border border-slate-300 rounded-xl pl-3 pr-9 py-2 text-xs font-mono outline-none focus:ring-2 focus:ring-[#14283F]"
                   />
                   <button
                     type="button"
@@ -467,7 +467,7 @@ export default function EditEmployeeModal({
             <button
               type="submit"
               disabled={loading}
-              className="flex items-center gap-2 px-5 py-2 rounded-xl bg-[#05331F] hover:bg-[#07472c] text-white font-semibold shadow-md transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 px-5 py-2 rounded-xl bg-[#14283F] hover:bg-[#07472c] text-white font-semibold shadow-md transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
                 <>

@@ -128,7 +128,7 @@ export default function VisitRoutePlanner({
                   className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-5 h-5 rounded-full bg-[#05331F] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-full bg-[#14283F] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
                     <div className="min-w-0">
@@ -178,7 +178,7 @@ export default function VisitRoutePlanner({
             placeholder="Search dealers in your territory..."
             value={dealerSearch}
             onChange={(e) => setDealerSearch(e.target.value)}
-            className="w-full h-8 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#05331F]"
+            className="w-full h-8 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#14283F]"
           />
 
           <div className="max-h-32 overflow-y-auto space-y-1">
@@ -209,7 +209,7 @@ export default function VisitRoutePlanner({
             type="button"
             disabled={isSubmitting || selectedDealers.length === 0}
             onClick={handleCreateRoute}
-            className="px-4 py-1.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white text-xs font-bold transition disabled:opacity-40 shadow-2xs"
+            className="px-4 py-1.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-bold transition disabled:opacity-40 shadow-2xs"
           >
             {isSubmitting ? 'Creating Route Tasks...' : `Generate ${selectedDealers.length} Visit Tasks`}
           </button>

@@ -112,7 +112,7 @@ export default function DirectorTodayStatus({
         <button
           type="button"
           onClick={() => onNavigateToTab && onNavigateToTab('all_tasks')}
-          className="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#05331F] flex items-center gap-1.5 self-start sm:self-auto cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#10B981]"
+          className="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#14283F] flex items-center gap-1.5 self-start sm:self-auto cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#10B981]"
         >
           <span>View all tasks</span>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -123,7 +123,7 @@ export default function DirectorTodayStatus({
       <button
         type="button"
         onClick={() => onNavigateToTab && onNavigateToTab('bookings')}
-        className="w-full text-left bg-[#05331F] hover:bg-[#07472B] text-white px-5 py-3.5 rounded-2xl transition flex items-center justify-between cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#10B981]"
+        className="w-full text-left bg-[#14283F] hover:bg-[#1D3854] text-white px-5 py-3.5 rounded-2xl transition flex items-center justify-between cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#10B981]"
       >
         <span className="text-[15px] font-medium">
           {doorsBookedToday > 0
@@ -167,7 +167,7 @@ export default function DirectorTodayStatus({
             <button
               type="button"
               onClick={() => onNavigateToTab && onNavigateToTab('all_tasks')}
-              className="text-xs font-semibold text-[#05331F] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#14283F] hover:underline cursor-pointer"
             >
               and {attentionTasks.length - 6} more
             </button>

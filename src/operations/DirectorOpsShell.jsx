@@ -1,0 +1,266 @@
+import React, { useState } from 'react';
+import {
+  LayoutDashboard, FileSpreadsheet, FileCheck2, ClipboardCheck, History,
+  Store, Settings2, Landmark, TrendingUp, CheckSquare, PlusCircle, ListTodo,
+  AlertTriangle, Repeat, Bell, Calendar, BarChart3, User, LogOut,
+  ChevronLeft, ChevronRight, Menu, X
+} from 'lucide-react';
+import { getTodayDateString } from '../dateUtils';
+
+export const DIRECTOR_OPS_NAV = [
+  {
+    label: 'OVERVIEW',
+    items: [{ id: 'doo_dashboard', label: 'Dashboard', icon: LayoutDashboard }]
+  },
+  {
+    label: 'REPORTING',
+    items: [
+      { id: 'doo_daily_report', label: 'Daily Operations', icon: FileSpreadsheet },
+      { id: 'doo_role_report', label: 'My Daily Report', icon: FileCheck2 },
+      { id: 'doo_dept_reports', label: 'Department Reports', icon: FileCheck2, badgeKey: 'pendingReports' },
+      { id: 'doo_submission_status', label: 'Report Submission Status', icon: ClipboardCheck },
+      { id: 'doo_report_history', label: 'Report History', icon: History }
+    ]
+  },
+  {
+    label: 'BUSINESS OVERSIGHT',
+    items: [
+      { id: 'doo_sales_overview', label: 'Sales & Dealers Overview', icon: Store },
+      { id: 'doo_ops_overview', label: 'Operations Overview', icon: Settings2 },
+      { id: 'doo_finance_overview', label: 'Finance Overview', icon: Landmark },
+      { id: 'doo_dept_oversight', label: 'Department Performance', icon: TrendingUp }
+    ]
+  },
+  {
+    label: 'MANAGEMENT',
+    items: [
+      { id: 'doo_tasks', label: 'Task Management', icon: CheckSquare },
+      { id: 'doo_approvals', label: 'Approvals Inbox', icon: ClipboardCheck },
+      { id: 'doo_assign_task', label: 'Assign Task', icon: PlusCircle },
+      { id: 'doo_todo', label: 'My To-Do', icon: ListTodo },
+      { id: 'doo_team_todo', label: 'Team To-Do', icon: ListTodo },
+      { id: 'doo_issues_decisions', label: 'Issues & Decisions', icon: AlertTriangle, badgeKey: 'openIssues' },
+      { id: 'doo_followups', label: 'Follow-ups', icon: Repeat }
+    ]
+  },
+  {
+    label: 'PLANNING',
+    items: [
+      { id: 'doo_reminders', label: 'Reminders', icon: Bell },
+      { id: 'doo_calendar', label: 'Management Calendar', icon: Calendar }
+    ]
+  },
+  {
+    label: 'ANALYTICS',
+    items: [{ id: 'doo_analytics', label: 'Reports & Analytics', icon: BarChart3 }]
+  },
+  {
+    label: 'ACCOUNT',
+    items: [
+      { id: 'doo_profile', label: 'My Profile', icon: User },
+      { id: 'doo_signout', label: 'Sign Out', icon: LogOut, isDanger: true }
+    ]
+  }
+];
+
+const PAGE_META = {
+  doo_dashboard: { title: 'Director of Operations', subtitle: 'Operations Control | Performance | Execution' },
+  doo_daily_report: { title: 'Daily Operations', subtitle: 'Consolidated CSO + Operations Head + CFO → Managing Director' },
+  doo_role_report: { title: 'My Daily Report', subtitle: 'Daily reporting checklist' },
+  doo_dept_reports: { title: 'Department Reports', subtitle: 'CSO, Operations Head & CFO daily submissions' },
+  doo_submission_status: { title: 'Report Submission Status', subtitle: 'Reporting control centre & missing submissions' },
+  doo_report_history: { title: 'Report History', subtitle: 'Immutable submitted reports & MD review status' },
+  doo_sales_overview: { title: 'Sales & Dealers Overview', subtitle: 'CSO Sales Performance & Dealer Summary' },
+  doo_ops_overview: { title: 'Operations Overview', subtitle: 'Operations Head Summary (Warehouse, Transport, Service, HR)' },
+  doo_finance_overview: { title: 'Finance Overview', subtitle: 'CFO Financial Performance Summary' },
+  doo_dept_oversight: { title: 'Department Performance', subtitle: 'CSO, Operations Head & CFO organizational oversight' },
+  doo_tasks: { title: 'Task Management', subtitle: 'Operational assignments, reviews & approvals' },
+  doo_approvals: { title: 'Approvals Inbox', subtitle: 'Everything waiting for your decision' },
+  doo_todo: { title: 'My To-Do', subtitle: 'Personal action list for Director of Operations' },
+  doo_team_todo: { title: 'Team To-Do', subtitle: 'Assigned task progress' },
+  doo_issues_decisions: { title: 'Issues & Decisions', subtitle: 'Major operational issues, escalations & decisions' },
+  doo_followups: { title: 'Follow-ups', subtitle: 'Outstanding reports, overdue tasks & pending actions' },
+  doo_reminders: { title: 'Reminders', subtitle: 'Scheduled deadlines, approvals & meeting reminders' },
+  doo_calendar: { title: 'Management Calendar', subtitle: 'Tasks, reports, deadlines & reviews' },
+  doo_analytics: { title: 'Reports & Analytics', subtitle: 'Sales, Operations & Financial reporting analytics' },
+  doo_profile: { title: 'My Profile', subtitle: 'Director of Operations · Level 2' }
+};
+
+export default function DirectorOpsShell({
+  currentUser,
+  activePage,
+  onNavigate,
+  onSignOut,
+  onOpenAssignModal,
+  selectedDate,
+  onDateChange,
+  badges = {},
+  children
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const meta = PAGE_META[activePage] || PAGE_META.doo_dashboard;
+  const userName = currentUser?.name || currentUser?.employeeName || 'Director of Operations';
+  const initials = userName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('') || 'DO';
+
+  const handleNav = (item) => {
+    if (item.id === 'doo_signout') {
+      onSignOut?.();
+      return;
+    }
+    if (item.id === 'doo_assign_task') {
+      onOpenAssignModal?.();
+      setMobileOpen(false);
+      return;
+    }
+    onNavigate(item.id);
+    setMobileOpen(false);
+  };
+
+  const renderSidebar = (isMobile = false) => (
+    <div className="flex flex-col h-full bg-[#071D35] text-white select-none">
+      <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
+        <div className="flex items-center gap-2.5 min-w-0">
+
+          {(!collapsed || isMobile) && (
+            <div className="min-w-0">
+              <div className="text-2xl font-extrabold tracking-wider leading-none">STARK</div>
+              <div className="text-[9px] font-bold tracking-[.35em] text-slate-300 mt-1">STEEL DOORS</div>
+            </div>
+          )}
+        </div>
+        {isMobile ? (
+          <button onClick={() => setMobileOpen(false)} className="p-1 rounded-lg hover:bg-white/10">
+            <X className="w-4 h-4" />
+          </button>
+        ) : (
+          <button onClick={() => setCollapsed(!collapsed)} className="p-1 rounded-lg hover:bg-white/10">
+            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          </button>
+        )}
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
+        {DIRECTOR_OPS_NAV.map((sec) => (
+          <div key={sec.label}>
+            {(!collapsed || isMobile) && (
+              <div className="px-2.5 mb-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                {sec.label}
+              </div>
+            )}
+            <div className="space-y-0.5">
+              {sec.items.map((item) => {
+                const Icon = item.icon;
+                const active = activePage === item.id;
+                const badgeCount = item.badgeKey ? badges[item.badgeKey] || 0 : 0;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => handleNav(item)}
+                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[12px] font-medium transition-colors ${
+                      active
+                        ? 'bg-[#0877C9] text-white'
+                        : item.isDanger
+                          ? 'text-rose-200 hover:bg-rose-500/20 hover:text-white'
+                          : 'text-slate-200 hover:bg-[#102A4B] hover:text-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
+                    </div>
+                    {(!collapsed || isMobile) && badgeCount > 0 && (
+                      <span className="ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-400 text-[#071D35]">
+                        {badgeCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="p-3 border-t border-white/10 bg-[#09233F] flex items-center gap-2.5">
+        <div className="w-8 h-8 rounded-full bg-[#0877C9] flex items-center justify-center text-xs font-bold shrink-0">
+          {initials}
+        </div>
+        {(!collapsed || isMobile) && (
+          <div className="min-w-0">
+            <div className="text-xs font-semibold truncate">{userName}</div>
+            <div className="text-[10px] text-slate-300 truncate">{currentUser?.role || 'Director Operations'}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-[#f0f3f8] text-[#172033]">
+      <aside className={`hidden lg:block shrink-0 ${collapsed ? 'w-[68px]' : 'w-[232px]'} sticky top-0 h-screen z-30`}>
+        {renderSidebar(false)}
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
+          <div className="relative w-68 max-w-[85vw] h-full z-10">{renderSidebar(true)}</div>
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-20 bg-white border-b border-[#E4E7EC] px-4 sm:px-6 py-2.5">
+          <div className="flex items-center justify-between gap-3 max-w-[1600px] mx-auto">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                onClick={() => setMobileOpen(true)}
+                className="lg:hidden p-1.5 rounded-lg border border-[#E4E7EC]"
+                aria-label="Open menu"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-2xl leading-tight font-bold text-[#172033] truncate">{meta.title}</h1>
+                <div className="text-[11px] text-[#64748B] truncate">{meta.subtitle}</div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#E4E7EC] bg-[#F3F6FA]">
+                <Calendar className="w-3.5 h-3.5 text-[#64748B]" />
+                <input
+                  type="date"
+                  value={selectedDate || getTodayDateString()}
+                  onChange={(e) => onDateChange?.(e.target.value)}
+                  className="text-xs bg-transparent text-[#172033] focus:outline-none"
+                />
+              </div>
+              <button
+                onClick={() => onNavigate('doo_reminders')}
+                className="relative p-1.5 rounded-lg border border-[#E4E7EC] hover:bg-[#F3F6FA]"
+                aria-label="Notifications"
+              >
+                <Bell className="w-4 h-4 text-[#64748B]" />
+                {(badges.openIssues || 0) > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#DC4444] text-white text-[10px] font-bold flex items-center justify-center">
+                    {badges.openIssues}
+                  </span>
+                )}
+              </button>
+              <div className="hidden sm:flex items-center gap-2 pl-2"><span className="grid h-9 w-9 place-items-center rounded-full bg-[#0c2548] text-xs font-bold text-white">{initials}</span><span className="text-xs font-medium text-[#172033]">{userName}</span></div>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-5 max-w-[1600px] w-full mx-auto">{children}</main>
+      </div>
+    </div>
+  );
+}

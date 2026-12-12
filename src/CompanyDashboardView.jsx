@@ -25,6 +25,7 @@ import TransportationDashboardView from './components/transportation/Transportat
 import DashboardKPICard from './components/common/DashboardKPICard';
 import DirectorTodayTimeline from './components/common/DirectorTodayTimeline';
 import LogDoorUpdateModal from './components/common/LogDoorUpdateModal';
+import GMCommandCenterView from './components/gm/GMCommandCenterView';
 import { useDoorEvents } from './hooks/useDoorEvents';
 
 function getGreeting(name) {
@@ -499,23 +500,38 @@ export default function CompanyDashboardView({
     );
   }
 
+  const isGM = normalizeRoleName(currentUser?.role || '') === 'General Manager';
+  if (isGM) {
+    return (
+      <GMCommandCenterView
+        currentUser={currentUser}
+        tasks={tasks}
+        employees={employees}
+        bookings={bookings}
+        onOpenAssignModal={onOpenAssignModal}
+        onNavigateToTab={onNavigateToTab}
+        onOpenTaskDetails={onOpenTaskDetails}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       
       {/* 1. Clean Greeting Header */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E5EAE7] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E2E8F0] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#17251D] tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#172B40] tracking-tight">
             {getGreeting(currentUser?.fullName || currentUser?.name)}
           </h1>
-          <div className="flex items-center gap-2 flex-wrap text-xs text-[#718078] mt-1">
+          <div className="flex items-center gap-2 flex-wrap text-xs text-[#64748B] mt-1">
             <span>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}</span>
             <span>•</span>
-            <span className="font-semibold text-[#05331F]">{currentUser?.role || 'Staff'}</span>
+            <span className="font-semibold text-[#14283F]">{currentUser?.role || 'Staff'}</span>
             {currentUser?.department && (
               <>
                 <span>•</span>
-                <span className="px-2 py-0.5 rounded-full bg-[#F8FAF9] border border-[#E5EAE7] text-[11px] font-medium text-[#17251D] capitalize">
+                <span className="px-2 py-0.5 rounded-full bg-[#F3F6FA] border border-[#E2E8F0] text-[11px] font-medium text-[#172B40] capitalize">
                   {currentUser.department}
                 </span>
               </>
@@ -529,7 +545,7 @@ export default function CompanyDashboardView({
             <button
               type="button"
               onClick={() => onNavigateToTab && onNavigateToTab('bookings')}
-              className="px-3.5 py-2 rounded-xl bg-[#0B5A37] hover:bg-[#05331F] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#087F8C] hover:bg-[#14283F] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
             >
               <Package className="w-3.5 h-3.5 text-emerald-300" />
               <span>Update Daily Order</span>
@@ -540,9 +556,9 @@ export default function CompanyDashboardView({
             <button
               type="button"
               onClick={() => onNavigateToTab && onNavigateToTab('my_tasks')}
-              className="px-3.5 py-2 rounded-xl border border-[#E5EAE7] hover:bg-[#F8FAF9] text-[#17251D] text-xs font-semibold flex items-center gap-1.5 transition bg-white cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] hover:bg-[#F3F6FA] text-[#172B40] text-xs font-semibold flex items-center gap-1.5 transition bg-white cursor-pointer"
             >
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#0B5A37]" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#087F8C]" />
               <span>My Tasks</span>
             </button>
           )}
@@ -551,7 +567,7 @@ export default function CompanyDashboardView({
             <button
               type="button"
               onClick={onOpenAssignModal}
-              className="px-3.5 py-2 rounded-xl bg-[#05331F] hover:bg-[#0B5A37] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#14283F] hover:bg-[#087F8C] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 text-emerald-300" />
               <span>Assign Task</span>
@@ -562,9 +578,9 @@ export default function CompanyDashboardView({
             <button
               type="button"
               onClick={() => onNavigateToTab && onNavigateToTab('team_performance')}
-              className="px-3.5 py-2 rounded-xl border border-[#E5EAE7] hover:bg-[#F8FAF9] text-[#17251D] text-xs font-semibold flex items-center gap-1.5 transition bg-white cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] hover:bg-[#F3F6FA] text-[#172B40] text-xs font-semibold flex items-center gap-1.5 transition bg-white cursor-pointer"
             >
-              <BarChart2 className="w-3.5 h-3.5 text-[#718078]" />
+              <BarChart2 className="w-3.5 h-3.5 text-[#64748B]" />
               <span>Team Performance</span>
             </button>
           )}
@@ -629,13 +645,13 @@ export default function CompanyDashboardView({
         const pct = Math.min(100, Math.round((totalDoorsToday / dailyTarget) * 100));
 
         return (
-          <div className="bg-white p-5 rounded-2xl border border-[#E5EAE7] shadow-2xs space-y-4">
+          <div className="bg-white p-5 rounded-2xl border border-[#E2E8F0] shadow-2xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm sm:text-base font-bold text-[#17251D] tracking-tight">
+                <h2 className="text-sm sm:text-base font-bold text-[#172B40] tracking-tight">
                   Total Sales by Target
                 </h2>
-                <p className="text-xs text-[#718078]">
+                <p className="text-xs text-[#64748B]">
                   Live dealer door bookings vs daily factory target ({dailyTarget} doors/day)
                 </p>
               </div>
@@ -654,7 +670,7 @@ export default function CompanyDashboardView({
                       setSalesTargetsDraft(draft);
                       setIsSalesTargetModalOpen(true);
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-[#05331F] hover:bg-[#0B5A37] text-white text-xs font-semibold transition cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-[#14283F] hover:bg-[#087F8C] text-white text-xs font-semibold transition cursor-pointer"
                   >
                     Set Sales Targets
                   </button>
@@ -662,7 +678,7 @@ export default function CompanyDashboardView({
                 <button
                   type="button"
                   onClick={() => onNavigateToTab && onNavigateToTab('bookings')}
-                  className="px-3 py-1.5 rounded-xl border border-[#E5EAE7] hover:bg-[#F8FAF9] text-xs font-semibold text-[#05331F] transition cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl border border-[#E2E8F0] hover:bg-[#F3F6FA] text-xs font-semibold text-[#14283F] transition cursor-pointer"
                 >
                   View Dealer Bookings
                 </button>
@@ -670,23 +686,23 @@ export default function CompanyDashboardView({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E5EAE7]">
-                <span className="text-[11px] font-semibold text-[#718078] uppercase">Today's Booked Doors</span>
-                <p className="text-xl font-bold text-[#05331F] mt-1">{totalDoorsToday} / {dailyTarget}</p>
+              <div className="p-3.5 rounded-xl bg-[#F3F6FA] border border-[#E2E8F0]">
+                <span className="text-[11px] font-semibold text-[#64748B] uppercase">Today's Booked Doors</span>
+                <p className="text-xl font-bold text-[#14283F] mt-1">{totalDoorsToday} / {dailyTarget}</p>
               </div>
-              <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E5EAE7]">
-                <span className="text-[11px] font-semibold text-[#718078] uppercase">Target Achievement</span>
-                <p className="text-xl font-bold text-[#17251D] mt-1">{pct}%</p>
+              <div className="p-3.5 rounded-xl bg-[#F3F6FA] border border-[#E2E8F0]">
+                <span className="text-[11px] font-semibold text-[#64748B] uppercase">Target Achievement</span>
+                <p className="text-xl font-bold text-[#172B40] mt-1">{pct}%</p>
               </div>
-              <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E5EAE7]">
-                <span className="text-[11px] font-semibold text-[#718078] uppercase">Cumulative Booked Doors</span>
-                <p className="text-xl font-bold text-[#17251D] mt-1">{totalDoorsAll}</p>
+              <div className="p-3.5 rounded-xl bg-[#F3F6FA] border border-[#E2E8F0]">
+                <span className="text-[11px] font-semibold text-[#64748B] uppercase">Cumulative Booked Doors</span>
+                <p className="text-xl font-bold text-[#172B40] mt-1">{totalDoorsAll}</p>
               </div>
             </div>
 
-            <div className="w-full h-2.5 bg-[#F8FAF9] rounded-full overflow-hidden border border-[#E5EAE7]">
+            <div className="w-full h-2.5 bg-[#F3F6FA] rounded-full overflow-hidden border border-[#E2E8F0]">
               <div
-                className="h-full bg-[#05331F] rounded-full transition-all duration-300"
+                className="h-full bg-[#14283F] rounded-full transition-all duration-300"
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -718,8 +734,8 @@ export default function CompanyDashboardView({
           <div className="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-[#17251D]">Set Sales Team Targets</h3>
-                <p className="text-xs text-[#718078]">Assign door targets for every member of your Sales team</p>
+                <h3 className="text-base font-bold text-[#172B40]">Set Sales Team Targets</h3>
+                <p className="text-xs text-[#64748B]">Assign door targets for every member of your Sales team</p>
               </div>
               <button
                 type="button"
@@ -735,10 +751,10 @@ export default function CompanyDashboardView({
                 .map(emp => {
                   const eid = emp.id || emp.uid || emp.employeeId;
                   return (
-                    <div key={eid} className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#F8FAF9] border border-[#E5EAE7]">
+                    <div key={eid} className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#F3F6FA] border border-[#E2E8F0]">
                       <div className="min-w-0">
-                        <p className="font-semibold text-[#17251D] truncate">{emp.fullName || emp.name}</p>
-                        <p className="text-[11px] text-[#718078]">{emp.role || emp.designation}</p>
+                        <p className="font-semibold text-[#172B40] truncate">{emp.fullName || emp.name}</p>
+                        <p className="text-[11px] text-[#64748B]">{emp.role || emp.designation}</p>
                       </div>
                       <input
                         type="number"
@@ -746,7 +762,7 @@ export default function CompanyDashboardView({
                         placeholder="Doors target"
                         value={salesTargetsDraft[eid] ?? ''}
                         onChange={(e) => setSalesTargetsDraft(prev => ({ ...prev, [eid]: e.target.value }))}
-                        className="w-28 px-2.5 py-1.5 rounded-lg border border-[#E5EAE7] bg-white text-right font-semibold text-[#17251D] focus:outline-none focus:border-[#05331F]"
+                        className="w-28 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-right font-semibold text-[#172B40] focus:outline-none focus:border-[#14283F]"
                       />
                     </div>
                   );
@@ -781,7 +797,7 @@ export default function CompanyDashboardView({
                     setIsSavingTargets(false);
                   }
                 }}
-                className="px-4 py-2 rounded-xl bg-[#05331F] hover:bg-[#0B5A37] text-white font-semibold text-xs cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-[#14283F] hover:bg-[#087F8C] text-white font-semibold text-xs cursor-pointer disabled:opacity-50"
               >
                 {isSavingTargets ? 'Saving...' : 'Save Targets'}
               </button>
@@ -798,7 +814,7 @@ export default function CompanyDashboardView({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#05331F] flex items-center justify-center font-bold">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#14283F] flex items-center justify-center font-bold">
                   <BarChart2 className="w-4 h-4 text-emerald-700" />
                 </div>
                 <div>
@@ -827,7 +843,7 @@ export default function CompanyDashboardView({
                     onClick={() => setPerfGraphType(g.id)}
                     className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
                       perfGraphType === g.id 
-                        ? 'bg-[#05331F] text-white shadow-2xs' 
+                        ? 'bg-[#14283F] text-white shadow-2xs' 
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -839,7 +855,7 @@ export default function CompanyDashboardView({
               <select
                 value={selectedPerfTeamId}
                 onChange={(e) => setSelectedPerfTeamId(e.target.value)}
-                className="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-[#05331F] cursor-pointer"
+                className="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-[#14283F] cursor-pointer"
               >
                 <option value="all">All Teams ({teamPerformanceData.length})</option>
                 {teamPerformanceData.map(t => (
@@ -858,7 +874,7 @@ export default function CompanyDashboardView({
                     onClick={() => setPerfTimeframe(p.id)}
                     className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
                       perfTimeframe === p.id 
-                        ? 'bg-[#05331F] text-white shadow-2xs' 
+                        ? 'bg-[#14283F] text-white shadow-2xs' 
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -891,7 +907,7 @@ export default function CompanyDashboardView({
                   </div>
 
                   <div className="text-right">
-                    <span className="text-sm font-extrabold text-[#05331F]">{team.rate}%</span>
+                    <span className="text-sm font-extrabold text-[#14283F]">{team.rate}%</span>
                     <p className="text-[10px] text-slate-400">{team.done} of {team.total} done</p>
                   </div>
                 </div>
@@ -901,7 +917,7 @@ export default function CompanyDashboardView({
                   <div className="space-y-3">
                     <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                       <div 
-                        className="bg-[#05331F] h-2 rounded-full transition-all duration-300"
+                        className="bg-[#14283F] h-2 rounded-full transition-all duration-300"
                         style={{ width: `${team.rate}%` }}
                       />
                     </div>
@@ -934,7 +950,7 @@ export default function CompanyDashboardView({
                                 <span className="text-slate-600 font-medium">
                                   {member.done}/{member.total}
                                 </span>
-                                <span className="font-bold text-[#05331F] min-w-[32px] text-right">
+                                <span className="font-bold text-[#14283F] min-w-[32px] text-right">
                                   {member.rate}%
                                 </span>
                               </div>
@@ -996,13 +1012,13 @@ export default function CompanyDashboardView({
                             {/* Bar Column */}
                             <div className="w-full max-w-[28px] h-24 bg-slate-100 rounded-t-lg flex flex-col justify-end overflow-hidden">
                               <div 
-                                className={`w-full rounded-t-lg transition-all duration-300 ${isToday ? 'bg-[#05331F]' : 'bg-emerald-600'}`}
+                                className={`w-full rounded-t-lg transition-all duration-300 ${isToday ? 'bg-[#14283F]' : 'bg-emerald-600'}`}
                                 style={{ height: `${Math.max(totalPct > 0 ? 12 : 4, (d.done / maxH) * 100)}%` }}
                               />
                             </div>
 
                             {/* Label */}
-                            <span className={`text-[10px] ${isToday ? 'font-bold text-[#05331F]' : 'text-slate-500'}`}>
+                            <span className={`text-[10px] ${isToday ? 'font-bold text-[#14283F]' : 'text-slate-500'}`}>
                               {d.dayLabel}
                             </span>
                           </div>
@@ -1015,7 +1031,7 @@ export default function CompanyDashboardView({
                       {team.members.map(m => (
                         <div key={m.id} className="p-2 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between">
                           <span className="truncate text-slate-700 font-medium text-[11px]">{m.name}</span>
-                          <span className="font-bold text-[#05331F] text-[11px]">{m.rate}%</span>
+                          <span className="font-bold text-[#14283F] text-[11px]">{m.rate}%</span>
                         </div>
                       ))}
                     </div>
@@ -1146,7 +1162,7 @@ export default function CompanyDashboardView({
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#05331F] flex items-center justify-center font-bold">
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#14283F] flex items-center justify-center font-bold">
                 <CreditCard className="w-4 h-4 text-emerald-700" />
               </div>
               <div>
@@ -1156,7 +1172,7 @@ export default function CompanyDashboardView({
                 </p>
               </div>
             </div>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#05331F]">
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#14283F]">
               {financePaymentVerifications.length} Orders
             </span>
           </div>
@@ -1230,7 +1246,7 @@ export default function CompanyDashboardView({
                             e.stopPropagation();
                             onOpenTaskDetails && onOpenTaskDetails(t);
                           }}
-                          className="px-3 py-1 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white font-bold text-[11px] shadow-2xs"
+                          className="px-3 py-1 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white font-bold text-[11px] shadow-2xs"
                         >
                           Verify
                         </button>
@@ -1254,7 +1270,7 @@ export default function CompanyDashboardView({
                 Departmental active queues and completion
               </p>
             </div>
-            <span className="text-xs bg-emerald-100 text-[#05331F] font-bold px-2.5 py-0.5 rounded-full">
+            <span className="text-xs bg-emerald-100 text-[#14283F] font-bold px-2.5 py-0.5 rounded-full">
               4 Operational Branches
             </span>
           </div>
@@ -1268,7 +1284,7 @@ export default function CompanyDashboardView({
               >
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-emerald-50 text-[#05331F] flex items-center justify-center font-bold">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-50 text-[#14283F] flex items-center justify-center font-bold">
                       {branch.id === 'warehouse' ? <Package className="w-3.5 h-3.5" /> :
                        branch.id === 'transportation' ? <Truck className="w-3.5 h-3.5" /> :
                        branch.id === 'service' ? <Wrench className="w-3.5 h-3.5" /> : <Layers className="w-3.5 h-3.5" />}
@@ -1278,7 +1294,7 @@ export default function CompanyDashboardView({
                       <p className="text-[10px] text-slate-400">{branch.headName}</p>
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-[#05331F]">{branch.rate}%</span>
+                  <span className="text-xs font-bold text-[#14283F]">{branch.rate}%</span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-1 text-center">
@@ -1328,7 +1344,7 @@ export default function CompanyDashboardView({
             {canAccess(currentUser, PAGES.TEAM_PERFORMANCE) && (
               <button
                 onClick={() => onNavigateToTab && onNavigateToTab('team_performance')}
-                className="text-xs font-semibold text-[#05331F] hover:underline flex items-center gap-1"
+                className="text-xs font-semibold text-[#14283F] hover:underline flex items-center gap-1"
               >
                 <span>View team performance</span>
                 <ChevronDown className="w-3.5 h-3.5 -rotate-90" />
@@ -1450,7 +1466,7 @@ export default function CompanyDashboardView({
                     <button
                       type="button"
                       onClick={() => onOpenTaskDetails && onOpenTaskDetails(task)}
-                      className="py-2.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white font-bold text-xs flex items-center justify-center gap-1.5 min-h-[48px]"
+                      className="py-2.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white font-bold text-xs flex items-center justify-center gap-1.5 min-h-[48px]"
                     >
                       <Check className="w-3.5 h-3.5 text-emerald-400" />
                       <span>Submit Done</span>
@@ -1510,7 +1526,7 @@ export default function CompanyDashboardView({
             <span className="text-slate-500">Live operational ledger</span>
             <button
               onClick={() => onNavigateToTab && onNavigateToTab('all_tasks')}
-              className="font-bold text-[#05331F] hover:underline"
+              className="font-bold text-[#14283F] hover:underline"
             >
               View all tasks →
             </button>

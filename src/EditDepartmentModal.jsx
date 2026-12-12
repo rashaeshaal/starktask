@@ -89,7 +89,7 @@ export default function EditDepartmentModal({
         <div className="flex items-center justify-between border-b pb-3 border-slate-100">
           <div className="flex items-center gap-2.5 truncate mr-2">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-800 flex items-center justify-center font-bold shrink-0 border border-emerald-200">
-              <Building2 className="w-5 h-5 text-[#05331F]" />
+              <Building2 className="w-5 h-5 text-[#14283F]" />
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 truncate">
@@ -123,7 +123,7 @@ export default function EditDepartmentModal({
               placeholder="e.g. Quality Control (QC)"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
             />
           </div>
 
@@ -136,7 +136,7 @@ export default function EditDepartmentModal({
                 placeholder="e.g. QC"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono uppercase outline-none focus:ring-2 focus:ring-[#05331F]"
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono uppercase outline-none focus:ring-2 focus:ring-[#14283F]"
               />
             </div>
 
@@ -145,7 +145,7 @@ export default function EditDepartmentModal({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
               >
                 <option value="active">Active</option>
                 <option value="archived">Archived</option>
@@ -158,7 +158,7 @@ export default function EditDepartmentModal({
             <select
               value={headId}
               onChange={(e) => setHeadId(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
             >
               <option value="">-- Choose Department Head --</option>
               {employees.map(emp => (
@@ -176,7 +176,7 @@ export default function EditDepartmentModal({
               placeholder="Department responsibilities and function..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+              className="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
             />
           </div>
 
@@ -192,7 +192,7 @@ export default function EditDepartmentModal({
             <button
               type="submit"
               disabled={loading}
-              className="flex items-center gap-2 px-5 py-2 rounded-xl bg-[#05331F] hover:bg-[#07472c] text-white font-semibold shadow-md transition-all active:scale-98 disabled:opacity-50"
+              className="flex items-center gap-2 px-5 py-2 rounded-xl bg-[#14283F] hover:bg-[#07472c] text-white font-semibold shadow-md transition-all active:scale-98 disabled:opacity-50"
             >
               {loading ? (
                 <>

@@ -125,7 +125,7 @@ export default function MyTodoList({ todos = [], onToggleTodo, onAddTodo }: MyTo
         <button
           type="submit"
           disabled={!newText.trim()}
-          className="h-8 px-2.5 bg-[#0B3D2E] hover:bg-[#07472B] disabled:opacity-40 text-white rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer"
+          className="h-8 px-2.5 bg-[#14283F] hover:bg-[#1D3854] disabled:opacity-40 text-white rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Add</span>

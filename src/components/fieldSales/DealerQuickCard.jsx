@@ -18,7 +18,7 @@ export default function DealerQuickCard({ dealer, tasks = [], escalations = [], 
     <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 space-y-2.5 text-xs shadow-2xs">
       <div className="flex items-center justify-between border-b border-slate-200/70 pb-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-6 h-6 rounded-lg bg-[#05331F] text-emerald-300 flex items-center justify-center shrink-0">
+          <div className="w-6 h-6 rounded-lg bg-[#14283F] text-emerald-300 flex items-center justify-center shrink-0">
             <Building2 className="w-3.5 h-3.5" />
           </div>
           <div className="min-w-0">

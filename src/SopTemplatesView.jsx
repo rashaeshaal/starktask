@@ -48,7 +48,7 @@ export default function SopTemplatesView({ employees = [], departments = [], cur
       <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#05331F] bg-[#05331F]/10 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+            <span className="text-xs font-bold text-[#14283F] bg-[#14283F]/10 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
               SOP 2.0 Template Engine
             </span>
             <span className="text-xs text-slate-400">• Scheduled & Recurring Task Generator</span>
@@ -63,7 +63,7 @@ export default function SopTemplatesView({ employees = [], departments = [], cur
         <button
           onClick={handleRunGenerator}
           disabled={isGenerating}
-          className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-[#05331F] hover:bg-[#07472c] active:bg-[#032214] text-white font-bold text-xs shadow-md transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
+          className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-[#14283F] hover:bg-[#07472c] active:bg-[#032214] text-white font-bold text-xs shadow-md transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
         >
           <RefreshCw className={`w-4 h-4 text-emerald-300 ${isGenerating ? 'animate-spin' : ''}`} />
           <span>{isGenerating ? 'Generating Tasks...' : 'Sync Today’s SOP Tasks'}</span>
@@ -100,7 +100,7 @@ export default function SopTemplatesView({ employees = [], departments = [], cur
               placeholder="Search templates by title or target designation..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#05331F]"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]"
             />
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           </div>
@@ -169,7 +169,7 @@ export default function SopTemplatesView({ employees = [], departments = [], cur
 
               <div className="flex items-center justify-between text-slate-600">
                 <span>Working Window:</span>
-                <span className="font-mono font-semibold text-[#05331F] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-[11px]">
+                <span className="font-mono font-semibold text-[#14283F] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-[11px]">
                   {tpl.startTime} → {tpl.deadlineTime}
                 </span>
               </div>

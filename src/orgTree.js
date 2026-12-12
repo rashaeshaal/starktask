@@ -37,7 +37,152 @@ export const ORG_TREE = {
   'Managing Director': {
     department: 'management',
     level: 1,
-    children: ['General Manager', 'Director Operations']
+    children: ['Director of Operations (DOO)', 'General Manager', 'Director Operations']
+  },
+  'Director of Operations (DOO)': {
+    department: 'management',
+    level: 2,
+    children: ['CSO', 'Operations Head', 'CFO']
+  },
+  'Sales Head': {
+    department: 'sales',
+    level: 4,
+    children: ['Regional Sales Manager']
+  },
+  'Regional Sales Manager': {
+    department: 'sales',
+    level: 5,
+    children: ['State Sales Manager', 'SSM']
+  },
+  'State Sales Manager': {
+    department: 'sales',
+    level: 6,
+    children: ['Assistant Sales Manager', 'ASM']
+  },
+  'Assistant Sales Manager': {
+    department: 'sales',
+    level: 7,
+    children: ['Sales Executives', 'Sales Coordinator']
+  },
+  'Sales Executives': {
+    department: 'sales',
+    level: 8,
+    children: []
+  },
+  'Marketing Head': {
+    department: 'marketing',
+    level: 4,
+    children: ['Regional Marketing Manager']
+  },
+  'Regional Marketing Manager': {
+    department: 'marketing',
+    level: 5,
+    children: ['Marketing Manager']
+  },
+  'Expansion Head': {
+    department: 'sales',
+    level: 4,
+    children: ['Expansion Executives']
+  },
+  'Expansion Executives': {
+    department: 'sales',
+    level: 5,
+    children: []
+  },
+  'HR Officer': {
+    department: 'hr_admin',
+    level: 4,
+    children: ['Regional HR Manager']
+  },
+  'Regional HR Manager': {
+    department: 'hr_admin',
+    level: 5,
+    children: ['HR Manager']
+  },
+  'HR Executives': {
+    department: 'hr_admin',
+    level: 7,
+    children: []
+  },
+  'Service Head': {
+    department: 'service',
+    level: 4,
+    children: ['Regional Service Manager']
+  },
+  'Regional Service Manager': {
+    department: 'service',
+    level: 5,
+    children: ['Service Manager']
+  },
+  'Service Technicians': {
+    department: 'service',
+    level: 8,
+    children: []
+  },
+  'Regional Operations Manager': {
+    department: 'operations',
+    level: 4,
+    children: ['Regional Warehouse Manager', 'Transport Manager']
+  },
+  'Regional Warehouse Manager': {
+    department: 'warehouse',
+    level: 5,
+    children: ['Warehouse Manager', 'Inventory Manager']
+  },
+  'Warehouse Manager': {
+    department: 'warehouse',
+    level: 6,
+    children: ['Warehouse Supervisor']
+  },
+  'Inventory Manager': {
+    department: 'inventory',
+    level: 6,
+    children: ['Inventory Team', 'Inventory Supervisor']
+  },
+  'Delivery Partners': {
+    department: 'transportation',
+    level: 7,
+    children: []
+  },
+  'Purchase Officer': {
+    department: 'purchase',
+    level: 4,
+    children: ['Regional Purchase Manager']
+  },
+  'Regional Purchase Manager': {
+    department: 'purchase',
+    level: 5,
+    children: ['Purchase Team']
+  },
+  'Regional Accounts Manager': {
+    department: 'finance',
+    level: 4,
+    children: ['Accounts Manager']
+  },
+  'Accountants': {
+    department: 'finance',
+    level: 6,
+    children: []
+  },
+  'Admin Executives': {
+    department: 'hr_admin',
+    level: 7,
+    children: []
+  },
+  'IT Manager': {
+    department: 'hr_admin',
+    level: 5,
+    children: ['System Admin']
+  },
+  'System Admin': {
+    department: 'hr_admin',
+    level: 6,
+    children: []
+  },
+  'SOP Executives': {
+    department: 'operations',
+    level: 5,
+    children: []
   },
   'Executive Director': {
     department: 'management',

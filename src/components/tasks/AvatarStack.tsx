@@ -46,7 +46,7 @@ export default function AvatarStack({ assignees = [], limit = 3, onAdd }: Avatar
         return (
           <div
             key={i}
-            className="w-6 h-6 rounded-full bg-[#0B3D2E] text-emerald-300 font-bold text-[10px] flex items-center justify-center border-2 border-white ring-1 ring-slate-200 shadow-2xs"
+            className="w-6 h-6 rounded-full bg-[#14283F] text-emerald-300 font-bold text-[10px] flex items-center justify-center border-2 border-white ring-1 ring-slate-200 shadow-2xs"
             title={u.name}
           >
             {initials}

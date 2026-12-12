@@ -208,7 +208,7 @@ export default function TaskDrawer({
                     type="button"
                     onClick={handleSave}
                     disabled={isSaving}
-                    className="h-10 px-4 rounded-xl bg-[#05331F] hover:bg-[#0a4a2f] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    className="h-10 px-4 rounded-xl bg-[#14283F] hover:bg-[#0a4a2f] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
                   >
                     {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>Save Changes</span>

@@ -134,7 +134,7 @@ export default function HierarchyTree({
         <span className="font-semibold text-slate-400 uppercase text-[10px] tracking-wider pl-1">Levels:</span>
         {Object.entries(LEVEL_STYLES).map(([lvl, style]) => (
           <div key={lvl} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 shadow-2xs whitespace-nowrap">
-            <span className={`w-2 h-2 rounded-full ${lvl === '1' ? 'bg-[#05331F]' : lvl === '2' ? 'bg-[#07472B]' : lvl === '3' ? 'bg-emerald-800' : lvl === '4' ? 'bg-emerald-600' : lvl === '5' ? 'bg-emerald-400' : 'bg-slate-400'}`} />
+            <span className={`w-2 h-2 rounded-full ${lvl === '1' ? 'bg-[#14283F]' : lvl === '2' ? 'bg-[#1D3854]' : lvl === '3' ? 'bg-emerald-800' : lvl === '4' ? 'bg-emerald-600' : lvl === '5' ? 'bg-emerald-400' : 'bg-slate-400'}`} />
             <span className="font-medium">{style.label}</span>
           </div>
         ))}

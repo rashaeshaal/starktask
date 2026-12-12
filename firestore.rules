@@ -132,6 +132,23 @@ service cloud.firestore {
       match /todos/{todoId} {
         allow read, write: if isAuthenticated() && request.auth.uid == userId;
       }
+
+      // Role-specific daily reports: the author and company leadership can read;
+      // a directly configured reporting manager may read their reportee's records.
+      match /dailyReports/{reportDate} {
+        allow read: if isAuthenticated() && (
+          request.auth.uid == userId || isCompanyHead() ||
+          get(/databases/$(database)/documents/users/$(userId)).data.get('reportingManagerId', '') == request.auth.uid
+        );
+        allow create: if isAuthenticated() && request.auth.uid == userId &&
+          request.resource.data.reporterId == request.auth.uid &&
+          request.resource.data.reportDate == reportDate &&
+          request.resource.data.status in ['draft', 'submitted'];
+        allow update: if isAuthenticated() && request.auth.uid == userId &&
+          resource.data.status == 'draft' && request.resource.data.reporterId == request.auth.uid &&
+          request.resource.data.reportDate == reportDate && request.resource.data.status in ['draft', 'submitted'];
+        allow delete: if false;
+      }
     }
 
     // --- DEPARTMENTS & DESIGNATIONS ---

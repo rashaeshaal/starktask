@@ -256,7 +256,7 @@ export default function TeamManagementView({
                   <button
                     type="button"
                     onClick={() => setIsCreateModalOpen(true)}
-                    className="h-10 px-4 rounded-xl bg-[#05331F] hover:bg-[#0a4a2f] text-white text-xs font-semibold transition-colors flex items-center gap-1.5"
+                    className="h-10 px-4 rounded-xl bg-[#14283F] hover:bg-[#0a4a2f] text-white text-xs font-semibold transition-colors flex items-center gap-1.5"
                   >
                     <Plus className="w-4 h-4 text-emerald-300" />
                     <span>Create Team</span>

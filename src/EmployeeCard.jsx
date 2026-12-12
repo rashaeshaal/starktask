@@ -103,7 +103,7 @@ export default function EmployeeCard({
                   className="w-10 h-10 rounded-xl object-cover border border-slate-200"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-xl bg-[#05331F] text-emerald-200 text-xs font-bold flex items-center justify-center flex-shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#14283F] text-emerald-200 text-xs font-bold flex items-center justify-center flex-shrink-0">
                   {getInitials(displayName)}
                 </div>
               )}

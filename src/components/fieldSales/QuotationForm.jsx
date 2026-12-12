@@ -75,7 +75,7 @@ export default function QuotationForm({
           required
           value={selectedDealerId}
           onChange={(e) => setSelectedDealerId(e.target.value)}
-          className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#05331F] font-semibold text-slate-800"
+          className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#14283F] font-semibold text-slate-800"
         >
           <option value="">Select dealer...</option>
           {dealers.map(d => (
@@ -102,7 +102,7 @@ export default function QuotationForm({
             placeholder="e.g. QT-2026-1049"
             value={quoteReference}
             onChange={(e) => setQuoteReference(e.target.value)}
-            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#05331F]"
+            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#14283F]"
           />
         </div>
 
@@ -117,7 +117,7 @@ export default function QuotationForm({
             placeholder="e.g. 150000"
             value={quoteAmount}
             onChange={(e) => setQuoteAmount(e.target.value)}
-            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#05331F]"
+            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#14283F]"
           />
         </div>
       </div>
@@ -131,7 +131,7 @@ export default function QuotationForm({
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-[#05331F]"
+            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-[#14283F]"
           >
             {QUOTATION_STATUSES.map(s => (
               <option key={s} value={s}>{s}</option>
@@ -147,7 +147,7 @@ export default function QuotationForm({
             type="date"
             value={sentDate}
             onChange={(e) => setSentDate(e.target.value)}
-            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#05331F]"
+            className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#14283F]"
           />
         </div>
       </div>
@@ -165,7 +165,7 @@ export default function QuotationForm({
           placeholder="Model series, lock types, discount brackets discussed..."
           value={quoteNotes}
           onChange={(e) => setQuoteNotes(e.target.value)}
-          className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#05331F]"
+          className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#14283F]"
         />
       </div>
 
@@ -183,7 +183,7 @@ export default function QuotationForm({
         <button
           type="submit"
           disabled={isSubmitting || !selectedDealerId}
-          className="px-4 py-1.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white text-xs font-bold transition disabled:opacity-40 shadow-2xs flex items-center gap-1.5"
+          className="px-4 py-1.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-bold transition disabled:opacity-40 shadow-2xs flex items-center gap-1.5"
         >
           {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
           <span>Save Quotation Record</span>

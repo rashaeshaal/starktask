@@ -51,7 +51,7 @@ export default function TaskStatsPanel({
       {/* 1. User Profile Chip */}
       <div className="bg-white p-3.5 rounded-2xl border border-[#E5E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.06)] flex items-center justify-between">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-[#0B3D2E] text-emerald-300 font-bold flex items-center justify-center text-sm shadow-2xs border border-white">
+          <div className="w-10 h-10 rounded-2xl bg-[#14283F] text-emerald-300 font-bold flex items-center justify-center text-sm shadow-2xs border border-white">
             {userInitials}
           </div>
           <div className="min-w-0">
@@ -71,7 +71,7 @@ export default function TaskStatsPanel({
       </div>
 
       {/* 2. Task stats card with green gradient & Semicircle Gauge */}
-      <div className="bg-gradient-to-br from-[#0B3D2E] to-[#06241B] text-white p-4 rounded-2xl shadow-md space-y-3">
+      <div className="bg-gradient-to-br from-[#14283F] to-[#06241B] text-white p-4 rounded-2xl shadow-md space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-200">
             Task Stats

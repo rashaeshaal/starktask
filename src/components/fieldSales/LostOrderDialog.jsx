@@ -81,7 +81,7 @@ export default function LostOrderDialog({
                 key={r}
                 className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer text-xs transition ${
                   selectedReason === r 
-                    ? 'border-emerald-600 bg-emerald-50/60 font-bold text-[#05331F]' 
+                    ? 'border-emerald-600 bg-emerald-50/60 font-bold text-[#14283F]' 
                     : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                 }`}
               >
@@ -92,7 +92,7 @@ export default function LostOrderDialog({
                   value={r}
                   checked={selectedReason === r}
                   onChange={() => setSelectedReason(r)}
-                  className="accent-[#05331F] w-4 h-4"
+                  className="accent-[#14283F] w-4 h-4"
                 />
               </label>
             ))}
@@ -109,7 +109,7 @@ export default function LostOrderDialog({
                 value={customText}
                 onChange={(e) => setCustomText(e.target.value)}
                 placeholder="Details on why the order was not finalized..."
-                className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#05331F]"
+                className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#14283F]"
               />
             </div>
           )}
@@ -125,7 +125,7 @@ export default function LostOrderDialog({
             <button
               type="submit"
               disabled={isSubmitting || (selectedReason === 'Other' && !customText.trim())}
-              className="px-4 py-1.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white text-xs font-bold transition disabled:opacity-40 shadow-2xs"
+              className="px-4 py-1.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-bold transition disabled:opacity-40 shadow-2xs"
             >
               {isSubmitting ? 'Recording...' : 'Save Reason'}
             </button>

@@ -100,7 +100,7 @@ export default function EditDesignationModal({
         <div className="flex items-center justify-between border-b pb-3 border-slate-100">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center font-bold shrink-0 border border-emerald-200">
-              <Briefcase className="w-4 h-4 text-[#05331F]" />
+              <Briefcase className="w-4 h-4 text-[#14283F]" />
             </div>
             <div className="truncate">
               <h3 className="text-sm font-semibold text-slate-900 truncate">
@@ -194,7 +194,7 @@ export default function EditDesignationModal({
             <button
               type="submit"
               disabled={loading}
-              className="h-9 px-4 rounded-xl bg-[#05331F] hover:bg-[#0a4a2f] text-white font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50 shadow-2xs"
+              className="h-9 px-4 rounded-xl bg-[#14283F] hover:bg-[#0a4a2f] text-white font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50 shadow-2xs"
             >
               {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-300" />}
               <span>{isEditing ? 'Save Changes' : 'Add Designation'}</span>

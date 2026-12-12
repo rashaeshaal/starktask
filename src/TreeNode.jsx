@@ -86,7 +86,7 @@ export default function TreeNode({
           </span>
 
           {/* Avatar / Initials */}
-          <div className="w-7 h-7 rounded-lg bg-[#05331F] text-emerald-200 text-xs font-semibold flex items-center justify-center flex-shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-[#14283F] text-emerald-200 text-xs font-semibold flex items-center justify-center flex-shrink-0">
             {fullName.charAt(0)}
           </div>
 

@@ -80,7 +80,7 @@ export default function TaskCard({ task, onClick, onStatusChange, onOpenOptions 
             {getEmojiIcon()}
           </div>
           <div className="min-w-0 flex-1">
-            <h4 className="font-semibold text-[13px] text-slate-900 leading-snug truncate group-hover:text-[#0B3D2E] transition-colors">
+            <h4 className="font-semibold text-[13px] text-slate-900 leading-snug truncate group-hover:text-[#14283F] transition-colors">
               {task.title}
             </h4>
             {task.description && (

@@ -164,7 +164,7 @@ export default function TeamCard({
 
         {/* 3. Leader Block */}
         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#05331F] text-emerald-300 text-xs font-bold flex items-center justify-center flex-shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#14283F] text-emerald-300 text-xs font-bold flex items-center justify-center flex-shrink-0">
             {leaderName.charAt(0)}
           </div>
           <div className="min-w-0 flex-1">
@@ -212,7 +212,7 @@ export default function TeamCard({
                     e.stopPropagation();
                     onAddMember && onAddMember(team);
                   }}
-                  className="text-xs font-semibold text-[#05331F] hover:underline"
+                  className="text-xs font-semibold text-[#14283F] hover:underline"
                 >
                   Add members
                 </button>

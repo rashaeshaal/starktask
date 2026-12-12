@@ -127,7 +127,7 @@ export default function TasksTable({
             <button
               type="button"
               onClick={onOpenAddWork}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#05331F] hover:bg-[#0a4a2f] text-white text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#14283F] hover:bg-[#0a4a2f] text-white text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
             >
               <PlusCircle className="w-4 h-4 text-emerald-300" />
               <span>Add today's work</span>

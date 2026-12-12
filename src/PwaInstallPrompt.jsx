@@ -89,7 +89,7 @@ export default function PwaInstallPrompt() {
       {isInstallable && (
         <button
           onClick={handleInstallClick}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#05331F] border border-emerald-300 text-xs font-bold transition shadow-2xs active:scale-95 shrink-0"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#14283F] border border-emerald-300 text-xs font-bold transition shadow-2xs active:scale-95 shrink-0"
           title="Install SalesDoor App on this device"
         >
           <Download className="w-3.5 h-3.5 text-emerald-800" />
@@ -99,9 +99,9 @@ export default function PwaInstallPrompt() {
 
       {/* 2. Floating Bottom Notification on Mobile/Desktop if prompt available */}
       {isInstallable && (
-        <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 max-w-sm w-[calc(100%-2rem)] bg-[#05331F] text-white p-3.5 rounded-2xl shadow-2xl border border-emerald-500/30 flex items-center justify-between gap-3 animate-in slide-in-from-bottom-5 duration-300">
+        <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 max-w-sm w-[calc(100%-2rem)] bg-[#14283F] text-white p-3.5 rounded-2xl shadow-2xl border border-emerald-500/30 flex items-center justify-between gap-3 animate-in slide-in-from-bottom-5 duration-300">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-emerald-400 text-[#05331F] flex items-center justify-center font-bold shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-400 text-[#14283F] flex items-center justify-center font-bold shrink-0">
               <Download className="w-5 h-5" />
             </div>
             <div className="truncate">
@@ -113,7 +113,7 @@ export default function PwaInstallPrompt() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={handleInstallClick}
-              className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#05331F] font-bold text-xs shadow-xs transition"
+              className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#14283F] font-bold text-xs shadow-xs transition"
             >
               Install
             </button>

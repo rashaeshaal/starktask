@@ -530,7 +530,7 @@ export default function TodoReminderView({
       
       {/* ACTIVE SCHEDULED REMINDER NOTIFICATION BANNER */}
       {activeAlertReminder && (
-        <div className="bg-[#05331F] text-white p-4 rounded-2xl shadow-xl border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in slide-in-from-top-3 duration-200">
+        <div className="bg-[#14283F] text-white p-4 rounded-2xl shadow-xl border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in slide-in-from-top-3 duration-200">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center font-bold shrink-0">
               <AlarmClock className="w-5 h-5 animate-pulse" />
@@ -559,7 +559,7 @@ export default function TodoReminderView({
                 handleToggleComplete(activeAlertReminder.id);
                 setActiveAlertReminder(null);
               }}
-              className="px-3.5 py-1.5 rounded-xl bg-[#34D399] text-[#05331F] hover:bg-emerald-300 text-xs font-bold transition flex items-center gap-1 shadow-sm cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl bg-[#34D399] text-[#14283F] hover:bg-emerald-300 text-xs font-bold transition flex items-center gap-1 shadow-sm cursor-pointer"
             >
               <Check className="w-4 h-4 stroke-[2.5]" />
               <span>Done</span>
@@ -612,7 +612,7 @@ export default function TodoReminderView({
           {/* Primary Action Button */}
           <button
             onClick={() => setShowQuickAddExpanded(prev => !prev)}
-            className="h-9 px-4 rounded-xl bg-[#05331F] hover:bg-[#0A422B] active:bg-[#032214] text-white text-xs font-semibold transition flex items-center gap-2 shadow-2xs cursor-pointer"
+            className="h-9 px-4 rounded-xl bg-[#14283F] hover:bg-[#0A422B] active:bg-[#032214] text-white text-xs font-semibold transition flex items-center gap-2 shadow-2xs cursor-pointer"
           >
             <Plus className="w-4 h-4 text-[#34D399]" />
             <span>+ Add To-Do</span>
@@ -630,7 +630,7 @@ export default function TodoReminderView({
               <div className="text-lg sm:text-xl font-bold font-mono text-[#172B4D] mt-0.5">{stats.todayTasks}</div>
               <div className="text-[10px] text-[#64748B] mt-0.5">Scheduled for today</div>
             </div>
-            <div className="w-8 h-8 rounded-lg bg-slate-50 border border-[#E5EAF0] text-[#05331F] flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-slate-50 border border-[#E5EAF0] text-[#14283F] flex items-center justify-center font-bold">
               <Calendar className="w-4 h-4 text-slate-600" />
             </div>
           </div>
@@ -721,7 +721,7 @@ export default function TodoReminderView({
             <button
               type="submit"
               disabled={!newTitle.trim()}
-              className="h-10 px-4 bg-[#05331F] disabled:bg-slate-200 hover:bg-[#0A422B] text-white text-xs font-semibold rounded-xl transition shadow-2xs flex items-center gap-1.5 shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              className="h-10 px-4 bg-[#14283F] disabled:bg-slate-200 hover:bg-[#0A422B] text-white text-xs font-semibold rounded-xl transition shadow-2xs flex items-center gap-1.5 shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
               <Plus className="w-4 h-4 text-[#34D399]" />
               <span>Add</span>
@@ -812,7 +812,7 @@ export default function TodoReminderView({
                   id="enableReminderCheck"
                   checked={enableReminder}
                   onChange={(e) => setEnableReminder(e.target.checked)}
-                  className="w-4 h-4 accent-[#05331F] rounded cursor-pointer"
+                  className="w-4 h-4 accent-[#14283F] rounded cursor-pointer"
                 />
                 <label htmlFor="enableReminderCheck" className="text-xs font-semibold text-[#172B4D] cursor-pointer flex items-center gap-1.5">
                   <Bell className="w-3.5 h-3.5 text-amber-600" />
@@ -874,7 +874,7 @@ export default function TodoReminderView({
               }}
               className={`w-14 py-2 px-1 rounded-xl border flex flex-col items-center justify-center transition shrink-0 cursor-pointer ${
                 d.isSelected
-                  ? 'bg-[#05331F] text-white border-[#05331F] shadow-xs'
+                  ? 'bg-[#14283F] text-white border-[#14283F] shadow-xs'
                   : d.isToday
                   ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950 font-bold'
                   : 'bg-white hover:bg-slate-50 border-[#E5EAF0] text-slate-700'
@@ -922,7 +922,7 @@ export default function TodoReminderView({
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                     isActive 
-                      ? 'bg-[#05331F] text-white shadow-2xs' 
+                      ? 'bg-[#14283F] text-white shadow-2xs' 
                       : 'text-[#64748B] hover:text-[#172B4D] hover:bg-white'
                   }`}
                 >
@@ -1264,7 +1264,7 @@ export default function TodoReminderView({
               <button
                 type="button"
                 onClick={handleExecuteConvert}
-                className="px-4 py-2 rounded-xl bg-[#05331F] hover:bg-[#0A422B] text-white font-semibold text-xs shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#14283F] hover:bg-[#0A422B] text-white font-semibold text-xs shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5 text-[#34D399]" />
                 <span>Open Task Assignment</span>
@@ -1383,7 +1383,7 @@ export default function TodoReminderView({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#05331F] hover:bg-[#0A422B] text-white font-semibold text-xs shadow-2xs transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#14283F] hover:bg-[#0A422B] text-white font-semibold text-xs shadow-2xs transition cursor-pointer"
                 >
                   Save Changes
                 </button>

@@ -342,7 +342,7 @@ export default function DealerBookingsView({
               if (scopedDealers.length > 0) setSelectedDealerId(scopedDealers[0].id);
               setIsAddModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white text-xs font-semibold shadow-2xs transition shrink-0 cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-semibold shadow-2xs transition shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4 text-emerald-300" />
             <span>Add Booking</span>
@@ -360,7 +360,7 @@ export default function DealerBookingsView({
 
         <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-2xs">
           <p className="text-[11px] font-medium text-slate-500">Doors Booked Today</p>
-          <p className="text-lg sm:text-xl font-bold text-[#05331F] mt-0.5">{summaryCounters.doorsToday}</p>
+          <p className="text-lg sm:text-xl font-bold text-[#14283F] mt-0.5">{summaryCounters.doorsToday}</p>
           <p className="text-[10px] text-slate-400 font-medium mt-0.5">Total units queued</p>
         </div>
 
@@ -394,7 +394,7 @@ export default function DealerBookingsView({
               onClick={() => setActiveTab(tab.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
                 activeTab === tab.id
-                  ? 'bg-[#05331F] text-white shadow-2xs'
+                  ? 'bg-[#14283F] text-white shadow-2xs'
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -412,7 +412,7 @@ export default function DealerBookingsView({
               placeholder="Search dealer, model..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#05331F]"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#14283F]"
             />
           </div>
 
@@ -575,7 +575,7 @@ export default function DealerBookingsView({
                       <span className={`font-bold px-2 py-0.5 rounded-full text-[11px] ${
                         selectedBooking.status === 'Payment Hold' ? 'bg-rose-100 text-rose-800' :
                         selectedBooking.status === 'Delivered' ? 'bg-emerald-100 text-emerald-800' :
-                        'bg-emerald-50 text-[#05331F]'
+                        'bg-emerald-50 text-[#14283F]'
                       }`}>
                         {selectedBooking.status}
                       </span>
@@ -628,7 +628,7 @@ export default function DealerBookingsView({
                               };
                               onOpenTaskDetails && onOpenTaskDetails(taskToOpen);
                             }}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] active:bg-[#032214] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer"
+                            className="px-3.5 py-1.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] active:bg-[#032214] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer"
                           >
                             <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
                             <span>Verify Payment</span>
@@ -685,7 +685,7 @@ export default function DealerBookingsView({
                               };
                               onOpenTaskDetails && onOpenTaskDetails(taskToOpen);
                             }}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#05331F] hover:bg-[#07472B] active:bg-[#032214] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer"
+                            className="px-3.5 py-1.5 rounded-xl bg-[#14283F] hover:bg-[#1D3854] active:bg-[#032214] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer"
                           >
                             <Package className="w-3.5 h-3.5 text-emerald-400" />
                             <span>{linkedPickingTask ? 'Open Picking Task' : 'Start Picking'}</span>
@@ -775,7 +775,7 @@ export default function DealerBookingsView({
                                 type="button"
                                 onClick={() => onOpenTaskDetails && onOpenTaskDetails(taskToOpen)}
                                 className={`px-3.5 py-1.5 rounded-xl text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer shrink-0 ${
-                                  isTrSubmitted || isDelivered ? 'bg-emerald-800 hover:bg-emerald-700' : 'bg-[#05331F] hover:bg-[#07472B]'
+                                  isTrSubmitted || isDelivered ? 'bg-emerald-800 hover:bg-emerald-700' : 'bg-[#14283F] hover:bg-[#1D3854]'
                                 }`}
                               >
                                 <Camera className="w-3.5 h-3.5 text-emerald-300" />
@@ -825,7 +825,7 @@ export default function DealerBookingsView({
                         <p className="font-semibold text-slate-900">{l.model}</p>
                         <p className="text-[11px] text-slate-500">Size & Spec: {l.size || l.sizeVariant} {' \u00B7 '} Lock: {l.lockType} {' \u00B7 '} Finish: {l.finish}</p>
                       </div>
-                      <span className="text-sm font-bold text-[#05331F] px-2 py-0.5 bg-white rounded-lg border border-slate-200">
+                      <span className="text-sm font-bold text-[#14283F] px-2 py-0.5 bg-white rounded-lg border border-slate-200">
                         {l.quantity} Qty
                       </span>
                     </div>
@@ -1073,7 +1073,7 @@ export default function DealerBookingsView({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white font-semibold"
+                  className="px-5 py-2 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white font-semibold"
                 >
                   {isSubmitting ? 'Queueing Order...' : 'Confirm Door Booking'}
                 </button>

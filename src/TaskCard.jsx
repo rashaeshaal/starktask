@@ -183,7 +183,7 @@ export default function TaskCard({
         <div className="flex items-center gap-2 min-w-0">
           {/* Assignee avatar + name */}
           <div className="flex items-center gap-1.5 min-w-0">
-            <div className="w-5 h-5 rounded-md bg-[#05331F] text-emerald-200 text-[10px] font-semibold flex items-center justify-center flex-shrink-0">
+            <div className="w-5 h-5 rounded-md bg-[#14283F] text-emerald-200 text-[10px] font-semibold flex items-center justify-center flex-shrink-0">
               {assigneeName.charAt(0)}
             </div>
             <span className="font-medium text-slate-700 truncate max-w-[100px]">

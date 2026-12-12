@@ -45,7 +45,7 @@ export default function TasksToolbar({
               onClick={() => onDateFilterChange(tab.id)}
               className={`h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 dateFilter === tab.id
-                  ? 'bg-[#05331F] text-white shadow-2xs'
+                  ? 'bg-[#14283F] text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -60,7 +60,7 @@ export default function TasksToolbar({
             htmlFor="customDatePicker" 
             className={`h-10 px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors flex items-center gap-1.5 ${
               dateFilter === 'custom' 
-                ? 'bg-emerald-50 border-emerald-300 text-[#05331F]' 
+                ? 'bg-emerald-50 border-emerald-300 text-[#14283F]' 
                 : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
             }`}
             title="Select specific date"
@@ -148,7 +148,7 @@ export default function TasksToolbar({
           onClick={onToggleGroupByStatus}
           className={`h-10 px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
             groupByStatus 
-              ? 'bg-emerald-50 border-emerald-300 text-[#05331F]' 
+              ? 'bg-emerald-50 border-emerald-300 text-[#14283F]' 
               : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
           }`}
           title="Toggle grouped sections"
