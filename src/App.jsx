@@ -357,6 +357,7 @@ export default function App() {
     } catch (err) {
       console.error('Failed to create task in Firestore:', err);
       showToast('Error creating task: ' + err.message, 'error');
+      throw err;
     }
   };
 
@@ -486,11 +487,9 @@ export default function App() {
             currentUser={activeEmployee}
             teams={teams}
             teamMembers={teamMembers}
-            preset={assignModalPreset}
-            onTaskCreated={() => {
-              setIsAssignModalOpen(false);
-              setAssignModalPreset(null);
-              showToast('Strategic task assigned successfully', 'success');
+            initialPreset={assignModalPreset}
+            onTaskCreated={async (task) => {
+              await createFirestoreTask(task, activeEmployee);
             }}
           />
         )}
@@ -513,11 +512,13 @@ export default function App() {
           tasks={tasks}
           employees={employees}
           departments={departments}
+          teams={teams}
+          teamMembers={teamMembers}
           dealers={dealers}
           dealerBookings={dealerBookings}
           doorEvents={[]}
           onSignOut={logout}
-          onOpenAssignModal={() => setIsAssignModalOpen(true)}
+          onCreateTask={async task => { await createFirestoreTask(task, activeEmployee); }}
           showToast={showToast}
         />
         {isAssignModalOpen && (
@@ -532,12 +533,10 @@ export default function App() {
             currentUser={activeEmployee}
             teams={teams}
             teamMembers={teamMembers}
-            preset={assignModalPreset}
+            initialPreset={assignModalPreset}
+            tasks={tasks}
             onTaskCreated={async (task) => {
               await createFirestoreTask(task, activeEmployee);
-              setIsAssignModalOpen(false);
-              setAssignModalPreset(null);
-              showToast('Operational task assigned successfully', 'success');
             }}
           />
         )}
@@ -799,7 +798,7 @@ export default function App() {
             )}
 
             {/* VIEW 7: Operational Reports (Company & Dept scopes) */}
-            {activeTab === 'daily_report' && <DailyDepartmentReport currentUser={activeEmployee} employees={employees} />}
+            {activeTab === 'daily_report' && <DailyDepartmentReport currentUser={activeEmployee} employees={employees} tasks={tasks} />}
             {activeTab === 'reports' && canAccess(activeEmployee, PAGES.REPORTS) && (
               <ReportsView
                 tasks={tasks}

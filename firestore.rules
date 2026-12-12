@@ -137,8 +137,10 @@ service cloud.firestore {
       // a directly configured reporting manager may read their reportee's records.
       match /dailyReports/{reportDate} {
         allow read: if isAuthenticated() && (
-          request.auth.uid == userId || isCompanyHead() ||
-          get(/databases/$(database)/documents/users/$(userId)).data.get('reportingManagerId', '') == request.auth.uid
+          request.auth.uid == userId || ((resource == null || resource.data.status == 'submitted') && (
+            isCompanyHead() ||
+            get(/databases/$(database)/documents/users/$(userId)).data.get('reportingManagerId', '') == request.auth.uid
+          ))
         );
         allow create: if isAuthenticated() && request.auth.uid == userId &&
           request.resource.data.reporterId == request.auth.uid &&
@@ -334,6 +336,17 @@ service cloud.firestore {
       allow create: if isAuthenticated();
       allow update: if isAuthenticated();
       allow delete: if isAuthenticated() && isCompanyScope();
+    }
+
+    // One company-level sales target per month, set by leadership or the sales head.
+    match /salesTargets/{month} {
+      allow read: if isAuthenticated() && (isCompanyHead() || isSalesHead());
+      allow create, update: if isAuthenticated() && (isCompanyHead() || isSalesHead()) &&
+        month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
+        request.resource.data.month == month &&
+        request.resource.data.targetDoors is number && request.resource.data.targetDoors > 0 &&
+        request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
     }
 
     // --- QUOTATIONS & LOST ORDER REASONS ---

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
   Kanban, Table2, List, Calendar as CalendarIcon, Search, X, PlusCircle
 } from 'lucide-react';
+import { PriorityBadge } from '../components/ui/EnterpriseUI';
 
 function normalizeStatus(status) {
   const s = String(status || '').toLowerCase();
@@ -132,7 +133,7 @@ export default function GMTaskOversightView({
             onClick={() => onOpenAssignModal?.()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14283F] text-white text-xs font-semibold"
           >
-            <PlusCircle className="w-3.5 h-3.5" /> Assign
+            <PlusCircle className="w-3.5 h-3.5" /> Add Task
           </button>
         </div>
       </div>
@@ -205,7 +206,7 @@ export default function GMTaskOversightView({
                       <td className="px-4 py-3 font-semibold text-[#172B40]">{t.title}</td>
                       <td className="px-4 py-3 text-[#64748B]">{t.assigneeName || 'Unassigned'}</td>
                       <td className="px-4 py-3 text-[#64748B]">{t.department || t.departmentId || '—'}</td>
-                      <td className="px-4 py-3">{t.priority || 'Medium'}</td>
+                      <td className="px-4 py-3"><PriorityBadge priority={t.priority} /></td>
                       <td className="px-4 py-3 text-[#64748B]">{t.dueDate?.slice(0, 10) || '—'}</td>
                       <td className="px-4 py-3 capitalize">{t.status || 'todo'}</td>
                     </tr>

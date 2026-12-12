@@ -4,7 +4,7 @@ import {
   Search, X, Send, Save, Lock, AlertTriangle, Bell, User
 } from 'lucide-react';
 import { getTodayDateString, isBusinessDateLocked } from '../dateUtils';
-import { StatCard, StatusBadge } from '../components/ui/EnterpriseUI';
+import { StatCard, StatusBadge, PriorityBadge } from '../components/ui/EnterpriseUI';
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -70,7 +70,7 @@ export function EmployeeDashboardView({
             onClick={() => onNavigate('emp_tasks')}
             className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] text-xs font-semibold hover:bg-[#F3F6FA]"
           >
-            View My Tasks
+            View My Schedule
           </button>
           <button
             onClick={() => onNavigate('emp_today')}
@@ -208,7 +208,7 @@ export function EmployeeMyTasksView({ myTasks = [], onUpdateTaskStatus }) {
                   <tr key={t.id} onClick={() => setSelectedTask(t)} className="hover:bg-[#F3F6FA]/60 cursor-pointer">
                     <td className="px-4 py-3 font-semibold text-[#172B40]">{t.title}</td>
                     <td className="px-4 py-3 text-[#64748B]">{t.assignedByName || 'Manager'}</td>
-                    <td className="px-4 py-3">{t.priority || 'Normal'}</td>
+                    <td className="px-4 py-3"><PriorityBadge priority={t.priority} /></td>
                     <td className="px-4 py-3 text-[#64748B]">{t.dueDate?.slice(0, 10) || '—'}</td>
                     <td className="px-4 py-3">
                       <StatusBadge status={t.status} />

@@ -6,6 +6,7 @@ import {
   ChevronLeft, ChevronRight, Menu, X
 } from 'lucide-react';
 import { getTodayDateString } from '../dateUtils';
+import { DIRECTOR_DEPARTMENTS } from './departmentData';
 
 export const DIRECTOR_OPS_NAV = [
   {
@@ -17,17 +18,13 @@ export const DIRECTOR_OPS_NAV = [
     items: [
       { id: 'doo_daily_report', label: 'Daily Operations', icon: FileSpreadsheet },
       { id: 'doo_role_report', label: 'My Daily Report', icon: FileCheck2 },
-      { id: 'doo_dept_reports', label: 'Department Reports', icon: FileCheck2, badgeKey: 'pendingReports' },
-      { id: 'doo_submission_status', label: 'Report Submission Status', icon: ClipboardCheck },
       { id: 'doo_report_history', label: 'Report History', icon: History }
     ]
   },
   {
     label: 'BUSINESS OVERSIGHT',
     items: [
-      { id: 'doo_sales_overview', label: 'Sales & Dealers Overview', icon: Store },
-      { id: 'doo_ops_overview', label: 'Operations Overview', icon: Settings2 },
-      { id: 'doo_finance_overview', label: 'Finance Overview', icon: Landmark },
+      { id: 'doo_departments', label: 'Departments', icon: Settings2 },
       { id: 'doo_dept_oversight', label: 'Department Performance', icon: TrendingUp }
     ]
   },
@@ -65,7 +62,7 @@ export const DIRECTOR_OPS_NAV = [
 
 const PAGE_META = {
   doo_dashboard: { title: 'Director of Operations', subtitle: 'Operations Control | Performance | Execution' },
-  doo_daily_report: { title: 'Daily Operations', subtitle: 'Consolidated CSO + Operations Head + CFO → Managing Director' },
+  doo_daily_report: { title: 'Daily Operations', subtitle: 'CSO, Operations Manager and CFO → General Manager → Managing Director' },
   doo_role_report: { title: 'My Daily Report', subtitle: 'Daily reporting checklist' },
   doo_dept_reports: { title: 'Department Reports', subtitle: 'CSO, Operations Head & CFO daily submissions' },
   doo_submission_status: { title: 'Report Submission Status', subtitle: 'Reporting control centre & missing submissions' },
@@ -74,7 +71,9 @@ const PAGE_META = {
   doo_ops_overview: { title: 'Operations Overview', subtitle: 'Operations Head Summary (Warehouse, Transport, Service, HR)' },
   doo_finance_overview: { title: 'Finance Overview', subtitle: 'CFO Financial Performance Summary' },
   doo_dept_oversight: { title: 'Department Performance', subtitle: 'CSO, Operations Head & CFO organizational oversight' },
+  doo_departments: { title: 'Departments', subtitle: 'Department tasks, people and reports' },
   doo_tasks: { title: 'Task Management', subtitle: 'Operational assignments, reviews & approvals' },
+  doo_assign_task: { title: 'Assign Task', subtitle: 'Pick the person, set priority and due time' },
   doo_approvals: { title: 'Approvals Inbox', subtitle: 'Everything waiting for your decision' },
   doo_todo: { title: 'My To-Do', subtitle: 'Personal action list for Director of Operations' },
   doo_team_todo: { title: 'Team To-Do', subtitle: 'Assigned task progress' },
@@ -100,7 +99,8 @@ export default function DirectorOpsShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const meta = PAGE_META[activePage] || PAGE_META.doo_dashboard;
+  const department = DIRECTOR_DEPARTMENTS.find(item => activePage === `doo_department_${item.id}`);
+  const meta = department ? { title: department.name, subtitle: 'Department tasks, people and reports' } : PAGE_META[activePage] || PAGE_META.doo_dashboard;
   const userName = currentUser?.name || currentUser?.employeeName || 'Director of Operations';
   const initials = userName
     .split(' ')
@@ -112,11 +112,6 @@ export default function DirectorOpsShell({
   const handleNav = (item) => {
     if (item.id === 'doo_signout') {
       onSignOut?.();
-      return;
-    }
-    if (item.id === 'doo_assign_task') {
-      onOpenAssignModal?.();
-      setMobileOpen(false);
       return;
     }
     onNavigate(item.id);

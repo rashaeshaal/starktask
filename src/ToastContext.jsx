@@ -76,14 +76,14 @@ export function ToastProvider({ children }) {
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl shadow-xl border backdrop-blur-md transition-all duration-300 animate-in slide-in-from-top-3 fade-in ${
+              className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl bg-white/95 backdrop-blur-md shadow-2xl border border-[#E2E8F0] border-l-4 transition-all duration-300 animate-in slide-in-from-top-3 fade-in ${
                 isSuccess
-                  ? 'bg-[#14283F]/95 text-emerald-100 border-emerald-500/40 shadow-emerald-950/20'
+                  ? 'border-l-[#16845B] text-[#172B40]'
                   : isError
-                  ? 'bg-[#450a0a]/95 text-rose-100 border-rose-500/40 shadow-rose-950/20'
+                  ? 'border-l-[#D94B4B] text-[#172B40]'
                   : isWarning
-                  ? 'bg-[#451a03]/95 text-amber-100 border-amber-500/40 shadow-amber-950/20'
-                  : 'bg-[#0f172a]/95 text-slate-100 border-slate-700 shadow-slate-950/20'
+                  ? 'border-l-[#D99A27] text-[#172B40]'
+                  : 'border-l-[#087F8C] text-[#172B40]'
               }`}
             >
               <div className="mt-0.5 shrink-0">

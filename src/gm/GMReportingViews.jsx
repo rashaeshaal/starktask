@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import {
-  FileBarChart2, Download, Send, CheckCircle2, RotateCcw, Eye, UserCog, Clock
+  FileBarChart2, Download, Send, CheckCircle2, RotateCcw, Eye, UserCog, Clock, Printer
 } from 'lucide-react';
 import { getTodayDateString } from '../dateUtils';
+import { exportReportToExcel, exportReportToPDF } from '../utils/reportExport';
 
 function isDone(status) {
   const s = String(status || '').toLowerCase();
@@ -162,25 +163,27 @@ export function GMCorporateReportsView({ tasks = [], reports = [], onSubmitToMD 
   const [summaryNote, setSummaryNote] = useState('');
   const [submittedMsg, setSubmittedMsg] = useState('');
 
-  const handleExportCSV = () => {
-    const rows = [
-      ['Title', 'Department', 'Assignee', 'Status', 'Due Date'],
-      ...tasks.map((t) => [
-        `"${(t.title || '').replace(/"/g, '""')}"`,
-        t.department || t.departmentId || '',
-        t.assigneeName || '',
-        t.status || '',
-        t.dueDate?.slice(0, 10) || ''
-      ])
-    ];
-    const csv = rows.map((r) => r.join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `stark-corporate-${freq}-report.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExportExcel = () => {
+    exportReportToExcel(
+      `stark-corporate-${freq}-report`,
+      tasks.map((t) => ({
+        Title: t.title || '',
+        Department: t.department || t.departmentId || '',
+        Assignee: t.assigneeName || '',
+        Status: t.status || '',
+        DueDate: t.dueDate?.slice(0, 10) || ''
+      })),
+      'Corporate Report'
+    );
+  };
+
+  const handleExportPDF = () => {
+    exportReportToPDF(`Corporate ${freq.toUpperCase()} Report`, [
+      { heading: 'Executive Summary', content: summaryNote || 'No executive commentary added.' },
+      { heading: 'Total Company Tasks', content: String(tasks.length) },
+      { heading: 'Completed Tasks', content: String(tasks.filter((t) => isDone(t.status)).length) },
+      { heading: 'Department Reports', content: String(reports.length) }
+    ]);
   };
 
   return (
@@ -201,10 +204,16 @@ export function GMCorporateReportsView({ tasks = [], reports = [], onSubmitToMD 
         </div>
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={handleExportCSV}
+            onClick={handleExportExcel}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E2E8F0] text-xs font-semibold hover:bg-[#F3F6FA]"
           >
-            <Download className="w-3.5 h-3.5" /> Export Excel/CSV
+            <Download className="w-3.5 h-3.5" /> Export Excel
+          </button>
+          <button
+            onClick={handleExportPDF}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E2E8F0] text-xs font-semibold hover:bg-[#F3F6FA]"
+          >
+            <Printer className="w-3.5 h-3.5" /> Export PDF
           </button>
           <button
             onClick={() => {

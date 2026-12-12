@@ -102,8 +102,10 @@ export function DOODailyOperationsReportView({
     !cfo && 'CFO (Financial Performance)'
   ].filter(Boolean);
 
-  const handleAction = (status) => {
-    onSaveOverallReport?.({
+  const handleAction = async (status) => {
+    setStatusMsg('');
+    try {
+      await onSaveOverallReport?.({
       ...form,
       reportDate: selectedDate,
       status,
@@ -111,12 +113,11 @@ export function DOODailyOperationsReportView({
       opsReportId: ops?.id || null,
       cfoReportId: cfo?.id || null,
       missingDepartments: missing
-    });
-    setStatusMsg(
-      status === 'submitted'
-        ? 'Overall Operations Report submitted to Managing Director.'
-        : 'Draft saved.'
-    );
+      });
+      setStatusMsg(status === 'submitted' ? 'Overall Operations Report saved as submitted.' : 'Draft saved.');
+    } catch {
+      setStatusMsg('Could not save the report. Check your access and try again.');
+    }
   };
 
   return (

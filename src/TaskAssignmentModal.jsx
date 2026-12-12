@@ -84,6 +84,8 @@ export default function TaskAssignmentModal({
   employees = [], 
   teams = [],
   teamMembers = [],
+  tasks = [],
+  embedded = false,
   initialPreset = null,
   onTaskCreated 
 }) {
@@ -132,6 +134,8 @@ export default function TaskAssignmentModal({
   // - "request_branch" (cross-branch request to another Operations branch)
   // - "request_marketing" (cross-department request to Marketing)
   const [assignmentMode, setAssignmentMode] = useState('assign');
+  const [subtasks, setSubtasks] = useState([]);
+  const [newSubtask, setNewSubtask] = useState('');
 
   // Fields
   const [selectedDept, setSelectedDept] = useState(
@@ -140,6 +144,7 @@ export default function TaskAssignmentModal({
   const [assignedToIds, setAssignedToIds] = useState(
     initialPreset?.assignedToId ? [initialPreset.assignedToId] : []
   );
+  const [assignMultiple, setAssignMultiple] = useState(false);
   const [title, setTitle] = useState(initialPreset?.title || '');
   const [description, setDescription] = useState(initialPreset?.description || '');
   const [priority, setPriority] = useState(initialPreset?.priority || TASK_PRIORITIES.MEDIUM);
@@ -481,6 +486,7 @@ export default function TaskAssignmentModal({
     const todayStr = getTodayDateString();
     const timestamp = new Date().toISOString();
 
+    const savedIds = [];
     try {
       for (const empId of assignedToIds) {
         const targetEmp = employees.find(e => (e.id || e.uid) === empId);
@@ -523,6 +529,7 @@ export default function TaskAssignmentModal({
 
           // Subtask / Chain support
           parentTaskId: initialPreset?.parentTaskId || null,
+          subtasks: subtasks,
 
           auditLogs: [
             {
@@ -537,47 +544,31 @@ export default function TaskAssignmentModal({
         };
 
         if (onTaskCreated) await onTaskCreated(newTask);
+        savedIds.push(empId);
       }
 
       onClose();
     } catch (err) {
       console.error('Failed to create tasks:', err);
-      setValidationError('Failed to assign tasks.');
+      if (savedIds.length) setAssignedToIds(prev => prev.filter(id => !savedIds.includes(id)));
+      setValidationError(savedIds.length ? `${savedIds.length} task(s) were assigned. The remaining assignments failed; retry to assign the remaining people.` : 'Failed to assign tasks.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   if (['Director Operations', 'Director of Operations (DOO)'].includes(userRole) && assignmentMode === 'assign') {
-    const selectedPerson = employees.find(emp => (emp.id || emp.uid) === assignedToIds[0]);
-    return (
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-[#f0f3f8] text-[#142444]">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-5 sm:px-8 py-4">
-          <div><h2 className="text-xl font-bold">Tasks &amp; Approvals</h2><p className="text-xs text-slate-500">Create and assign a task</p></div>
-          <button type="button" onClick={onClose} aria-label="Close new task" className="rounded-lg border border-slate-200 p-2 hover:bg-slate-50"><X size={18}/></button>
-        </header>
-        <main className="mx-auto max-w-6xl p-5 sm:p-8">
-          <h1 className="mb-4 text-xl font-bold">New Task</h1>
-          <form onSubmit={handleSubmit} className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-              {validationError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{validationError}</p>}
-              <label className="task-form-label">Task title<input required value={title} onChange={e => setTitle(e.target.value)} className="task-form-input" placeholder="Enter task title" /></label>
-              <label className="task-form-label">Description<textarea value={description} onChange={e => setDescription(e.target.value)} className="task-form-input min-h-24" placeholder="Describe what needs to be done" /></label>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="task-form-label">Department<select value={selectedDept} onChange={e => { setSelectedDept(e.target.value); setAssignedToIds([]); }} className="task-form-input">{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-                <label className="task-form-label">Assign to<select required value={assignedToIds[0] || ''} onChange={e => setAssignedToIds(e.target.value ? [e.target.value] : [])} className="task-form-input"><option value="">Select an assignee</option>{assignableEmployees.map(emp => <option key={emp.id || emp.uid} value={emp.id || emp.uid}>{emp.fullName || emp.name} {emp.role ? `— ${emp.role}` : ''}</option>)}</select></label>
-                <label className="task-form-label">Due date<input type="date" required value={deadlineDate} onChange={e => setDeadlineDate(e.target.value)} className="task-form-input" /></label>
-                <label className="task-form-label">Due time<input type="time" value={deadlineTime} onChange={e => setDeadlineTime(e.target.value)} className="task-form-input" /></label>
-              </div>
-              <fieldset><legend className="task-form-label">Priority</legend><div className="grid grid-cols-3 gap-2 mt-2">{['Low','Medium','High'].map(p => <button type="button" key={p} onClick={() => setPriority(p)} className={`rounded-lg border px-3 py-2.5 text-xs font-semibold ${priority === p ? 'border-[#10284b] bg-[#10284b] text-white' : 'border-slate-300 bg-white'}`}>{p}</button>)}</div></fieldset>
-              <div><span className="task-form-label">Attachments</span><label className="task-form-input block cursor-pointer text-slate-500">{isPhotoUploading ? 'Uploading…' : 'Add files or photos'}<input ref={photoInputRef} type="file" multiple accept="image/*" onChange={handlePhotoUpload} className="sr-only" /></label>{photos.length > 0 && <p className="mt-1 text-xs text-green-700">{photos.length} photo(s) attached</p>}{photoError && <p className="mt-1 text-xs text-red-700">{photoError}</p>}</div>
-              <div className="flex gap-2 pt-1"><button disabled={isSubmitting || isPhotoUploading} type="submit" className="rounded-lg bg-[#1968c3] px-5 py-3 text-xs font-bold text-white disabled:opacity-50">{isSubmitting ? 'Assigning…' : 'Assign task'}</button><button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-5 py-3 text-xs font-semibold">Cancel</button></div>
-            </div>
-            <div className="space-y-4"><section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="font-bold">Assignment</h3><div className="mt-4 flex items-start gap-3"><span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-xs font-bold">1</span><div><strong className="block text-sm">{selectedPerson?.fullName || selectedPerson?.name || 'Select an assignee'}</strong><span className="text-xs text-slate-500">Assignee</span></div></div><p className="mt-4 text-xs leading-5 text-slate-500">The task will be assigned to the selected team member.</p></section><section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="font-bold">Due date</h3><p className="mt-3 text-sm text-slate-500">{deadlineDate || 'Select a date'} {deadlineTime && `· ${deadlineTime}`}</p></section></div>
-          </form>
-        </main>
-      </div>
-    );
+    const selectedPeople = employees.filter(emp => assignedToIds.includes(emp.id || emp.uid));
+    const openCount = emp => tasks.filter(task => [task.assignedToId, task.assignedTo, task.assigneeId].some(id => id && String(id) === String(emp.id || emp.uid)) && !['completed','done','approved','cancelled'].includes(String(task.status || '').toLowerCase())).length;
+    const selectPerson = empId => setAssignedToIds(previous => assignMultiple ? (previous.includes(empId) ? previous.filter(id => id !== empId) : [...previous, empId]) : [empId]);
+    return <div className={embedded ? 'text-[#142444]' : 'fixed inset-0 z-50 overflow-y-auto bg-[#f0f3f8] text-[#142444]'}>
+      {!embedded && <header className="flex items-center justify-between rounded-b-3xl bg-[#0d2548] px-5 py-5 text-white sm:rounded-none sm:border-b sm:border-slate-200 sm:bg-white sm:px-8 sm:text-[#142444]"><div><h2 className="text-xl font-bold">{assignMultiple ? 'Assign to Team' : 'Assign Task'}</h2><p className="mt-1 text-xs opacity-70">Pick people, priority and due time</p></div><button type="button" onClick={onClose} aria-label="Close assignment" className="rounded-lg border border-slate-300 p-2"><X size={18}/></button></header>}
+      <main className={embedded ? 'w-full' : 'mx-auto max-w-[1440px] p-5 sm:p-8'}><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="flex rounded-lg border border-slate-200 bg-white p-1"><button type="button" onClick={() => { setAssignMultiple(false); setAssignedToIds(previous => previous.slice(0,1)); }} className={`rounded-md px-3 py-2 text-xs font-semibold ${!assignMultiple ? 'bg-[#1769c5] text-white' : 'text-slate-600'}`}>One person</button><button type="button" onClick={() => setAssignMultiple(true)} className={`rounded-md px-3 py-2 text-xs font-semibold ${assignMultiple ? 'bg-[#1769c5] text-white' : 'text-slate-600'}`}>Team</button></div></div>
+      <form onSubmit={handleSubmit} className="grid items-start gap-4 lg:grid-cols-[1fr_1fr_.75fr]">
+        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5"><h3 className="font-bold">1. Task details</h3>{validationError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{validationError}</p>}<label className="task-form-label">Task title<input required value={title} onChange={e => setTitle(e.target.value)} className="task-form-input" placeholder="Enter task title"/></label><label className="task-form-label">Description<textarea value={description} onChange={e => setDescription(e.target.value)} className="task-form-input min-h-24" placeholder="Describe what needs to be done"/></label><div className="grid grid-cols-2 gap-3"><label className="task-form-label">Due date<input type="date" required value={deadlineDate} onChange={e => setDeadlineDate(e.target.value)} className="task-form-input"/></label><label className="task-form-label">Due time<input type="time" value={deadlineTime} onChange={e => setDeadlineTime(e.target.value)} className="task-form-input"/></label></div><fieldset><legend className="task-form-label">Priority</legend><div className="mt-2 grid grid-cols-3 gap-2">{['Low','Medium','High'].map(p => <button key={p} type="button" onClick={() => setPriority(p)} className={`rounded-lg border px-2 py-2.5 text-xs font-semibold ${priority === p ? 'border-[#10284b] bg-[#10284b] text-white' : 'border-slate-300'}`}>{p}</button>)}</div></fieldset><div><span className="task-form-label">Attachments</span><label className="task-form-input block cursor-pointer text-slate-500">{isPhotoUploading ? 'Uploading...' : 'Add photos'}<input ref={photoInputRef} type="file" multiple accept="image/*" onChange={handlePhotoUpload} className="sr-only"/></label>{photos.length > 0 && <p className="mt-1 text-xs text-green-700">{photos.length} photo(s) attached</p>}{photoError && <p className="mt-1 text-xs text-red-700">{photoError}</p>}</div><div><span className="task-form-label">Subtasks (Optional)</span><div className="flex gap-2 mt-1"><input type="text" value={newSubtask} onChange={e => setNewSubtask(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && newSubtask.trim()) { e.preventDefault(); setSubtasks(prev => [...prev, { id: `sub-${Date.now()}`, title: newSubtask.trim(), done: false }]); setNewSubtask(''); } }} placeholder="Add a subtask..." className="task-form-input flex-1" /><button type="button" onClick={() => { if (!newSubtask.trim()) return; setSubtasks(prev => [...prev, { id: `sub-${Date.now()}`, title: newSubtask.trim(), done: false }]); setNewSubtask(''); }} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-50">+ Add</button></div>{subtasks.length > 0 && <ul className="mt-2 space-y-1">{subtasks.map(st => <li key={st.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs border border-slate-200"><span>{st.title}</span><button type="button" onClick={() => setSubtasks(prev => prev.filter(x => x.id !== st.id))} className="text-rose-600 font-semibold">Remove</button></li>)}</ul>}</div><p className="text-xs text-slate-500">Tasks are assigned once. Recurring schedules and automatic reminders are not connected.</p></section>
+        <section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="font-bold">2. Assign to {assignMultiple && `(${assignedToIds.length} selected)`}</h3><div className="mt-3 flex gap-2"><input value={assigneeSearch} onChange={e => setAssigneeSearch(e.target.value)} placeholder="Search person or role" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"/><select aria-label="Department" value={selectedDept} onChange={e => { setSelectedDept(e.target.value); setAssignedToIds([]); }} className="max-w-[130px] rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs">{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></div>{assignMultiple && <button type="button" onClick={() => setAssignedToIds(filteredEmployees.map(emp => emp.id || emp.uid))} className="mt-3 text-xs font-semibold text-blue-700">Select all shown</button>}<div className="mt-2 max-h-[460px] space-y-1 overflow-y-auto">{filteredEmployees.length ? filteredEmployees.map(emp => { const id = emp.id || emp.uid; const selected = assignedToIds.includes(id); const name = emp.fullName || emp.name || 'Team member'; return <button type="button" key={id} onClick={() => selectPerson(id)} aria-pressed={selected} className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left ${selected ? 'border-blue-500 bg-blue-50' : 'border-transparent hover:bg-slate-50'}`}><span className={`grid h-4 w-4 shrink-0 place-items-center border ${assignMultiple ? 'rounded' : 'rounded-full'} ${selected ? 'border-blue-600 bg-blue-600' : 'border-slate-400'}`}/><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#10284b] text-[10px] font-bold text-white">{name.split(' ').filter(Boolean).slice(0,2).map(w => w[0]).join('').toUpperCase()}</span><span className="min-w-0 flex-1"><strong className="block truncate text-xs">{name}</strong><span className="block text-[11px] text-slate-500">{emp.role || emp.designation || 'Team member'} ? {openCount(emp)} open tasks</span></span></button>; }) : <p className="py-6 text-center text-xs text-slate-500">No assignable people found for this department.</p>}</div></section>
+        <div className="space-y-4"><section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="font-bold">Summary</h3>{[['Assign to',selectedPeople.length ? selectedPeople.map(p => p.fullName || p.name).join(', ') : 'Select a person'],['Priority',priority],['Due',`${deadlineDate} ${deadlineTime}`],['Selected',String(assignedToIds.length)]].map(([label,value]) => <div key={label} className="flex justify-between gap-3 border-t border-slate-100 py-3 text-xs first:mt-3"><span className="text-slate-500">{label}</span><strong className="text-right">{value}</strong></div>)}</section><section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="font-bold">Approval route</h3><p className="mt-3 text-xs leading-5 text-slate-500">Approval follows the task's configured reporting manager. A route preview is not available here.</p></section><div className="flex gap-2"><button disabled={isSubmitting || isPhotoUploading} type="submit" className="flex-1 rounded-lg bg-[#1968c3] px-5 py-3 text-xs font-bold text-white disabled:opacity-50">{isSubmitting ? 'Assigning...' : assignMultiple ? `Assign to ${assignedToIds.length} people` : 'Assign task'}</button><button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-xs font-semibold">Cancel</button></div></div>
+      </form></main></div>;
   }
 
   return (
@@ -912,6 +903,54 @@ export default function TaskAssignmentModal({
                 className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50"
               />
             </div>
+          </div>
+
+          {/* Subtasks (Optional) */}
+          <div className="space-y-2">
+            <label className="block font-semibold text-slate-700">Subtasks (Optional)</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newSubtask}
+                onChange={(e) => setNewSubtask(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && newSubtask.trim()) {
+                    e.preventDefault();
+                    setSubtasks((prev) => [...prev, { id: `sub-${Date.now()}`, title: newSubtask.trim(), done: false }]);
+                    setNewSubtask('');
+                  }
+                }}
+                placeholder="Add a subtask..."
+                className="flex-1 border border-slate-200 rounded-xl p-2 bg-slate-50"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newSubtask.trim()) return;
+                  setSubtasks((prev) => [...prev, { id: `sub-${Date.now()}`, title: newSubtask.trim(), done: false }]);
+                  setNewSubtask('');
+                }}
+                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
+              >
+                + Add
+              </button>
+            </div>
+            {subtasks.length > 0 && (
+              <ul className="space-y-1">
+                {subtasks.map((st) => (
+                  <li key={st.id} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <span>{st.title}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSubtasks((prev) => prev.filter((x) => x.id !== st.id))}
+                      className="text-rose-600 font-semibold"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {/* Footer Submit */}

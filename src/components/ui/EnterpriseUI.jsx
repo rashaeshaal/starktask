@@ -83,6 +83,23 @@ export function StatusBadge({ status }) {
   );
 }
 
+export function PriorityBadge({ priority }) {
+  const p = String(priority || 'Medium').toLowerCase();
+  let cls = 'bg-amber-50 text-amber-700 border-amber-200';
+  if (p === 'urgent' || p === 'critical') {
+    cls = 'bg-rose-50 text-[#DC2626] border-rose-200';
+  } else if (p === 'high') {
+    cls = 'bg-orange-50 text-[#D97706] border-orange-200';
+  } else if (p === 'low') {
+    cls = 'bg-emerald-50 text-[#16845B] border-emerald-200';
+  }
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border capitalize ${cls}`}>
+      {priority || 'Medium'}
+    </span>
+  );
+}
+
 export function EmptyState({ icon: Icon, title = 'No records found', description, action }) {
   return (
     <div className="bg-white border border-[#E2E8F0] rounded-2xl p-8 text-center">

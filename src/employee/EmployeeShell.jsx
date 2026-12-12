@@ -13,7 +13,7 @@ export const EMPLOYEE_NAV_SECTIONS = [
   {
     label: 'MY WORK',
     items: [
-      { id: 'emp_tasks', label: 'My Tasks', icon: CheckSquare },
+      { id: 'emp_tasks', label: 'My Schedule', icon: CheckSquare },
       { id: 'emp_today', label: "Today's Work", icon: CalendarCheck },
       { id: 'emp_board', label: 'My Work Board', icon: Kanban }
     ]
@@ -43,7 +43,7 @@ export const EMPLOYEE_NAV_SECTIONS = [
 
 const PAGE_META = {
   emp_dashboard: { title: 'My Dashboard', breadcrumb: 'Overview / My Dashboard' },
-  emp_tasks: { title: 'My Tasks', breadcrumb: 'My Work / My Tasks' },
+  emp_tasks: { title: 'My Schedule', breadcrumb: 'My Work / My Schedule' },
   emp_today: { title: "Today's Work", breadcrumb: "My Work / Today's Work" },
   emp_board: { title: 'My Work Board', breadcrumb: 'My Work / My Work Board' },
   emp_daily_log: { title: 'Daily Work Log', breadcrumb: 'Reporting / Daily Work Log' },

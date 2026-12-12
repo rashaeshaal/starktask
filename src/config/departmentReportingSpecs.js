@@ -128,3 +128,30 @@ export const DEPARTMENT_REPORTING_SPECS = [
     monthly: ['P&L', 'Cash flow', 'Outstanding', 'Financial summary']
   }
 ];
+
+const PERIODIC_ROLE_ALIASES = {
+  'sales coordinators': 'Sales Coordinator', 'ssm': 'SSM / ASM', 'asm': 'SSM / ASM',
+  'state sales manager': 'SSM / ASM', 'senior sales manager': 'SSM / ASM', 'assistant sales manager': 'SSM / ASM', 'area sales manager': 'SSM / ASM',
+  'warehouse in-charge': 'Warehouse Supervisor', 'purchase officer': 'Purchase Team',
+  'accounts manager': 'Finance Manager', 'accounts executive': 'Finance Manager',
+  'billing executive': 'Billing Team', 'expansion head': 'Expansion Manager', 'marketing head': 'Marketing Manager'
+};
+
+export function getPeriodicReportingSpec(role = '') {
+  const value = String(role).trim().toLowerCase();
+  const target = (PERIODIC_ROLE_ALIASES[value] || value).toLowerCase();
+  if (['general manager', 'gm'].includes(target)) return { role: 'General Manager', daily: ['Department updates', 'Pending issues'], weekly: ['Department performance', 'Key issues', 'Actions and support required'], monthly: ['Department performance', 'Business targets', 'Major decisions required'] };
+  return DEPARTMENT_REPORTING_SPECS.find(spec => spec.role.toLowerCase() === target) || null;
+}
+
+export function getReportingPeriodKey(frequency, date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+  if (frequency === 'daily') return date;
+  if (frequency === 'monthly') return `monthly_${date.slice(0, 7)}`;
+  if (frequency === 'weekly') {
+    const day = new Date(`${date}T12:00:00Z`);
+    day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7);
+    return `weekly_${day.toISOString().slice(0, 10)}`;
+  }
+  return '';
+}

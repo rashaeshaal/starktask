@@ -23,18 +23,27 @@ import { canApproveTask } from '../permissions';
 import { updateFirestoreTask } from '../firestoreService';
 import LiveOperationsDashboard from './LiveOperationsDashboard';
 import DailyDepartmentReport from '../components/DailyDepartmentReport';
+import TaskAssignmentModal from '../TaskAssignmentModal';
+import DepartmentWorkspace from './DepartmentWorkspace';
+import HierarchyOperationsView from './HierarchyOperationsView';
+import { useHierarchyReports } from './useHierarchyReports';
 
 export default function DirectorOpsAppContainer({
   currentUser,
   tasks = [],
   employees = [],
   departments = [],
+  dealerBookings = [],
+  teams = [],
+  teamMembers = [],
   onSignOut,
   onOpenAssignModal,
+  onCreateTask,
   showToast
 }) {
   const [activePage, setActivePage] = useState('doo_dashboard');
   const [selectedDate, setSelectedDate] = useState(getTodayDateString());
+  const hierarchyReports = useHierarchyReports(selectedDate);
   const [deptTab, setDeptTab] = useState('cso');
   const [departmentReports, setDepartmentReports] = useState([]);
   const [departmentReportsStatus, setDepartmentReportsStatus] = useState('loading');
@@ -75,12 +84,13 @@ export default function DirectorOpsAppContainer({
       });
       showToast?.(
         payload.status === 'submitted'
-          ? 'Overall Operations Report submitted to Managing Director'
+          ? 'Overall Operations Report saved as submitted'
           : 'Draft saved',
         'success'
       );
-    } catch {
+    } catch (error) {
       showToast?.('Failed to save Overall Operations Report', 'error');
+      throw error;
     }
   };
 
@@ -114,36 +124,19 @@ export default function DirectorOpsAppContainer({
           selectedDate={selectedDate}
           departmentReports={departmentReports}
           departmentReportsStatus={departmentReportsStatus}
+          hierarchyReports={hierarchyReports}
           tasks={tasks}
           currentUser={currentUser}
           onNavigate={setActivePage}
         />
       )}
 
-      {activePage === 'doo_daily_report' && (
-        <DOODailyOperationsReportView
-          selectedDate={selectedDate}
-          departmentReports={departmentReports}
-          onSaveOverallReport={handleSaveOverallReport}
-        />
-      )}
-      {activePage === 'doo_role_report' && <DailyDepartmentReport currentUser={currentUser} employees={employees} />}
+      {(activePage === 'doo_departments' || activePage.startsWith('doo_department_')) && <DepartmentWorkspace selectedDepartment={activePage.startsWith('doo_department_') ? activePage.slice('doo_department_'.length) : null} selectedDate={selectedDate} tasks={tasks} employees={employees} bookings={dealerBookings} departmentReports={departmentReports} departmentReportsStatus={departmentReportsStatus} onSelect={id => setActivePage(id ? `doo_department_${id}` : 'doo_departments')} onNavigate={setActivePage} />}
 
-      {activePage === 'doo_dept_reports' && (
-        <DOODepartmentReportsView
-          selectedDate={selectedDate}
-          departmentReports={departmentReports}
-          initialTab={deptTab}
-          onReviewReport={handleReviewReport}
-        />
+      {['doo_daily_report', 'doo_dept_reports', 'doo_submission_status'].includes(activePage) && (
+        <HierarchyOperationsView reports={hierarchyReports} selectedDate={selectedDate} onNavigate={setActivePage} />
       )}
-
-      {activePage === 'doo_submission_status' && (
-        <DOOSubmissionStatusView
-          selectedDate={selectedDate}
-          departmentReports={departmentReports}
-        />
-      )}
+      {activePage === 'doo_role_report' && <DailyDepartmentReport currentUser={currentUser} employees={employees} tasks={tasks} />}
 
       {activePage === 'doo_report_history' && (
         <DOOReportHistoryView
@@ -192,11 +185,13 @@ export default function DirectorOpsAppContainer({
           tasks={tasks}
           departments={departments}
           employees={employees}
-          onOpenAssignModal={onOpenAssignModal}
+          onOpenAssignModal={() => setActivePage('doo_assign_task')}
         />
       )}
 
-      {activePage === 'doo_todo' && <TodoView currentUser={currentUser} />}
+      {activePage === 'doo_assign_task' && <TaskAssignmentModal embedded isOpen currentUser={currentUser} tasks={tasks} employees={employees} departments={departments} teams={teams} teamMembers={teamMembers} onTaskCreated={onCreateTask} onClose={() => setActivePage('doo_tasks')} />}
+
+      {activePage === 'doo_todo' && <TodoView currentUser={currentUser} showPageTitle={false} />}
       {activePage === 'doo_approvals' && <ApprovalsInbox tasks={pendingApprovals} onReview={setApprovalTask} />}
       {approvalTask && <SupervisorApprovalModal isOpen onClose={() => setApprovalTask(null)} task={approvalTask} currentUser={currentUser} allEmployees={employees} onApprovalDecided={async task => { await updateFirestoreTask(task.id, task, currentUser); showToast?.('Decision saved', 'success'); }} />}
       {activePage === 'doo_team_todo' && <TeamTodoView tasks={tasks} employees={employees} selectedDate={selectedDate} />}

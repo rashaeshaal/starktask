@@ -67,7 +67,6 @@ export default function GMDecisionsView({
         <div className="flex items-center gap-2">
           <Scale className="w-5 h-5 text-[#087F8C]" />
           <div>
-            <h2 className="text-sm font-bold text-[#172B40]">Management Decisions</h2>
             <p className="text-xs text-[#64748B]">
               Record, issue, and track GM decisions or escalate MD-level decisions.
             </p>

@@ -35,19 +35,15 @@ export const GM_NAV_SECTIONS = [
   {
     label: 'REPORTING',
     items: [
-      { id: 'gm_daily_reports', label: 'Daily Reports', icon: FileSpreadsheet },
-      { id: 'gm_weekly_reports', label: 'Weekly Reports', icon: FileSpreadsheet },
-      { id: 'gm_monthly_reports', label: 'Monthly Reports', icon: FileSpreadsheet },
-      { id: 'gm_employee_reports', label: 'Employee Work Reports', icon: UserCog },
+      { id: 'gm_my_report', label: 'My Department Report', icon: FileSpreadsheet },
       { id: 'gm_corporate_reports', label: 'Corporate Reports', icon: FileBarChart2 },
-      { id: 'gm_report_reviews', label: 'Report Reviews', icon: CheckSquare, badgeKey: 'pendingReviews' },
-      { id: 'gm_report_history', label: 'Report History', icon: History }
+      { id: 'gm_employee_reports', label: 'Employee Work Reports', icon: UserCog },
+      { id: 'gm_report_reviews', label: 'Report Reviews', icon: CheckSquare, badgeKey: 'pendingReviews' }
     ]
   },
   {
     label: 'PERFORMANCE',
     items: [
-      { id: 'gm_scorecards', label: 'Department Scorecards', icon: Award },
       { id: 'gm_targets', label: 'Targets & Performance', icon: TrendingUp },
       { id: 'gm_calendar', label: 'Management Calendar', icon: Calendar }
     ]
@@ -81,6 +77,7 @@ const PAGE_TITLES = {
   gm_cross_dept: { title: 'Cross-Department Tasks', breadcrumb: 'Management / Cross-Department Tasks' },
   gm_escalations: { title: 'Escalations', breadcrumb: 'Management / Escalations' },
   gm_daily_reports: { title: 'Daily Reports', breadcrumb: 'Reporting / Daily Reports' },
+  gm_my_report: { title: 'My Department Report', breadcrumb: 'Reporting / My Department Report' },
   gm_weekly_reports: { title: 'Weekly Reports', breadcrumb: 'Reporting / Weekly Reports' },
   gm_monthly_reports: { title: 'Monthly Reports', breadcrumb: 'Reporting / Monthly Reports' },
   gm_corporate_reports: { title: 'Corporate Reports', breadcrumb: 'Reporting / Corporate Reports' },

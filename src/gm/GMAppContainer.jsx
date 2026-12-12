@@ -16,6 +16,7 @@ import {
 } from './GMGovernanceViews';
 import EscalationsView from '../EscalationsView';
 import OrganizationManagementView from '../OrganizationManagementView';
+import DailyDepartmentReport from '../components/DailyDepartmentReport';
 
 export default function GMAppContainer({
   currentUser,
@@ -193,6 +194,7 @@ export default function GMAppContainer({
       {activePage === 'gm_escalations' && (
         <EscalationsView tasks={tasks} employees={employees} currentUser={currentUser} />
       )}
+      {activePage === 'gm_my_report' && <DailyDepartmentReport currentUser={currentUser} employees={employees} tasks={tasks} />}
 
       {(activePage === 'gm_corporate_reports' ||
         activePage === 'gm_daily_reports' ||
@@ -224,11 +226,7 @@ export default function GMAppContainer({
         />
       )}
 
-      {activePage === 'gm_report_reviews' && (
-        <GMReportReviewsView reports={reports} onReviewAction={onReviewReport} />
-      )}
-
-      {activePage === 'gm_report_history' && (
+      {['gm_report_reviews', 'gm_report_history'].includes(activePage) && (
         <GMReportReviewsView reports={reports} onReviewAction={onReviewReport} />
       )}
 

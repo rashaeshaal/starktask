@@ -26,7 +26,7 @@ const PRIORITY_STYLES = {
   Low: 'bg-slate-100 text-slate-600 border-slate-200'
 };
 
-export default function TodoView({ currentUser }) {
+export default function TodoView({ currentUser, showPageTitle = true }) {
   const uid = currentUser?.uid || currentUser?.id || currentUser?.employeeId || '';
   const todayStr = getTodayDateString();
   const tomorrowStr = getDateOffset(1);
@@ -450,7 +450,7 @@ export default function TodoView({ currentUser }) {
     <div className="sm:hidden -mx-4 -mt-4 min-h-screen bg-[#f0f3f8] pb-24 text-[#142444]">
       <div className="rounded-b-3xl bg-[#0d2548] px-5 pt-6 pb-5 text-white">
         <div className="text-xs text-slate-300">{new Date(`${mobileDate}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</div>
-        <h1 className="text-2xl font-bold">My To-Do</h1>
+        {showPageTitle && <h1 className="text-2xl font-bold">My To-Do</h1>}
         <div className="mt-4 grid grid-cols-7 gap-1">{Array.from({ length: 7 }, (_, i) => { const d = new Date(weekStart); d.setDate(d.getDate() + i); const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; return <button key={key} onClick={() => setMobileDate(key)} aria-pressed={mobileDate === key} className={`rounded-xl py-2 text-center ${mobileDate === key ? 'bg-white text-[#0d2548]' : 'text-slate-200'}`}><span className="block text-[10px]">{['M','T','W','T','F','S','S'][i]}</span><strong className="text-sm">{d.getDate()}</strong></button>; })}</div>
       </div>
       <div className="space-y-3 px-5 pt-4">
