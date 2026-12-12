@@ -13,6 +13,7 @@ function normalizeDept(value) {
   if (str === 'trans' || str === 'transportation') return 'transportation';
   if (str === 'serv' || str === 'service') return 'service';
   if (str === 'inv' || str === 'inventory') return 'inventory';
+  if (str === 'pur' || str === 'purchase') return 'purchase';
   if (str === 'mkt' || str === 'marketing') return 'marketing';
   return str;
 }
@@ -33,10 +34,28 @@ function normalizeDept(value) {
  */
 
 export const ORG_TREE = {
+  'Managing Director': {
+    department: 'management',
+    level: 1,
+    children: ['General Manager', 'Director Operations']
+  },
   'Executive Director': {
     department: 'management',
     level: 1,
     children: ['Director Operations', 'General Manager']
+  },
+  'General Manager': {
+    department: 'management',
+    level: 2,
+    children: [
+      'CSO',
+      'Operations Manager',
+      'Operations Head',
+      'CFO',
+      'HR Manager',
+      'Accounts Manager',
+      'Brand Manager'
+    ]
   },
   'Director Operations': {
     department: 'management',
@@ -45,19 +64,98 @@ export const ORG_TREE = {
       'HR Manager',
       'Accounts Manager',
       'Operations Head',
+      'Operations Manager',
       'CSO',
+      'CFO',
       'Brand Manager'
     ]
   },
-  'General Manager': {
-    department: 'management',
-    level: 2,
+
+  // --- Sales & Marketing Division (under CSO) ---
+  'CSO': {
+    department: 'sales',
+    level: 3,
+    children: ['Product Head', 'Expansion Manager', 'Marketing Manager', 'SSM']
+  },
+  'Product Head': {
+    department: 'sales',
+    level: 4,
+    children: ['SSM']
+  },
+  'SSM': {
+    department: 'sales',
+    level: 5,
+    children: ['ASM']
+  },
+  'ASM': {
+    department: 'sales',
+    level: 6,
+    children: ['Sales Coordinator']
+  },
+  'Sales Coordinator': {
+    department: 'sales',
+    level: 7,
+    children: []
+  },
+  'Expansion Manager': {
+    department: 'sales',
+    level: 4,
+    children: []
+  },
+  'Marketing Manager': {
+    department: 'marketing',
+    level: 4,
+    children: ['Designer', 'Graphic Designer', 'Photographer']
+  },
+  'Designer': {
+    department: 'marketing',
+    level: 5,
+    children: ['Leads Coordinator']
+  },
+  'Leads Coordinator': {
+    department: 'marketing',
+    level: 6,
+    children: []
+  },
+
+  // --- Operations Division (under Operations Manager) ---
+  'Operations Manager': {
+    department: 'operations',
+    level: 3,
     children: [
-      'HR Manager',
-      'Accounts Manager',
-      'Operations Head',
-      'Brand Manager'
+      'Service Manager',
+      'Transport Manager',
+      'Warehouse Supervisor',
+      'Purchase Team',
+      'HR Manager'
     ]
+  },
+  'Purchase Team': {
+    department: 'purchase',
+    level: 4,
+    children: []
+  },
+
+  // --- Finance Division (under CFO) ---
+  'CFO': {
+    department: 'finance',
+    level: 3,
+    children: ['Billing Team', 'Finance Manager', 'Accounts Manager']
+  },
+  'Billing Team': {
+    department: 'finance',
+    level: 4,
+    children: []
+  },
+  'Finance Manager': {
+    department: 'finance',
+    level: 4,
+    children: ['Finance Coordinator', 'Accountant']
+  },
+  'Finance Coordinator': {
+    department: 'finance',
+    level: 5,
+    children: []
   },
 
   // --- HR & Administration ---
@@ -131,7 +229,22 @@ export const ORG_TREE = {
   'Warehouse Supervisor': {
     department: 'warehouse',
     level: 5,
-    children: ['Loading Staff']
+    children: ['QC & Dispatch Team', 'Inventory Team', 'Loading Staff']
+  },
+  'QC & Dispatch Team': {
+    department: 'qc',
+    level: 6,
+    children: []
+  },
+  'Inventory Team': {
+    department: 'inventory',
+    level: 6,
+    children: ['Secondary Team', 'Storekeeper']
+  },
+  'Secondary Team': {
+    department: 'inventory',
+    level: 7,
+    children: []
   },
   'Loading Staff': {
     department: 'warehouse',
@@ -148,7 +261,12 @@ export const ORG_TREE = {
   'Transport Coordinator': {
     department: 'transportation',
     level: 5,
-    children: ['Driver', 'Delivery Partner']
+    children: ['Drivers', 'Driver', 'Delivery Partner']
+  },
+  'Drivers': {
+    department: 'transportation',
+    level: 6,
+    children: []
   },
   'Driver': {
     department: 'transportation',
@@ -170,7 +288,12 @@ export const ORG_TREE = {
   'Service Coordinator': {
     department: 'service',
     level: 5,
-    children: ['Technician']
+    children: ['Technicians', 'Technician']
+  },
+  'Technicians': {
+    department: 'service',
+    level: 6,
+    children: []
   },
   'Technician': {
     department: 'service',

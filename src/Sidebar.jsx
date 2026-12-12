@@ -161,7 +161,7 @@ export default function Sidebar({
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-thin scrollbar-thumb-[#35614B] scrollbar-track-transparent">
           
           {/* GROUP 1: OVERVIEW */}
-          {(canSeeDashboard || canSeeTeamPerf) && (
+          {canSeeDashboard && (
             <div>
               {!isCollapsed && (
                 <p className="px-3 text-[10px] font-semibold text-[#C1D5C9]/70 uppercase tracking-wider mb-1.5">
@@ -181,17 +181,6 @@ export default function Sidebar({
                   </button>
                 )}
 
-                {canSeeTeamPerf && (
-                  <button
-                    onClick={() => handleNavClick('team_performance')}
-                    title={isCollapsed ? 'Performance' : ''}
-                    className={navItemClass(activeTab === 'team_performance')}
-                  >
-                    {activePill(activeTab === 'team_performance')}
-                    <BarChart3 className={`w-4 h-4 shrink-0 ${activeTab === 'team_performance' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
-                    {!isCollapsed && <span>Performance</span>}
-                  </button>
-                )}
               </div>
             </div>
           )}
@@ -279,17 +268,6 @@ export default function Sidebar({
                 </button>
               )}
 
-              {canSeeTodos && (
-                <button
-                  onClick={() => handleNavClick('todos')}
-                  title={isCollapsed ? 'To-Dos' : ''}
-                  className={navItemClass(activeTab === 'todos')}
-                >
-                  {activePill(activeTab === 'todos')}
-                  <CalendarCheck className={`w-4 h-4 shrink-0 ${activeTab === 'todos' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
-                  {!isCollapsed && <span>To-Dos</span>}
-                </button>
-              )}
             </div>
           </div>
 
@@ -330,7 +308,7 @@ export default function Sidebar({
           )}
 
           {/* GROUP 4: ORGANIZATION */}
-          {(canSeeTeams || canSeeEmployees) && (
+          {canSeeEmployees && (
             <div>
               {!isCollapsed && (
                 <p className="px-3 text-[10px] font-semibold text-[#C1D5C9]/70 uppercase tracking-wider mb-1.5">
@@ -338,18 +316,6 @@ export default function Sidebar({
                 </p>
               )}
               <div className="space-y-0.5">
-                {canSeeTeams && (
-                  <button
-                    onClick={() => handleNavClick('teams')}
-                    title={isCollapsed ? 'Teams & Squads' : ''}
-                    className={navItemClass(activeTab === 'teams')}
-                  >
-                    {activePill(activeTab === 'teams')}
-                    <Users className={`w-4 h-4 shrink-0 ${activeTab === 'teams' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
-                    {!isCollapsed && <span>Teams & Squads</span>}
-                  </button>
-                )}
-
                 {canSeeEmployees && (
                   <button
                     onClick={() => handleNavClick('organization')}

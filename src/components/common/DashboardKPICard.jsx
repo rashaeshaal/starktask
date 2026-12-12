@@ -49,8 +49,11 @@ export default function DashboardKPICard({
   return (
     <div
       onClick={onClick}
-      className={`bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/90 shadow-2xs transition-all duration-150 flex flex-col justify-between ${
-        isInteractive ? `cursor-pointer ${style.borderHover} hover:shadow-xs` : ''
+      role={isInteractive ? 'button' : undefined}
+      tabIndex={isInteractive ? 0 : undefined}
+      onKeyDown={isInteractive ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(e); } } : undefined}
+      className={`bg-white p-3.5 sm:p-4 rounded-xl border border-[#E5EAE7] shadow-2xs transition-all duration-150 flex flex-col justify-between ${
+        isInteractive ? `cursor-pointer ${style.borderHover} hover:shadow-xs focus:outline-none focus:ring-2 focus:ring-[#05331F]/20` : ''
       } ${className}`}
     >
       <div className="flex items-center justify-between gap-2">

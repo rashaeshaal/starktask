@@ -187,9 +187,16 @@ export function filterBookingsByScope(bookings = [], user, allEmployees = []) {
   const isTransport = dept === 'transportation' || dept === 'transport' ||
                       ['Transport Manager', 'Transport Coordinator', 'Driver', 'Delivery Partner'].includes(role);
 
-  // Transportation only sees orders that are verified & picked by warehouse, ready for dispatch
+  // Transportation only sees orders after Accounts team confirms payment (or already Picked/Dispatched/Completed)
   if (isTransport) {
-    return bookings.filter(b => b.status === 'Picked' || b.status === 'Dispatched' || b.status === 'Completed');
+    return bookings.filter(b =>
+      b.paymentStatus === 'Verified' ||
+      b.accountsClearance === 'Verified' ||
+      b.status === 'Confirmed' ||
+      b.status === 'Picked' ||
+      b.status === 'Dispatched' ||
+      b.status === 'Completed'
+    );
   }
 
   const scope = getSalesScope(user);

@@ -15,99 +15,133 @@ export const MASTER_DEPARTMENTS = [
   { id: 'transportation', name: 'Transportation', code: 'TRANS', description: 'Vehicles, Drivers, Route Logistics & Dispatches' },
   { id: 'service', name: 'Service', code: 'SERV', description: 'Customer Complaints, SLA Handling & Field Technicians' },
   { id: 'inventory', name: 'Inventory', code: 'INV', description: 'Daily Stock Audits, Inward/Outward & ERP Accuracy' },
+  { id: 'purchase', name: 'Purchase', code: 'PUR', description: 'Procurement, Vendor Management & Raw Material Sourcing' },
   { id: 'marketing', name: 'Marketing', code: 'MKT', description: 'Branding, Photography, Graphic Design, Lead Generation' },
 ];
 
 export const ORG_ROLES = {
+  // Level 1 & 2: Top Leadership
+  MANAGING_DIRECTOR: 'Managing Director',
   EXECUTIVE_DIRECTOR: 'Executive Director',
-  GENERAL_MANAGER: 'Director Operations',
+  GENERAL_MANAGER: 'General Manager',
+  DIRECTOR_OPERATIONS: 'Director Operations',
+
+  // Level 3: Division Heads
+  CSO: 'CSO',
+  OPERATIONS_MANAGER: 'Operations Manager',
+  OPERATIONS_HEAD: 'Operations Head',
+  CFO: 'CFO',
+
+  // Sales & Marketing Division
+  PRODUCT_HEAD: 'Product Head',
+  SSM: 'SSM',
+  ASM: 'ASM',
+  SALES_COORDINATOR: 'Sales Coordinator',
+  EXPANSION_MANAGER: 'Expansion Manager',
+  MARKETING_MANAGER: 'Marketing Manager',
+  BRAND_MANAGER: 'Brand Manager',
+  DESIGNER: 'Designer',
+  GRAPHIC_DESIGNER: 'Graphic Designer',
+  PHOTOGRAPHER: 'Photographer',
+  LEADS_COORDINATOR: 'Leads Coordinator',
+
+  // Operations Division
+  SERVICE_MANAGER: 'Service Manager',
+  SERVICE_COORDINATOR: 'Service Coordinator',
+  TECHNICIANS: 'Technicians',
+  TECHNICIAN: 'Technician',
+  TRANSPORT_MANAGER: 'Transport Manager',
+  TRANSPORT_COORDINATOR: 'Transport Coordinator',
+  DRIVERS: 'Drivers',
+  DRIVER: 'Driver',
+  WAREHOUSE_SUPERVISOR: 'Warehouse Supervisor',
+  WAREHOUSE_INCHARGE: 'Warehouse In-charge',
+  QC_DISPATCH_TEAM: 'QC & Dispatch Team',
+  QC_INSPECTOR: 'QC Inspector',
+  INVENTORY_TEAM: 'Inventory Team',
+  INVENTORY_SUPERVISOR: 'Inventory Supervisor',
+  SECONDARY_TEAM: 'Secondary Team',
+  STOREKEEPER: 'Storekeeper',
+  LOADING_STAFF: 'Loading Staff',
+  PURCHASE_TEAM: 'Purchase Team',
   HR_MANAGER: 'HR Manager',
   ADMIN_MANAGER: 'Admin Manager',
   HR_EXECUTIVE: 'HR Executive',
   ADMIN_EXECUTIVE: 'Admin Executive',
   IT_HEAD: 'IT Head',
   HOUSEKEEPING: 'Housekeeping',
-  ACCOUNTS_MANAGER: 'Accounts Manager',
-  ACCOUNTANT: 'Accountant',
-  WAREHOUSE_INCHARGE: 'Warehouse In-charge',
-  WAREHOUSE_SUPERVISOR: 'Warehouse Supervisor',
-  LOADING_STAFF: 'Loading Staff',
-  TRANSPORT_MANAGER: 'Transport Manager',
-  TRANSPORT_COORDINATOR: 'Transport Coordinator',
-  DRIVER: 'Driver',
-  SERVICE_MANAGER: 'Service Manager',
-  SERVICE_COORDINATOR: 'Service Coordinator',
-  TECHNICIAN: 'Technician',
-  INVENTORY_SUPERVISOR: 'Inventory Supervisor',
-  STOREKEEPER: 'Storekeeper',
-  OPERATIONS_HEAD: 'Operations Head',
   OPERATIONS_ASSISTANT: 'Operations Assistant',
-  QC_INSPECTOR: 'QC Inspector',
-  CSO: 'CSO',
-  SSM: 'SSM',
-  ASM: 'ASM',
-  SALES_COORDINATOR: 'Sales Coordinator',
-  BRAND_MANAGER: 'Brand Manager',
-  LEADS_COORDINATOR: 'Leads Coordinator',
-  GRAPHIC_DESIGNER: 'Graphic Designer',
-  PHOTOGRAPHER: 'Photographer'
+
+  // Finance Division
+  BILLING_TEAM: 'Billing Team',
+  FINANCE_MANAGER: 'Finance Manager',
+  ACCOUNTS_MANAGER: 'Accounts Manager',
+  FINANCE_COORDINATOR: 'Finance Coordinator',
+  ACCOUNTANT: 'Accountant'
 };
 
 export const MASTER_DESIGNATIONS = [
-  // Executive Leadership
+  // Level 1 & 2: Executive Leadership
+  { id: 'des_md', title: 'Managing Director', departmentId: 'management', level: 1, reportsToDesignationId: null },
   { id: 'des_ed', title: 'Executive Director', departmentId: 'management', level: 1, reportsToDesignationId: null },
-  { id: 'des_gm', title: 'Director Operations', departmentId: 'management', level: 2, reportsToDesignationId: 'des_ed' },
+  { id: 'des_gm', title: 'General Manager', departmentId: 'management', level: 2, reportsToDesignationId: 'des_md' },
+  { id: 'des_dir_ops', title: 'Director Operations', departmentId: 'management', level: 2, reportsToDesignationId: 'des_ed' },
 
-  // HR & Administration
-  { id: 'des_hrm', title: 'HR Manager', departmentId: 'hr_admin', level: 3, reportsToDesignationId: 'des_gm' },
-  { id: 'des_adminm', title: 'Admin Manager', departmentId: 'hr_admin', level: 3, reportsToDesignationId: 'des_gm' },
-  { id: 'des_ithead', title: 'IT Head', departmentId: 'hr_admin', level: 3, reportsToDesignationId: 'des_gm' },
+  // Level 3: Division Heads
+  { id: 'des_cso', title: 'CSO', departmentId: 'sales', level: 3, reportsToDesignationId: 'des_gm' },
+  { id: 'des_ops_mgr', title: 'Operations Manager', departmentId: 'operations', level: 3, reportsToDesignationId: 'des_gm' },
+  { id: 'des_ops_head', title: 'Operations Head', departmentId: 'operations', level: 3, reportsToDesignationId: 'des_gm' },
+  { id: 'des_cfo', title: 'CFO', departmentId: 'finance', level: 3, reportsToDesignationId: 'des_gm' },
+
+  // Sales & Marketing Division (under CSO)
+  { id: 'des_prod_head', title: 'Product Head', departmentId: 'sales', level: 4, reportsToDesignationId: 'des_cso' },
+  { id: 'des_ssm', title: 'SSM', departmentId: 'sales', level: 5, reportsToDesignationId: 'des_prod_head' },
+  { id: 'des_asm', title: 'ASM', departmentId: 'sales', level: 6, reportsToDesignationId: 'des_ssm' },
+  { id: 'des_sales_coord', title: 'Sales Coordinator', departmentId: 'sales', level: 7, reportsToDesignationId: 'des_asm' },
+  { id: 'des_exp_mgr', title: 'Expansion Manager', departmentId: 'sales', level: 4, reportsToDesignationId: 'des_cso' },
+  { id: 'des_mkt_mgr', title: 'Marketing Manager', departmentId: 'marketing', level: 4, reportsToDesignationId: 'des_cso' },
+  { id: 'des_bm', title: 'Brand Manager', departmentId: 'marketing', level: 4, reportsToDesignationId: 'des_cso' },
+  { id: 'des_designer', title: 'Designer', departmentId: 'marketing', level: 5, reportsToDesignationId: 'des_mkt_mgr' },
+  { id: 'des_gd', title: 'Graphic Designer', departmentId: 'marketing', level: 5, reportsToDesignationId: 'des_mkt_mgr' },
+  { id: 'des_photo', title: 'Photographer', departmentId: 'marketing', level: 5, reportsToDesignationId: 'des_mkt_mgr' },
+  { id: 'des_lc', title: 'Leads Coordinator', departmentId: 'marketing', level: 6, reportsToDesignationId: 'des_designer' },
+
+  // Operations Division (under Operations Manager)
+  { id: 'des_sm', title: 'Service Manager', departmentId: 'service', level: 4, reportsToDesignationId: 'des_ops_mgr' },
+  { id: 'des_sc', title: 'Service Coordinator', departmentId: 'service', level: 5, reportsToDesignationId: 'des_sm' },
+  { id: 'des_techs', title: 'Technicians', departmentId: 'service', level: 6, reportsToDesignationId: 'des_sc' },
+  { id: 'des_tech', title: 'Technician', departmentId: 'service', level: 6, reportsToDesignationId: 'des_sc' },
+
+  { id: 'des_tm', title: 'Transport Manager', departmentId: 'transportation', level: 4, reportsToDesignationId: 'des_ops_mgr' },
+  { id: 'des_tc', title: 'Transport Coordinator', departmentId: 'transportation', level: 5, reportsToDesignationId: 'des_tm' },
+  { id: 'des_drivers', title: 'Drivers', departmentId: 'transportation', level: 6, reportsToDesignationId: 'des_tc' },
+  { id: 'des_driver', title: 'Driver', departmentId: 'transportation', level: 6, reportsToDesignationId: 'des_tc' },
+
+  { id: 'des_wh_sup', title: 'Warehouse Supervisor', departmentId: 'warehouse', level: 4, reportsToDesignationId: 'des_ops_mgr' },
+  { id: 'des_wh_inc', title: 'Warehouse In-charge', departmentId: 'warehouse', level: 4, reportsToDesignationId: 'des_ops_mgr' },
+  { id: 'des_qc_dispatch', title: 'QC & Dispatch Team', departmentId: 'qc', level: 5, reportsToDesignationId: 'des_wh_sup' },
+  { id: 'des_qc_inspector', title: 'QC Inspector', departmentId: 'qc', level: 5, reportsToDesignationId: 'des_wh_sup' },
+  { id: 'des_inv_team', title: 'Inventory Team', departmentId: 'inventory', level: 5, reportsToDesignationId: 'des_wh_sup' },
+  { id: 'des_inv_sup', title: 'Inventory Supervisor', departmentId: 'inventory', level: 5, reportsToDesignationId: 'des_wh_sup' },
+  { id: 'des_sec_team', title: 'Secondary Team', departmentId: 'inventory', level: 6, reportsToDesignationId: 'des_inv_team' },
+  { id: 'des_storekeeper', title: 'Storekeeper', departmentId: 'inventory', level: 6, reportsToDesignationId: 'des_inv_team' },
+  { id: 'des_load', title: 'Loading Staff', departmentId: 'warehouse', level: 6, reportsToDesignationId: 'des_wh_sup' },
+
+  { id: 'des_purchase', title: 'Purchase Team', departmentId: 'purchase', level: 4, reportsToDesignationId: 'des_ops_mgr' },
+  { id: 'des_hrm', title: 'HR Manager', departmentId: 'hr_admin', level: 4, reportsToDesignationId: 'des_ops_mgr' },
+  { id: 'des_adminm', title: 'Admin Manager', departmentId: 'hr_admin', level: 4, reportsToDesignationId: 'des_hrm' },
+  { id: 'des_ithead', title: 'IT Head', departmentId: 'hr_admin', level: 5, reportsToDesignationId: 'des_hrm' },
   { id: 'des_hrexe', title: 'HR Executive', departmentId: 'hr_admin', level: 5, reportsToDesignationId: 'des_hrm' },
   { id: 'des_adminexe', title: 'Admin Executive', departmentId: 'hr_admin', level: 5, reportsToDesignationId: 'des_adminm' },
   { id: 'des_hk', title: 'Housekeeping', departmentId: 'hr_admin', level: 6, reportsToDesignationId: 'des_adminm' },
+  { id: 'des_ops_asst', title: 'Operations Assistant', departmentId: 'operations', level: 5, reportsToDesignationId: 'des_ops_mgr' },
 
-  // Finance & Accounts
-  { id: 'des_accm', title: 'Accounts Manager', departmentId: 'finance', level: 3, reportsToDesignationId: 'des_gm' },
-  { id: 'des_acc', title: 'Accountant', departmentId: 'finance', level: 5, reportsToDesignationId: 'des_accm' },
-
-  // Operations Head
-  { id: 'des_ops_head', title: 'Operations Head', departmentId: 'operations', level: 3, reportsToDesignationId: 'des_gm' },
-  { id: 'des_ops_asst', title: 'Operations Assistant', departmentId: 'operations', level: 5, reportsToDesignationId: 'des_ops_head' },
-
-  // Quality Control (QC)
-  { id: 'des_qc_inspector', title: 'QC Inspector', departmentId: 'qc', level: 4, reportsToDesignationId: 'des_ops_head' },
-  { id: 'des_qc_exe', title: 'QC Executive', departmentId: 'qc', level: 5, reportsToDesignationId: 'des_qc_inspector' },
-
-  // Warehouse
-  { id: 'des_wh_inc', title: 'Warehouse In-charge', departmentId: 'warehouse', level: 3, reportsToDesignationId: 'des_ops_head' },
-  { id: 'des_wh_sup', title: 'Warehouse Supervisor', departmentId: 'warehouse', level: 4, reportsToDesignationId: 'des_wh_inc' },
-  { id: 'des_load', title: 'Loading Staff', departmentId: 'warehouse', level: 6, reportsToDesignationId: 'des_wh_sup' },
-
-  // Transportation
-  { id: 'des_tm', title: 'Transport Manager', departmentId: 'transportation', level: 3, reportsToDesignationId: 'des_ops_head' },
-  { id: 'des_tc', title: 'Transport Coordinator', departmentId: 'transportation', level: 4, reportsToDesignationId: 'des_tm' },
-  { id: 'des_driver', title: 'Driver', departmentId: 'transportation', level: 6, reportsToDesignationId: 'des_tc' },
-
-  // Service
-  { id: 'des_sm', title: 'Service Manager', departmentId: 'service', level: 3, reportsToDesignationId: 'des_ops_head' },
-  { id: 'des_sc', title: 'Service Coordinator', departmentId: 'service', level: 4, reportsToDesignationId: 'des_sm' },
-  { id: 'des_tech', title: 'Technician', departmentId: 'service', level: 6, reportsToDesignationId: 'des_sc' },
-
-  // Inventory
-  { id: 'des_inv_sup', title: 'Inventory Supervisor', departmentId: 'inventory', level: 4, reportsToDesignationId: 'des_ops_head' },
-  { id: 'des_storekeeper', title: 'Storekeeper', departmentId: 'inventory', level: 5, reportsToDesignationId: 'des_inv_sup' },
-
-  // Sales
-  { id: 'des_cso', title: 'CSO', departmentId: 'sales', level: 3, reportsToDesignationId: 'des_dir_ops' },
-  { id: 'des_ssm', title: 'SSM', departmentId: 'sales', level: 4, reportsToDesignationId: 'des_cso' },
-  { id: 'des_asm', title: 'ASM', departmentId: 'sales', level: 5, reportsToDesignationId: 'des_ssm' },
-  { id: 'des_sales_coord', title: 'Sales Coordinator', departmentId: 'sales', level: 6, reportsToDesignationId: 'des_asm' },
-
-  // Marketing
-  { id: 'des_bm', title: 'Brand Manager', departmentId: 'marketing', level: 3, reportsToDesignationId: 'des_gm' },
-  { id: 'des_lc', title: 'Leads Coordinator', departmentId: 'marketing', level: 4, reportsToDesignationId: 'des_bm' },
-  { id: 'des_gd', title: 'Graphic Designer', departmentId: 'marketing', level: 5, reportsToDesignationId: 'des_bm' },
-  { id: 'des_photo', title: 'Photographer', departmentId: 'marketing', level: 5, reportsToDesignationId: 'des_bm' },
+  // Finance Division (under CFO)
+  { id: 'des_billing', title: 'Billing Team', departmentId: 'finance', level: 4, reportsToDesignationId: 'des_cfo' },
+  { id: 'des_fin_mgr', title: 'Finance Manager', departmentId: 'finance', level: 4, reportsToDesignationId: 'des_cfo' },
+  { id: 'des_accm', title: 'Accounts Manager', departmentId: 'finance', level: 4, reportsToDesignationId: 'des_cfo' },
+  { id: 'des_fin_coord', title: 'Finance Coordinator', departmentId: 'finance', level: 5, reportsToDesignationId: 'des_fin_mgr' },
+  { id: 'des_acc', title: 'Accountant', departmentId: 'finance', level: 5, reportsToDesignationId: 'des_fin_mgr' },
 ];
 
 export const ROLE_HIERARCHY_LEVELS = MASTER_DESIGNATIONS.reduce((acc, des) => {

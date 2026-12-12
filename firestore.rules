@@ -13,7 +13,7 @@ service cloud.firestore {
     // Single source of truth for company head roles (Executive Director & Director Operations have identical top authority)
     function isCompanyHead() {
       let role = getUserData().role;
-      return role == 'Executive Director' || role == 'Director Operations';
+      return role == 'Managing Director' || role == 'Executive Director' || role == 'General Manager' || role == 'Director Operations';
     }
 
     function isAllAccessPerformanceRole() {
@@ -127,6 +127,11 @@ service cloud.firestore {
       );
       // Employees are deactivated instead of deleted to protect historical task data & audit trails
       allow delete: if false;
+
+      // Personal private To-Dos: only the owner can read and write
+      match /todos/{todoId} {
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
     }
 
     // --- DEPARTMENTS & DESIGNATIONS ---
@@ -330,6 +335,23 @@ service cloud.firestore {
     match /doorCatalog/{modelId} {
       allow read: if true;
       allow write: if isAuthenticated() && (isCompanyScope() || isCompanyHead());
+    }
+
+    // --- TODAY'S DOOR MOVEMENT TIMELINE (APPEND-ONLY) ---
+    match /doorEvents/{eventId} {
+      allow read: if isAuthenticated() && (
+        isCompanyHead() ||
+        resource.data.createdBy == request.auth.uid
+      );
+      allow create: if isAuthenticated() && (
+        isCompanyHead() ||
+        getUserData().department == 'warehouse' ||
+        getUserData().departmentId == 'warehouse' ||
+        getUserData().department == 'transportation' ||
+        getUserData().departmentId == 'transportation' ||
+        getUserData().department == 'transport'
+      );
+      allow update, delete: if false;
     }
   }
 }

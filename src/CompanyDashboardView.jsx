@@ -23,6 +23,9 @@ import { formatName, formatDepartment } from './orgHelpers';
 import WarehouseDashboardView from './components/warehouse/WarehouseDashboardView';
 import TransportationDashboardView from './components/transportation/TransportationDashboardView';
 import DashboardKPICard from './components/common/DashboardKPICard';
+import DirectorTodayTimeline from './components/common/DirectorTodayTimeline';
+import LogDoorUpdateModal from './components/common/LogDoorUpdateModal';
+import { useDoorEvents } from './hooks/useDoorEvents';
 
 function getGreeting(name) {
   const hour = new Date().getHours();
@@ -56,6 +59,11 @@ export default function CompanyDashboardView({
   const todayStr = getTodayDateString();
   const yesterdayStr = getDateOffset(-1);
   const [dashQuickTodo, setDashQuickTodo] = useState('');
+  const [isLogDoorModalOpen, setIsLogDoorModalOpen] = useState(false);
+  const [isSalesTargetModalOpen, setIsSalesTargetModalOpen] = useState(false);
+  const [salesTargetsDraft, setSalesTargetsDraft] = useState({});
+  const [isSavingTargets, setIsSavingTargets] = useState(false);
+  const { events: doorEvents, loading: doorEventsLoading, error: doorEventsError, logDoorEvent } = useDoorEvents();
 
   const scope = getScope(currentUser);
   const userRole = normalizeRoleName(currentUser?.role || '');
@@ -495,22 +503,55 @@ export default function CompanyDashboardView({
     <div className="space-y-6">
       
       {/* 1. Clean Greeting Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E5EAE7] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#17251D] tracking-tight">
             {getGreeting(currentUser?.fullName || currentUser?.name)}
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })} • {currentUser?.role || 'Staff'}
-          </p>
+          <div className="flex items-center gap-2 flex-wrap text-xs text-[#718078] mt-1">
+            <span>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}</span>
+            <span>•</span>
+            <span className="font-semibold text-[#05331F]">{currentUser?.role || 'Staff'}</span>
+            {currentUser?.department && (
+              <>
+                <span>•</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#F8FAF9] border border-[#E5EAE7] text-[11px] font-medium text-[#17251D] capitalize">
+                  {currentUser.department}
+                </span>
+              </>
+            )}
+          </div>
         </div>
 
-        {/* Action shortcut: Assign Task & Team Performance */}
-        <div className="flex items-center gap-2">
+        {/* Action shortcuts: Update Daily Order (Sales), My Tasks, Assign Task & Team Performance */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {(currentUser?.department || '').toLowerCase() === 'sales' && (
+            <button
+              type="button"
+              onClick={() => onNavigateToTab && onNavigateToTab('bookings')}
+              className="px-3.5 py-2 rounded-xl bg-[#0B5A37] hover:bg-[#05331F] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
+            >
+              <Package className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Update Daily Order</span>
+            </button>
+          )}
+
+          {canAccess(currentUser, PAGES.MY_TASKS) && (
+            <button
+              type="button"
+              onClick={() => onNavigateToTab && onNavigateToTab('my_tasks')}
+              className="px-3.5 py-2 rounded-xl border border-[#E5EAE7] hover:bg-[#F8FAF9] text-[#17251D] text-xs font-semibold flex items-center gap-1.5 transition bg-white cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#0B5A37]" />
+              <span>My Tasks</span>
+            </button>
+          )}
+
           {onOpenAssignModal && (
             <button
+              type="button"
               onClick={onOpenAssignModal}
-              className="px-3.5 py-2 rounded-xl bg-[#05331F] hover:bg-[#07472B] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#05331F] hover:bg-[#0B5A37] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 text-emerald-300" />
               <span>Assign Task</span>
@@ -519,17 +560,20 @@ export default function CompanyDashboardView({
 
           {canAccess(currentUser, PAGES.TEAM_PERFORMANCE) && (
             <button
+              type="button"
               onClick={() => onNavigateToTab && onNavigateToTab('team_performance')}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition bg-white"
+              className="px-3.5 py-2 rounded-xl border border-[#E5EAE7] hover:bg-[#F8FAF9] text-[#17251D] text-xs font-semibold flex items-center gap-1.5 transition bg-white cursor-pointer"
             >
-              <BarChart2 className="w-3.5 h-3.5 text-slate-500" />
+              <BarChart2 className="w-3.5 h-3.5 text-[#718078]" />
               <span>Team Performance</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* 2. Top Metric Cards (Total, Completed, Pending, Overdue) - Premium SaaS Design */}
+      {/* 2. Top Metric Cards (Hidden for Director Operations, CSO, and Executive Director) */}
+      {!['Director Operations', 'CSO', 'Executive Director'].includes(normalizeRoleName(currentUser?.role || '')) && (
+      <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <DashboardKPICard
           label="Total Tasks"
@@ -567,8 +611,188 @@ export default function CompanyDashboardView({
           onClick={() => onNavigateToTab && onNavigateToTab('all_tasks')}
         />
       </div>
+      </>
+      )}
+
+      {/* 2.5 TOTAL SALES BY TARGET (Restricted strictly to CSO and Executive Director) */}
+      {['CSO', 'Executive Director'].includes(normalizeRoleName(currentUser?.role || '')) && (() => {
+        const todayBookings = (bookings || []).filter(b => (b.bookingDate || b.bookedAt || '').slice(0, 10) === todayStr);
+        const totalDoorsToday = todayBookings.reduce((sum, b) => {
+          const qty = (b.lines || []).reduce((s, l) => s + (Number(l.quantity) || 0), 0);
+          return sum + (qty || Number(b.totalQuantity) || 0);
+        }, 0);
+        const totalDoorsAll = (bookings || []).reduce((sum, b) => {
+          const qty = (b.lines || []).reduce((s, l) => s + (Number(l.quantity) || 0), 0);
+          return sum + (qty || Number(b.totalQuantity) || 0);
+        }, 0);
+        const dailyTarget = 70;
+        const pct = Math.min(100, Math.round((totalDoorsToday / dailyTarget) * 100));
+
+        return (
+          <div className="bg-white p-5 rounded-2xl border border-[#E5EAE7] shadow-2xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-[#17251D] tracking-tight">
+                  Total Sales by Target
+                </h2>
+                <p className="text-xs text-[#718078]">
+                  Live dealer door bookings vs daily factory target ({dailyTarget} doors/day)
+                </p>
+              </div>
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                {normalizeRoleName(currentUser?.role || '') === 'CSO' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const draft = {};
+                      (employees || [])
+                        .filter(e => (e.department || e.departmentId || '').toLowerCase() === 'sales')
+                        .forEach(e => {
+                          const eid = e.id || e.uid || e.employeeId;
+                          draft[eid] = e.salesMonthlyTarget || e.salesDailyTarget || '';
+                        });
+                      setSalesTargetsDraft(draft);
+                      setIsSalesTargetModalOpen(true);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#05331F] hover:bg-[#0B5A37] text-white text-xs font-semibold transition cursor-pointer"
+                  >
+                    Set Sales Targets
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onNavigateToTab && onNavigateToTab('bookings')}
+                  className="px-3 py-1.5 rounded-xl border border-[#E5EAE7] hover:bg-[#F8FAF9] text-xs font-semibold text-[#05331F] transition cursor-pointer"
+                >
+                  View Dealer Bookings
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E5EAE7]">
+                <span className="text-[11px] font-semibold text-[#718078] uppercase">Today's Booked Doors</span>
+                <p className="text-xl font-bold text-[#05331F] mt-1">{totalDoorsToday} / {dailyTarget}</p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E5EAE7]">
+                <span className="text-[11px] font-semibold text-[#718078] uppercase">Target Achievement</span>
+                <p className="text-xl font-bold text-[#17251D] mt-1">{pct}%</p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E5EAE7]">
+                <span className="text-[11px] font-semibold text-[#718078] uppercase">Cumulative Booked Doors</span>
+                <p className="text-xl font-bold text-[#17251D] mt-1">{totalDoorsAll}</p>
+              </div>
+            </div>
+
+            <div className="w-full h-2.5 bg-[#F8FAF9] rounded-full overflow-hidden border border-[#E5EAE7]">
+              <div
+                className="h-full bg-[#05331F] rounded-full transition-all duration-300"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* 2.6 TODAY'S DOOR MOVEMENT TIMELINE (Director Operations) */}
+      {normalizeRoleName(currentUser?.role || '') === 'Director Operations' && (
+        <DirectorTodayTimeline
+          events={doorEvents}
+          loading={doorEventsLoading}
+          error={doorEventsError}
+          canLogUpdate={true}
+          onOpenLogModal={() => setIsLogDoorModalOpen(true)}
+        />
+      )}
+
+      <LogDoorUpdateModal
+        isOpen={isLogDoorModalOpen}
+        onClose={() => setIsLogDoorModalOpen(false)}
+        onSave={logDoorEvent}
+        currentUser={currentUser}
+      />
+
+      {/* CSO Set Sales Targets Modal */}
+      {isSalesTargetModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-[#17251D]">Set Sales Team Targets</h3>
+                <p className="text-xs text-[#718078]">Assign door targets for every member of your Sales team</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSalesTargetModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-3 text-xs flex-1">
+              {(employees || [])
+                .filter(e => (e.department || e.departmentId || '').toLowerCase() === 'sales')
+                .map(emp => {
+                  const eid = emp.id || emp.uid || emp.employeeId;
+                  return (
+                    <div key={eid} className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#F8FAF9] border border-[#E5EAE7]">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#17251D] truncate">{emp.fullName || emp.name}</p>
+                        <p className="text-[11px] text-[#718078]">{emp.role || emp.designation}</p>
+                      </div>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Doors target"
+                        value={salesTargetsDraft[eid] ?? ''}
+                        onChange={(e) => setSalesTargetsDraft(prev => ({ ...prev, [eid]: e.target.value }))}
+                        className="w-28 px-2.5 py-1.5 rounded-lg border border-[#E5EAE7] bg-white text-right font-semibold text-[#17251D] focus:outline-none focus:border-[#05331F]"
+                      />
+                    </div>
+                  );
+                })}
+            </div>
+            <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsSalesTargetModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold text-xs cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingTargets}
+                onClick={async () => {
+                  setIsSavingTargets(true);
+                  try {
+                    const { doc, updateDoc } = await import('firebase/firestore');
+                    const { db } = await import('./firebase');
+                    await Promise.all(
+                      Object.entries(salesTargetsDraft).map(([eid, val]) =>
+                        updateDoc(doc(db, 'users', String(eid)), {
+                          salesMonthlyTarget: Number(val) || 0,
+                          updatedAt: new Date().toISOString()
+                        }).catch(() => {})
+                      )
+                    );
+                    setIsSalesTargetModalOpen(false);
+                  } finally {
+                    setIsSavingTargets(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-[#05331F] hover:bg-[#0B5A37] text-white font-semibold text-xs cursor-pointer disabled:opacity-50"
+              >
+                {isSavingTargets ? 'Saving...' : 'Save Targets'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 2.5 TEAM-BASED EMPLOYEE PERFORMANCE GRAPH & BENCHMARK */}
+      {!['Director Operations', 'CSO', 'Executive Director'].includes(normalizeRoleName(currentUser?.role || '')) && (
+      <>
       {teamPerformanceData.length > 0 && (
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -1294,6 +1518,8 @@ export default function CompanyDashboardView({
         </div>
 
       </div>
+      </>
+      )}
 
     </div>
   );

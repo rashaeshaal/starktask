@@ -1043,16 +1043,6 @@ export default function DealerBookingsView({
                           </select>
                         </div>
 
-                        <div>
-                          <span className="text-[10px] font-semibold text-slate-500 block mb-1">Color / Finish</span>
-                          <select
-                            value={line.finish}
-                            onChange={(e) => updateDoorLine(line.id, 'finish', e.target.value)}
-                            className="w-full border border-slate-200 rounded-lg p-2 bg-white text-xs"
-                          >
-                            {STARK_FINISHES.map(f => <option key={f} value={f}>{f}</option>)}
-                          </select>
-                        </div>
                       </div>
 
                     </div>

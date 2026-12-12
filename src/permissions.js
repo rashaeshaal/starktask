@@ -152,7 +152,9 @@ export const PAGES = {
  * Shared Company Head Roles (identical top authority)
  */
 export const COMPANY_HEAD_ROLES = [
+  'Managing Director',
   'Executive Director',
+  'General Manager',
   'Director Operations'
 ];
 
@@ -298,6 +300,26 @@ export function isAllAccessPerformanceRole(user) {
  */
 export const ROLE_PERMISSIONS_CONFIG = {
   // Top Leadership: Company Scope
+  'Managing Director': {
+    scope: SCOPES.COMPANY,
+    performanceScope: SCOPES.COMPANY,
+    menu: Object.values(PAGES),
+    canAssign: true,
+    canApprove: true,
+    canManageTeams: true,
+    canManageEmployees: true,
+    canManageOrgStructure: true
+  },
+  'General Manager': {
+    scope: SCOPES.COMPANY,
+    performanceScope: SCOPES.COMPANY,
+    menu: Object.values(PAGES),
+    canAssign: true,
+    canApprove: true,
+    canManageTeams: true,
+    canManageEmployees: true,
+    canManageOrgStructure: true
+  },
   'Executive Director': {
     scope: SCOPES.COMPANY,
     performanceScope: SCOPES.COMPANY,
@@ -786,7 +808,10 @@ export const ROLE_PERMISSIONS_CONFIG = {
 export function normalizeRoleName(role) {
   if (!role) return '';
   const r = String(role).trim();
+  if (r === 'MD' || r === 'Managing Director') return 'Managing Director';
+  if (r === 'GM' || r === 'General Manager') return 'General Manager';
   if (r === 'CSO' || r === 'Chief Sales Officer') return 'CSO';
+  if (r === 'CFO' || r === 'Chief Financial Officer') return 'CFO';
   if (r === 'SSM' || r === 'State Sales Manager' || r === 'Senior Sales Manager') return 'SSM';
   if (r === 'ASM' || r === 'Asst Sales Manager' || r === 'Assistant Sales Manager' || r === 'Area Sales Manager') return 'ASM';
   if (r === 'Delivery Partner') return 'Driver';
@@ -795,6 +820,29 @@ export function normalizeRoleName(role) {
   if (r === 'Accounts Executive') return 'Accounts Manager';
   if (r === 'Junior Accountant') return 'Accountant';
   return r;
+}
+
+/**
+ * 5-Level Reporting Framework Resolver
+ * Level 1: Team Member / Coordinator (Daily Work Report & Data Entry)
+ * Level 2: Department Head / Manager (Daily, Weekly & Monthly Team Reports)
+ * Level 3: CSO / Operations Manager / CFO (Department Performance Review & Actions)
+ * Level 4: General Manager (Consolidated Department Reports)
+ * Level 5: Managing Director (Final Review, Business Targets & Approvals)
+ */
+export function getReportingLevel(user) {
+  const role = normalizeRoleName(user?.role || '');
+  if (role === 'Managing Director' || role === 'Executive Director') return 5;
+  if (role === 'General Manager' || role === 'Director Operations') return 4;
+  if (role === 'CSO' || role === 'Operations Manager' || role === 'Operations Head' || role === 'CFO') return 3;
+  if (
+    role === 'Product Head' || role === 'Expansion Manager' || role === 'Marketing Manager' ||
+    role === 'Brand Manager' || role === 'Service Manager' || role === 'Transport Manager' ||
+    role === 'Warehouse Supervisor' || role === 'Warehouse In-charge' || role === 'HR Manager' ||
+    role === 'Admin Manager' || role === 'Finance Manager' || role === 'Accounts Manager' ||
+    role === 'SSM' || role === 'ASM' || role === 'Designer' || role === 'IT Head'
+  ) return 2;
+  return 1;
 }
 
 /**
