@@ -35,7 +35,6 @@ export const EMPLOYEE_NAV_SECTIONS = [
   {
     label: 'ACCOUNT',
     items: [
-      { id: 'emp_profile', label: 'My Profile', icon: User },
       { id: 'emp_signout', label: 'Sign Out', icon: LogOut, isDanger: true }
     ]
   }

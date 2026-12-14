@@ -58,7 +58,6 @@ export const GM_NAV_SECTIONS = [
   {
     label: 'ACCOUNT',
     items: [
-      { id: 'gm_profile', label: 'My Profile', icon: User },
       { id: 'gm_settings', label: 'Settings', icon: Settings },
       { id: 'gm_signout', label: 'Sign Out', icon: LogOut, isDanger: true }
     ]

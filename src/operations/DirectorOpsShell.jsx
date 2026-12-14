@@ -61,7 +61,6 @@ export const DIRECTOR_OPS_NAV = [
   {
     label: 'ACCOUNT',
     items: [
-      { id: 'doo_profile', label: 'My Profile', icon: User },
       { id: 'doo_signout', label: 'Sign Out', icon: LogOut, isDanger: true }
     ]
   }

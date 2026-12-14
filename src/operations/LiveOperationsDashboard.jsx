@@ -102,11 +102,25 @@ export default function LiveOperationsDashboard({
   const [sourceState, setSourceState] = useState({ date: '', data: EMPTY_SOURCE_DATA, errors: {} });
   const [taskTab, setTaskTab] = useState('Today');
   const [targetStateData, setTargetStateData] = useState({ month: '', target: null, status: 'loading' });
+  const [dailyTargetState, setDailyTargetState] = useState({ target: null, status: 'loading' });
   const targetMonth = selectedDate.slice(0, 7);
   const targetState = targetStateData.month === targetMonth ? targetStateData.status : 'loading';
   const salesTarget = targetStateData.month === targetMonth ? targetStateData.target : null;
+  const dailySalesTarget = dailyTargetState.status === 'ready' ? dailyTargetState.target : null;
   const data = sourceState.date === selectedDate ? sourceState.data : EMPTY_SOURCE_DATA;
   const errors = sourceState.date === selectedDate ? sourceState.errors : {};
+
+  useEffect(() => onSnapshot(
+    doc(db, 'organizationSettings', 'general'),
+    snapshot => {
+      const target = Number(snapshot.data()?.dailyTargetDoors);
+      setDailyTargetState({
+        target: Number.isFinite(target) && target > 0 ? target : null,
+        status: 'ready'
+      });
+    },
+    () => setDailyTargetState({ target: null, status: 'error' })
+  ), []);
 
   useEffect(() => {
     return onSnapshot(
@@ -288,6 +302,7 @@ export default function LiveOperationsDashboard({
   const monthlyProgress = data.bookings !== null && !errors.bookings && targetState === 'ready'
     ? calculateSalesProgress(salesTarget, info.monthlyBooked)
     : null;
+  const dailyProgress = dailySalesTarget ? calculateSalesProgress(dailySalesTarget, info.booked) : null;
   const metricValue = (key, value, suffix = '') => {
     if (errors[key]) return 'Unavailable';
     if (data[key] === null) return 'Loading…';
@@ -319,86 +334,15 @@ export default function LiveOperationsDashboard({
        
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        <section className="ops-panel">
-          <h3 className="ops-title">Today's Sales Report</h3>
-          <p className="mt-1 text-[10px] text-slate-500">Bookings & turnover for {dateLabel}</p>
-          <div className="mt-4 flex items-center gap-4">
-            <ProgressRing
-              value={info.booked > 0 ? 100 : 0}
-              label={String(metricValue('bookings', info.booked))}
-              detail="doors"
-              size={78}
-              color="#0D9488"
-            />
-            <div className="min-w-0 flex-1 space-y-1">
-              <strong className="block text-base text-slate-900">
-                {metricValue('bookings', info.booked)} / {monthlyProgress?.dailyTarget ? monthlyProgress.dailyTarget.toLocaleString('en-IN') : '—'} Doors
-              </strong>
-              <div className="text-xs font-semibold text-[#0D9488]">
-                Turnover: ₹{Array.isArray(data.bookings)
-                  ? data.bookings
-                      .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 10) === selectedDate)
-                      .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
-                      .toLocaleString('en-IN')
-                  : '0'}
-              </div>
-              <p className="text-[10px] text-slate-500">Today total sale / target</p>
-            </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-4">
+        <section
+          onClick={() => onNavigate('doo_dept_oversight')}
+          className="ops-panel cursor-pointer hover:border-purple-300 transition"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="ops-title">Operations Progress</h3>
+            <span className="text-[11px] font-semibold text-[#805AD5]">View details →</span>
           </div>
-        </section>
-
-        <section className="ops-panel">
-          <h3 className="ops-title">Monthly Sales Progress</h3>
-        <p className="mt-1 text-[10px] text-slate-500">Dealer orders month to date through {dateLabel}</p>
-        <div className="mt-4 flex items-center gap-4">
-          <ProgressRing
-            value={monthlyProgress?.percentage || 0}
-            label={monthlyProgress ? `${Math.min(monthlyProgress.percentage, 999)}%` : '—'}
-            detail="of target"
-            size={78}
-            color={monthlyProgress?.met ? '#2FA66A' : '#2282C6'}
-          />
-          <div className="min-w-0 flex-1">
-            <strong className="block text-base text-slate-900">
-              {metricValue('bookings', info.monthlyBooked)} / {monthlyProgress?.target?.toLocaleString('en-IN') || '—'} Doors
-            </strong>
-            <div className="mt-1 text-xs font-semibold text-[#0D9488]">
-              Turnover: ₹{Array.isArray(data.bookings)
-                ? data.bookings
-                    .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 7) === String(selectedDate || '').slice(0, 7))
-                    .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
-                    .toLocaleString('en-IN')
-                : '0'}
-            </div>
-            <p className="mt-1 text-[10px] text-slate-500">
-              {monthlyProgress
-                ? `${monthlyProgress.remaining.toLocaleString('en-IN')} doors remaining`
-                : targetState === 'error' || errors.bookings
-                  ? 'Sales target unavailable'
-                  : targetState === 'loading' || data.bookings === null
-                    ? 'Loading sales target and bookings…'
-                    : 'No monthly sales target configured.'}
-            </p>
-            {monthlyProgress && (
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className={`h-full rounded-full ${monthlyProgress.met ? 'bg-emerald-600' : 'bg-blue-600'}`}
-                  style={{ width: `${Math.min(monthlyProgress.percentage, 100)}%` }}
-                />
-              </div>
-            )}
-            {monthlyProgress && (
-              <p className="mt-1 text-[9px] text-slate-500">
-                Target: {monthlyProgress.target.toLocaleString('en-IN')} doors
-              </p>
-            )}
-          </div>
-        </div>
-        </section>
-
-        <section className="ops-panel">
-          <h3 className="ops-title">Operations Progress</h3>
           <p className="mt-1 text-[10px] text-slate-500">Task execution for {dateLabel}</p>
           <div className="mt-4 flex items-center gap-4">
             <ProgressRing
@@ -497,6 +441,91 @@ export default function LiveOperationsDashboard({
                 </div>
               );
             })}
+          </div>
+        </section>
+
+        <section className="ops-panel">
+          <h3 className="ops-title">Today's Sales Report</h3>
+          <p className="mt-1 text-[10px] text-slate-500">Bookings & turnover for {dateLabel}</p>
+          <div className="mt-4 flex items-center gap-4">
+            <ProgressRing
+              value={dailyProgress?.percentage || 0}
+              label={String(metricValue('bookings', info.booked))}
+              detail={dailySalesTarget ? `${dailyProgress?.percentage || 0}% of target` : 'doors'}
+              size={78}
+              color="#0D9488"
+            />
+            <div className="min-w-0 flex-1 space-y-1">
+              <strong className="block text-base text-slate-900">
+                {metricValue('bookings', info.booked)} / {dailySalesTarget?.toLocaleString('en-IN') || '—'} Doors
+              </strong>
+              <div className="text-xs font-semibold text-[#0D9488]">
+                Turnover: ₹{Array.isArray(data.bookings)
+                  ? data.bookings
+                      .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 10) === selectedDate)
+                      .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
+                      .toLocaleString('en-IN')
+                  : '0'}
+              </div>
+              <p className="text-[10px] text-slate-500">
+                {dailyTargetState.status === 'loading'
+                  ? 'Loading daily target…'
+                  : dailyTargetState.status === 'error'
+                    ? 'Daily target unavailable'
+                    : dailySalesTarget
+                      ? 'Booked doors / daily target'
+                      : 'No daily target configured'}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="ops-panel">
+          <h3 className="ops-title">Monthly Sales Target</h3>
+          <p className="mt-1 text-[10px] text-slate-500">Dealer orders month to date through {dateLabel}</p>
+          <div className="mt-4 flex items-center gap-4">
+            <ProgressRing
+              value={monthlyProgress?.percentage || 0}
+              label={monthlyProgress ? `${Math.min(monthlyProgress.percentage, 999)}%` : '—'}
+              detail="of target"
+              size={78}
+              color={monthlyProgress?.met ? '#2FA66A' : '#2282C6'}
+            />
+            <div className="min-w-0 flex-1">
+              <strong className="block text-base text-slate-900">
+                {metricValue('bookings', info.monthlyBooked)} / {monthlyProgress?.target?.toLocaleString('en-IN') || '—'} Doors
+              </strong>
+              <div className="mt-1 text-xs font-semibold text-[#0D9488]">
+                Turnover: ₹{Array.isArray(data.bookings)
+                  ? data.bookings
+                      .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 7) === String(selectedDate || '').slice(0, 7))
+                      .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
+                      .toLocaleString('en-IN')
+                  : '0'}
+              </div>
+              <p className="mt-1 text-[10px] text-slate-500">
+                {monthlyProgress
+                  ? `${monthlyProgress.remaining.toLocaleString('en-IN')} doors remaining`
+                  : targetState === 'error' || errors.bookings
+                    ? 'Sales target unavailable'
+                    : targetState === 'loading' || data.bookings === null
+                      ? 'Loading sales target and bookings…'
+                      : 'No monthly sales target configured.'}
+              </p>
+              {monthlyProgress && (
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className={`h-full rounded-full ${monthlyProgress.met ? 'bg-emerald-600' : 'bg-blue-600'}`}
+                    style={{ width: `${Math.min(monthlyProgress.percentage, 100)}%` }}
+                  />
+                </div>
+              )}
+              {monthlyProgress && (
+                <p className="mt-1 text-[9px] text-slate-500">
+                  Target: {monthlyProgress.target.toLocaleString('en-IN')} doors
+                </p>
+              )}
+            </div>
           </div>
         </section>
       </div>

@@ -1,5 +1,5 @@
-﻿import { useEffect, useState, type FormEvent } from 'react';
-import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
+import { useEffect, useState, type FormEvent } from 'react';
+import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
 import { isConfiguredSalesReport } from '../salesReportingChain';
@@ -8,13 +8,14 @@ type Person = { id?: string; uid?: string; authUid?: string; employeeId?: string
 type Manager = Person & { downline?: string[] };
 const EMPTY_PEOPLE: (Person & { targetId: string })[] = [];
 
-export function SalesStaffTargets({ currentUser }: { currentUser: Manager; employees: Person[] }) {
+export function SalesStaffTargets({ currentUser, employees = [] }: { currentUser: Manager; employees: Person[] }) {
   const [month, setMonth] = useState(getTodayDateString().slice(0, 7));
   const today = getTodayDateString();
   const [personId, setPersonId] = useState('');
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [savedTargets, setSavedTargets] = useState<Record<string, number>>({});
   const managerDownlineKey = (currentUser.downline || []).map(String).join('|');
   const managerKey = `${currentUser.id || currentUser.uid || currentUser.employeeId || ''}:${managerDownlineKey}`;
   const [peopleData, setPeopleData] = useState<{ key: string; status: string; people: (Person & { targetId: string })[] }>({ key: '', status: 'loading', people: [] });
@@ -41,7 +42,16 @@ export function SalesStaffTargets({ currentUser }: { currentUser: Manager; emplo
         .filter(person => isConfiguredSalesReport(currentUser, person, allPeople))
         .filter(person => !['inactive', 'disabled', 'resigned'].includes(String(person.status || person.employmentStatus || '').toLowerCase()))
         .sort((a, b) => String(a.fullName || a.name || '').localeCompare(String(b.fullName || b.name || '')));
-      setPeopleData({ key: managerKey, status: 'ready', people: scopedUsers });
+      const myId = String(currentUser.id || currentUser.uid || currentUser.employeeId || '');
+      const finalPeople = scopedUsers.length > 0
+        ? scopedUsers
+        : (employees || [])
+            .filter(p => String(p.department || p.departmentId || '').toLowerCase() === 'sales')
+            .filter(p => String(p.id || p.uid || p.employeeId || '') !== myId)
+            .filter(p => !['inactive', 'disabled', 'resigned'].includes(String(p.status || p.employmentStatus || '').toLowerCase()))
+            .map(p => ({ ...p, targetId: String(p.uid || p.id || p.employeeId) }))
+            .sort((a, b) => String(a.fullName || a.name || '').localeCompare(String(b.fullName || b.name || '')));
+      setPeopleData({ key: managerKey, status: 'ready', people: finalPeople });
     }, () => setPeopleData({ key: managerKey, status: 'error', people: [] }));
   }, [currentUser, managerKey]);
   useEffect(() => {
@@ -67,7 +77,43 @@ export function SalesStaffTargets({ currentUser }: { currentUser: Manager; emplo
     catch { setMessage('Could not save the target. Check access and connection.'); }
     finally { setSaving(false); }
   }
-  return <section className="ops-panel">
+  useEffect(() => {
+    if (!people.length || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      setSavedTargets({});
+      return undefined;
+    }
+    const unsubs = people.map(p =>
+      onSnapshot(
+        doc(db, 'users', p.targetId, 'salesTargets', month),
+        snap => {
+          setSavedTargets(prev => {
+            const next = { ...prev };
+            if (snap.exists() && snap.data().targetDoors != null) {
+              next[p.targetId] = Number(snap.data().targetDoors);
+            } else {
+              delete next[p.targetId];
+            }
+            return next;
+          });
+        },
+        () => {}
+      )
+    );
+    return () => unsubs.forEach(u => u());
+  }, [people, month]);
+
+  async function removeTarget(targetPersonId: string) {
+    try {
+      await deleteDoc(doc(db, 'users', targetPersonId, 'salesTargets', month));
+      setMessage('Target deleted.');
+      if (personId === targetPersonId) setDraft('');
+    } catch {
+      setMessage('Could not delete target.');
+    }
+  }
+
+  return <div className="space-y-4">
+  <section className="ops-panel">
     <h2 className="ops-title">Set staff monthly target</h2>
     <p className="mt-1 text-xs text-slate-500">Assign a monthly door target to a sales employee in your reporting chain.</p>
     {peopleState === 'loading' ? <p className="mt-4 text-sm text-slate-500">Loading your sales team…</p>
@@ -83,7 +129,60 @@ export function SalesStaffTargets({ currentUser }: { currentUser: Manager; emplo
     {load === 'error' && <p role="alert" className="mt-3 text-xs text-red-700">Unable to load this target. Check access and connection.</p>}
     {personId && <p className="mt-3 text-xs text-slate-600">Today&apos;s sales: {todaySales.status === 'loading' ? 'Loading…' : todaySales.status === 'error' ? 'Unavailable' : todaySales.status === 'empty' ? 'Not updated' : todaySales.status === 'idle' ? '—' : `${todaySales.doors} doors`}</p>}
     {message && <p role="status" className="mt-3 text-xs">{message}</p>}
-  </section>;
+  </section>
+  <section className="ops-panel">
+    <h3 className="ops-title">Saved Targets ({month})</h3>
+    <div className="mt-3 overflow-x-auto">
+      <table className="w-full text-left text-xs">
+        <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+          <tr>
+            <th className="px-3 py-2 font-semibold">Employee</th>
+            <th className="px-3 py-2 font-semibold">Role</th>
+            <th className="px-3 py-2 font-semibold">Monthly Target (Doors)</th>
+            <th className="px-3 py-2 font-semibold text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {Object.keys(savedTargets).length === 0 ? (
+            <tr>
+              <td colSpan={4} className="px-3 py-6 text-center text-slate-500">No targets saved for {month} yet.</td>
+            </tr>
+          ) : (
+            people
+              .filter(p => savedTargets[p.targetId] !== undefined)
+              .map(p => (
+                <tr key={p.targetId} className="hover:bg-slate-50">
+                  <td className="px-3 py-2.5 font-semibold text-slate-900">{p.fullName || p.name || p.targetId}</td>
+                  <td className="px-3 py-2.5 text-slate-600">{p.role || 'Sales'}</td>
+                  <td className="px-3 py-2.5 font-bold text-blue-700">{savedTargets[p.targetId]} doors</td>
+                  <td className="px-3 py-2.5 text-right space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPersonId(p.targetId);
+                        setDraft(String(savedTargets[p.targetId]));
+                        setMessage('');
+                      }}
+                      className="px-2.5 py-1 rounded-md border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeTarget(p.targetId)}
+                      className="px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  </div>;
 }
 
 export function MySalesTarget() {
