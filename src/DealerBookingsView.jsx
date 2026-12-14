@@ -337,18 +337,16 @@ export default function DealerBookingsView({
           </p>
         </div>
 
-        {isSalesPerson && (
-          <button
-            onClick={() => {
-              if (scopedDealers.length > 0) setSelectedDealerId(scopedDealers[0].id);
-              setIsAddModalOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-semibold shadow-2xs transition shrink-0 cursor-pointer"
-          >
-            <Plus className="w-4 h-4 text-emerald-300" />
-            <span>Add Booking</span>
-          </button>
-        )}
+        <button
+          onClick={() => {
+            if (scopedDealers.length > 0) setSelectedDealerId(scopedDealers[0].id);
+            setIsAddModalOpen(true);
+          }}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#071D35] hover:bg-[#0B2A4A] text-white text-xs font-semibold shadow-2xs transition shrink-0 cursor-pointer"
+        >
+          <Plus className="w-4 h-4 text-sky-300" />
+          <span>Add Booking</span>
+        </button>
       </div>
 
       {/* Summary Strip (4 Cards) */}

@@ -699,7 +699,6 @@ export default function App() {
 
             {/* VIEW 2: Dealer Bookings (Daily Order Management) */}
             {activeTab === 'bookings' && canAccess(activeEmployee, PAGES.BOOKINGS) && (
-              salesDetailView !== 'bookings' ? <SalesOrdersOverview currentUser={activeEmployee} bookings={dealerBookings} employees={employees} onManage={() => setSalesDetailView('bookings')} /> : <div><button onClick={() => setSalesDetailView('')} className="mb-4 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold">← Orders overview</button>
               <DealerBookingsView
                 currentUser={activeEmployee}
                 bookings={dealerBookings}
@@ -711,7 +710,7 @@ export default function App() {
                   setIsAssignModalOpen(true);
                 }}
                 onOpenTaskDetails={(task) => setSelectedTaskForExec(task)}
-              /></div>
+              />
             )}
 
             {/* VIEW 2.5: Dedicated Dealers Directory View */}
