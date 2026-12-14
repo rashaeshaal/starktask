@@ -78,3 +78,8 @@ html, body {
 .task-form-label { display: block; color: #172747; font-size: 12px; font-weight: 600; }
 .task-form-input { display: block; width: 100%; margin-top: 6px; border: 1px solid #d3dce9; border-radius: 8px; padding: 11px 12px; background: #fff; color: #172747; font-size: 13px; font-weight: 400; outline: none; }
 .task-form-input:focus { border-color: #1968c3; box-shadow: 0 0 0 3px rgba(25,104,195,.1); }
+
+@supports (height: 100dvh) {
+  .min-h-screen { min-height: 100dvh; }
+  .h-screen { height: 100dvh; }
+}

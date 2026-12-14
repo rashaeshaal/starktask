@@ -31,5 +31,20 @@ export default function PwaUpdateNotice() {
     return () => { active = false; window.clearInterval(timer); window.removeEventListener('online', check); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
   if (!available) return null;
-  return <div role="status" className="fixed bottom-4 left-4 right-4 z-[100] mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-white p-4 text-sm text-slate-800 shadow-lg"><span>A new app version is available. Save your work, then update.</span><button type="button" className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white" onClick={() => window.location.reload()}>Update app</button></div>;
+  return (
+    <div
+      role="status"
+      style={{
+        bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)',
+        left: 'max(1rem, env(safe-area-inset-left, 0px))',
+        right: 'max(1rem, env(safe-area-inset-right, 0px))'
+      }}
+      className="fixed z-[100] mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-white p-4 text-sm text-slate-800 shadow-lg"
+    >
+      <span>A new app version is available. Save your work, then update.</span>
+      <button type="button" className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white" onClick={() => window.location.reload()}>
+        Update app
+      </button>
+    </div>
+  );
 }
