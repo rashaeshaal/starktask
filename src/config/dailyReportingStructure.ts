@@ -27,7 +27,7 @@ const definitions: [string, string, string][] = [
   ['Marketing Manager','Chief Sales Officer','Daily Activities|Campaigns|Lead Generation|Content Status'],
   ['Graphic Designer','Marketing Manager','Designs|Pending Designs|Completed Designs'],
   ['Photographer','Marketing Manager','Shoot Schedule|Completed Shoots|Pending Videos|Photo Updates'],
-  ['Leads Coordinator','Marketing Manager','Total Leads|New Leads|Assigned Leads|Follow-ups|Converted Leads|Pending Leads'],
+  ['Leads Coordinator','Designer','Total Leads|New Leads|Assigned Leads|Follow-ups|Converted Leads|Pending Leads'],
   ['Expansion Manager','Chief Sales Officer','New Showrooms|New Dealers|Site Visits|Showroom Progress|Agreements|Pending Openings'],
   ['Expansion Head','Chief Sales Officer','New Showrooms|New Dealers|Site Visits|Showroom Progress|Agreements|Pending Openings'],
   ['Expansion Executives','Expansion Head','Dealer Visits|New Leads|Site Visits|Follow-ups|Agreements|Showroom Updates'],

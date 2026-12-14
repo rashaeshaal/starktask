@@ -300,6 +300,96 @@ export function DOOSubmissionStatusView({ selectedDate, departmentReports = [] }
   );
 }
 
+export function DOOSalesDealersView({ bookings = [], dealers = [], selectedDate }) {
+  const todayBookings = useMemo(
+    () => bookings.filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 10) === selectedDate),
+    [bookings, selectedDate]
+  );
+  const monthPrefix = String(selectedDate || '').slice(0, 7);
+  const monthBookings = useMemo(
+    () => bookings.filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 7) === monthPrefix),
+    [bookings, monthPrefix]
+  );
+  const todayTurnover = todayBookings.reduce(
+    (sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0),
+    0
+  );
+  const monthTurnover = monthBookings.reduce(
+    (sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0),
+    0
+  );
+  const activeDealers = dealers.filter((d) => String(d.status || 'active').toLowerCase() !== 'inactive');
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-[#E4E7EC] rounded-xl p-4">
+          <div className="text-[11px] font-medium text-[#64748B]">Today's Sales</div>
+          <div className="text-xl font-bold text-[#2878E5] mt-1">{todayBookings.length} orders</div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">Turnover: ₹{todayTurnover.toLocaleString('en-IN')}</div>
+        </div>
+        <div className="bg-white border border-[#E4E7EC] rounded-xl p-4">
+          <div className="text-[11px] font-medium text-[#64748B]">Monthly Sales ({monthPrefix})</div>
+          <div className="text-xl font-bold text-[#0D9488] mt-1">{monthBookings.length} orders</div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">Turnover: ₹{monthTurnover.toLocaleString('en-IN')}</div>
+        </div>
+        <div className="bg-white border border-[#E4E7EC] rounded-xl p-4">
+          <div className="text-[11px] font-medium text-[#64748B]">Active Dealers</div>
+          <div className="text-xl font-bold text-[#805AD5] mt-1">{activeDealers.length}</div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">Total registered: {dealers.length}</div>
+        </div>
+        <div className="bg-white border border-[#E4E7EC] rounded-xl p-4">
+          <div className="text-[11px] font-medium text-[#64748B]">Pending / Hold Orders</div>
+          <div className="text-xl font-bold text-[#EA8A27] mt-1">
+            {bookings.filter((b) => /pending|hold/i.test(String(b.paymentStatus || b.status || ''))).length}
+          </div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">Awaiting accounts/dispatch</div>
+        </div>
+      </div>
+
+      <div className="bg-white border border-[#E4E7EC] rounded-xl overflow-hidden">
+        <div className="p-4 border-b border-[#E4E7EC] flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[#172B4D]">Dealer Status & Recent Bookings</h3>
+          <span className="text-xs text-[#64748B]">{dealers.length} dealers</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#F3F6FC] text-[#64748B] border-b border-[#E4E7EC]">
+              <tr>
+                <th className="px-4 py-2.5 font-semibold">Dealer</th>
+                <th className="px-4 py-2.5 font-semibold">Zone / Region</th>
+                <th className="px-4 py-2.5 font-semibold">Status</th>
+                <th className="px-4 py-2.5 font-semibold">Orders</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E4E7EC]">
+              {dealers.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-[#64748B]">
+                    No dealers recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                dealers.slice(0, 25).map((d) => {
+                  const dealerOrders = bookings.filter((b) => b.dealerId === d.id || b.dealerName === d.name).length;
+                  return (
+                    <tr key={d.id} className="hover:bg-[#F3F6FC]/60">
+                      <td className="px-4 py-2.5 font-semibold text-[#172B4D]">{d.name || d.dealerName || 'Dealer'}</td>
+                      <td className="px-4 py-2.5 text-[#64748B]">{d.zone || d.region || d.district || '—'}</td>
+                      <td className="px-4 py-2.5"><StatusBadge status={d.status || 'active'} /></td>
+                      <td className="px-4 py-2.5 font-semibold">{dealerOrders}</td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function DOODepartmentOversightView({ employees = [], departments = [], departmentReports = [] }) {
   const leaders = ['CSO', 'Operations Head', 'CFO'];
   return (

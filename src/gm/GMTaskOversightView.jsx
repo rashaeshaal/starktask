@@ -18,9 +18,11 @@ export default function GMTaskOversightView({
   departments = [],
   employees = [],
   crossDeptOnly = false,
-  onOpenAssignModal
+  onOpenAssignModal,
+  onOpenCreateModal
 }) {
-  const [viewMode, setViewMode] = useState('table');
+  const [viewMode, setViewMode] = useState('month_plan');
+  const [planMonth, setPlanMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [deptFilter, setDeptFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
@@ -109,10 +111,10 @@ export default function GMTaskOversightView({
         <div className="flex items-center gap-2">
           <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F3F6FA] p-1">
             {[
+              { id: 'month_plan', icon: CalendarIcon, label: 'Month Plan' },
               { id: 'kanban', icon: Kanban, label: 'Kanban' },
               { id: 'table', icon: Table2, label: 'Table' },
-              { id: 'list', icon: List, label: 'List' },
-              { id: 'calendar', icon: CalendarIcon, label: 'Calendar' }
+              { id: 'list', icon: List, label: 'List' }
             ].map((m) => {
               const Icon = m.icon;
               return (
@@ -130,13 +132,80 @@ export default function GMTaskOversightView({
             })}
           </div>
           <button
-            onClick={() => onOpenAssignModal?.()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14283F] text-white text-xs font-semibold"
+            type="button"
+            onClick={() => onOpenCreateModal?.()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#14283F] bg-white text-[#14283F] text-xs font-semibold"
           >
             <PlusCircle className="w-3.5 h-3.5" /> Add Task
           </button>
+          <button
+            type="button"
+            onClick={() => onOpenAssignModal?.()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14283F] text-white text-xs font-semibold"
+          >
+            <PlusCircle className="w-3.5 h-3.5" /> Assign Task
+          </button>
         </div>
       </div>
+
+      {viewMode === 'month_plan' && (() => {
+        const [yr, mo] = planMonth.split('-').map(Number);
+        const daysInMonth = new Date(yr, mo, 0).getDate();
+        const dates = Array.from({ length: daysInMonth }, (_, i) => {
+          const d = String(i + 1).padStart(2, '0');
+          return `${planMonth}-${d}`;
+        });
+        return (
+          <div className="bg-white border border-[#E5ECE7] rounded-2xl p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm font-bold text-[#17251E]">1-Month Schedule Plan</div>
+              <input
+                type="month"
+                value={planMonth}
+                onChange={(e) => setPlanMonth(e.target.value)}
+                className="px-3 py-1.5 text-xs border border-[#E5ECE7] rounded-xl bg-[#F5F7F6] font-semibold"
+              />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
+              {dates.map((iso) => {
+                const dayTasks = filteredTasks.filter((t) => (t.dueDate || t.taskDate || '').slice(0, 10) === iso);
+                return (
+                  <div key={iso} className="p-2.5 rounded-xl border border-[#E5ECE7] bg-[#F5F7F6]/60 flex flex-col justify-between min-h-[96px]">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-xs font-bold text-[#17251E]">{iso.slice(8)}</span>
+                      <button
+                        type="button"
+                        onClick={() => onOpenCreateModal?.({ dueDate: iso })}
+                        className="text-[10px] font-semibold text-[#087F8C] hover:underline"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                    <div className="space-y-1">
+                      {dayTasks.length === 0 ? (
+                        <div className="text-[10px] text-[#718078]">No tasks</div>
+                      ) : (
+                        dayTasks.slice(0, 2).map((t) => (
+                          <button
+                            key={t.id}
+                            onClick={() => setSelectedTask(t)}
+                            className="w-full text-left px-1.5 py-1 rounded bg-white border border-[#E5ECE7] text-[10px] font-medium text-[#17251E] truncate"
+                          >
+                            {t.title}
+                          </button>
+                        ))
+                      )}
+                      {dayTasks.length > 2 && (
+                        <div className="text-[10px] text-[#718078]">+{dayTasks.length - 2} more</div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Views */}
       {viewMode === 'kanban' && (

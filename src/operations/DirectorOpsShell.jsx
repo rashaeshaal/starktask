@@ -12,7 +12,10 @@ import { DIRECTOR_DEPARTMENTS } from './departmentData';
 export const DIRECTOR_OPS_NAV = [
   {
     label: 'OVERVIEW',
-    items: [{ id: 'doo_dashboard', label: 'Dashboard', icon: LayoutDashboard }]
+    items: [
+      { id: 'doo_dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'doo_departments', label: 'All Departments', icon: Settings2 }
+    ]
   },
   {
     label: 'REPORTING',
@@ -22,36 +25,14 @@ export const DIRECTOR_OPS_NAV = [
     ]
   },
   {
-    label: 'BUSINESS OVERSIGHT',
-    items: [
-      { id: 'doo_department_sales', label: 'Sales & Dealers', icon: Store },
-      { id: 'doo_department_transport', label: 'Orders & Dispatch', icon: Truck },
-      { id: 'doo_department_inventory', label: 'Inventory & Stock', icon: Boxes },
-      { id: 'doo_department_quality', label: 'Quality Control', icon: BadgeCheck },
-      { id: 'doo_department_finance', label: 'Accounts & Finance', icon: Landmark },
-      { id: 'doo_department_marketing', label: 'Marketing & Brand', icon: Megaphone },
-      { id: 'doo_department_hr', label: 'HR & Administration', icon: Users },
-      { id: 'doo_dept_oversight', label: 'Department Performance', icon: TrendingUp },
-      { id: 'doo_departments', label: 'All Departments', icon: Settings2 }
-    ]
-  },
-  {
     label: 'MANAGEMENT',
     items: [
-      { id: 'doo_tasks', label: 'Task Management', icon: CheckSquare },
+      { id: 'doo_tasks', label: 'Schedule', icon: CheckSquare },
       { id: 'doo_approvals', label: 'Approvals Inbox', icon: ClipboardCheck },
       { id: 'doo_assign_task', label: 'Assign Task', icon: PlusCircle },
-      { id: 'doo_todo', label: 'My To-Do', icon: ListTodo },
       { id: 'doo_team_todo', label: 'Team To-Do', icon: ListTodo },
       { id: 'doo_issues_decisions', label: 'Issues & Decisions', icon: AlertTriangle, badgeKey: 'openIssues' },
       { id: 'doo_followups', label: 'Follow-ups', icon: Repeat }
-    ]
-  },
-  {
-    label: 'PLANNING',
-    items: [
-      { id: 'doo_reminders', label: 'Reminders', icon: Bell },
-      { id: 'doo_calendar', label: 'Management Calendar', icon: Calendar }
     ]
   },
   {
@@ -77,7 +58,7 @@ const PAGE_META = {
   doo_finance_overview: { title: 'Finance Overview', subtitle: 'CFO Financial Performance Summary' },
   doo_dept_oversight: { title: 'Department Performance', subtitle: 'CSO, Operations Head & CFO organizational oversight' },
   doo_departments: { title: 'Departments', subtitle: 'Department tasks, people and reports' },
-  doo_tasks: { title: 'Task Management', subtitle: 'Operational assignments, reviews & approvals' },
+  doo_tasks: { title: 'Schedule', subtitle: '1-month schedule plan, assignments & status' },
   doo_assign_task: { title: 'Assign Task', subtitle: 'Pick the person, set priority and due time' },
   doo_approvals: { title: 'Approvals Inbox', subtitle: 'Everything waiting for your decision' },
   doo_todo: { title: 'My To-Do', subtitle: 'Personal action list for Director of Operations' },

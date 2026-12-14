@@ -479,6 +479,10 @@ export default function App() {
           doorEvents={[]}
           onSignOut={logout}
           onOpenAssignModal={() => setIsAssignModalOpen(true)}
+          onCreateTask={async task => {
+            await createFirestoreTask(task, activeEmployee);
+            showToast('Task created successfully', 'success');
+          }}
           showToast={showToast}
         />
         {isAssignModalOpen && (
@@ -494,10 +498,8 @@ export default function App() {
             teams={teams}
             teamMembers={teamMembers}
             preset={assignModalPreset}
-            onTaskCreated={() => {
-              setIsAssignModalOpen(false);
-              setAssignModalPreset(null);
-              showToast('Operational task assigned successfully', 'success');
+            onTaskCreated={async task => {
+              await createFirestoreTask(task, activeEmployee);
             }}
           />
         )}

@@ -22,7 +22,8 @@ test('role lookup fails closed for roles outside the reporting structure', () =>
 test('requested roles use their specific daily report items', () => {
   assert.equal(getDailyReportingDefinition('SSM').role, 'Senior Sales Manager');
   assert.deepEqual(getDailyReportingDefinition('ASM').fields, ['Daily Sales', 'Dealer Follow-up', 'Orders', 'Collections']);
-  assert.equal(getDailyReportingDefinition('Leads Coordinator').reportsTo, 'Marketing Manager');
+  assert.equal(getDailyReportingDefinition('Leads Coordinator').reportsTo, 'Designer');
+  assert.equal(getDailyReportingDefinition(getDailyReportingDefinition('Leads Coordinator').reportsTo).role, 'Graphic Designer');
   assert.ok(getDailyReportingDefinition('Transport Coordinator').fields.includes('Delivery Issues'));
   assert.deepEqual(getDailyReportingDefinition('Billing Team').fields, ['Daily Billing']);
 });

@@ -23,6 +23,7 @@ import { updateFirestoreTask } from '../firestoreService';
 import LiveOperationsDashboard from './LiveOperationsDashboard';
 import DailyDepartmentReport from '../components/DailyDepartmentReport';
 import TaskAssignmentModal from '../TaskAssignmentModal';
+import TaskCreateModal from '../TaskCreateModal';
 import DepartmentWorkspace from './DepartmentWorkspace';
 import HierarchyOperationsView from './HierarchyOperationsView';
 import { useHierarchyReports } from './useHierarchyReports';
@@ -48,6 +49,8 @@ export default function DirectorOpsAppContainer({
   const [departmentReportsStatus, setDepartmentReportsStatus] = useState('loading');
   const [overallReports, setOverallReports] = useState([]);
   const [approvalTask, setApprovalTask] = useState(null);
+  const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
+  const [createTaskPreset, setCreateTaskPreset] = useState(null);
   const pendingApprovals = useMemo(() => tasks.filter(t => ['pending review', 'pending sign-off', 'completed'].includes(String(t.status || '').toLowerCase()) && t.approvalStatus !== 'approved' && canApproveTask(currentUser, t, employees)), [tasks, currentUser, employees]);
 
   useEffect(() => {
@@ -178,19 +181,42 @@ export default function DirectorOpsAppContainer({
 
       {activePage === 'doo_tasks' && (
         <GMTaskOversightView
-          tasks={tasks}
+          tasks={tasks.filter((t) => {
+            const myIds = new Set(
+              [currentUser?.id, currentUser?.uid, currentUser?.employeeId].filter(Boolean).map(String)
+            );
+            return (
+              myIds.has(String(t.assigneeId || '')) ||
+              myIds.has(String(t.assignedTo || '')) ||
+              myIds.has(String(t.assignedToId || ''))
+            );
+          })}
           departments={departments}
           employees={employees}
           onOpenAssignModal={() => setActivePage('doo_assign_task')}
+          onOpenCreateModal={(preset) => {
+            setCreateTaskPreset(preset || null);
+            setIsCreateTaskOpen(true);
+          }}
         />
       )}
 
       {activePage === 'doo_assign_task' && <TaskAssignmentModal embedded isOpen currentUser={currentUser} tasks={tasks} employees={employees} departments={departments} teams={teams} teamMembers={teamMembers} onTaskCreated={onCreateTask} onClose={() => setActivePage('doo_tasks')} />}
+      <TaskCreateModal
+        isOpen={isCreateTaskOpen}
+        departments={departments}
+        initialPreset={createTaskPreset}
+        onClose={() => {
+          setIsCreateTaskOpen(false);
+          setCreateTaskPreset(null);
+        }}
+        onSave={onCreateTask}
+      />
 
       {activePage === 'doo_todo' && <TodoView currentUser={currentUser} showPageTitle={false} />}
       {activePage === 'doo_approvals' && <ApprovalsInbox tasks={pendingApprovals} onReview={setApprovalTask} />}
       {approvalTask && <SupervisorApprovalModal isOpen onClose={() => setApprovalTask(null)} task={approvalTask} currentUser={currentUser} allEmployees={employees} onApprovalDecided={async task => { await updateFirestoreTask(task.id, task, currentUser); showToast?.('Decision saved', 'success'); }} />}
-      {activePage === 'doo_team_todo' && <TeamTodoView tasks={tasks} employees={employees} selectedDate={selectedDate} />}
+      {activePage === 'doo_team_todo' && <TeamTodoView tasks={tasks} employees={employees} selectedDate={selectedDate} currentUser={currentUser} />}
 
       {activePage === 'doo_issues_decisions' && (
         <EscalationsView tasks={tasks} employees={employees} currentUser={currentUser} />

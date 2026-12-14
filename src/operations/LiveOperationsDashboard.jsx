@@ -334,7 +334,43 @@ export default function LiveOperationsDashboard({
        
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <section className="ops-panel">
+          <h3 className="ops-title">Today's Sales Report</h3>
+          <p className="mt-1 text-[10px] text-slate-500">Bookings & turnover for {dateLabel}</p>
+          <div className="mt-4 flex items-center gap-4">
+            <ProgressRing
+              value={dailyProgress?.percentage || 0}
+              label={String(metricValue('bookings', info.booked))}
+              detail={dailySalesTarget ? `${dailyProgress?.percentage || 0}% of target` : 'doors'}
+              size={78}
+              color="#0D9488"
+            />
+            <div className="min-w-0 flex-1 space-y-1">
+              <strong className="block text-base text-slate-900">
+                {metricValue('bookings', info.booked)} / {dailySalesTarget?.toLocaleString('en-IN') || '—'} Doors
+              </strong>
+              <div className="text-xs font-semibold text-[#0D9488]">
+                Turnover: ₹{Array.isArray(data.bookings)
+                  ? data.bookings
+                      .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 10) === selectedDate)
+                      .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
+                      .toLocaleString('en-IN')
+                  : '0'}
+              </div>
+              <p className="text-[10px] text-slate-500">
+                {dailyTargetState.status === 'loading'
+                  ? 'Loading daily target…'
+                  : dailyTargetState.status === 'error'
+                    ? 'Daily target unavailable'
+                    : dailySalesTarget
+                      ? 'Booked doors / daily target'
+                      : 'No daily target configured'}
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section
           onClick={() => onNavigate('doo_dept_oversight')}
           className="ops-panel cursor-pointer hover:border-purple-300 transition"
@@ -387,7 +423,7 @@ export default function LiveOperationsDashboard({
         </section>
       </div>
 
-      <div className="grid items-stretch gap-3 xl:grid-cols-3">
+      <div className="grid items-stretch gap-3 xl:grid-cols-2">
         <section className="ops-panel">
           <SectionHeading title="Daily reports — today" action="View reports" onAction={reviewReports} />
           <p className="mt-1 text-[10px] text-slate-500">Leadership submissions for {dateLabel}</p>
@@ -441,42 +477,6 @@ export default function LiveOperationsDashboard({
                 </div>
               );
             })}
-          </div>
-        </section>
-
-        <section className="ops-panel">
-          <h3 className="ops-title">Today's Sales Report</h3>
-          <p className="mt-1 text-[10px] text-slate-500">Bookings & turnover for {dateLabel}</p>
-          <div className="mt-4 flex items-center gap-4">
-            <ProgressRing
-              value={dailyProgress?.percentage || 0}
-              label={String(metricValue('bookings', info.booked))}
-              detail={dailySalesTarget ? `${dailyProgress?.percentage || 0}% of target` : 'doors'}
-              size={78}
-              color="#0D9488"
-            />
-            <div className="min-w-0 flex-1 space-y-1">
-              <strong className="block text-base text-slate-900">
-                {metricValue('bookings', info.booked)} / {dailySalesTarget?.toLocaleString('en-IN') || '—'} Doors
-              </strong>
-              <div className="text-xs font-semibold text-[#0D9488]">
-                Turnover: ₹{Array.isArray(data.bookings)
-                  ? data.bookings
-                      .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 10) === selectedDate)
-                      .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
-                      .toLocaleString('en-IN')
-                  : '0'}
-              </div>
-              <p className="text-[10px] text-slate-500">
-                {dailyTargetState.status === 'loading'
-                  ? 'Loading daily target…'
-                  : dailyTargetState.status === 'error'
-                    ? 'Daily target unavailable'
-                    : dailySalesTarget
-                      ? 'Booked doors / daily target'
-                      : 'No daily target configured'}
-              </p>
-            </div>
           </div>
         </section>
 
