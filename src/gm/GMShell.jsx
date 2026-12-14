@@ -256,13 +256,7 @@ export default function GMShell({
         <header className="sticky top-0 z-20 bg-white border-b border-[#E2E8F0] px-4 sm:px-6 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3 max-w-[1600px] mx-auto">
             <div className="flex items-center gap-3 min-w-0">
-              <button
-                onClick={() => setMobileOpen(true)}
-                className="lg:hidden p-2 rounded-xl border border-[#E2E8F0] text-[#172B40] hover:bg-[#F3F6FA]"
-                aria-label="Open menu"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
+
               <div className="min-w-0">
                 <div className="text-[11px] font-medium text-[#64748B] truncate">{pageMeta.breadcrumb}</div>
                 <h1 className="text-base sm:text-lg font-bold text-[#172B40] truncate">{pageMeta.title}</h1>

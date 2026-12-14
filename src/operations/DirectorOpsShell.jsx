@@ -213,13 +213,7 @@ export default function DirectorOpsShell({
         <header className="sticky top-0 z-20 bg-white border-b border-[#E4E7EC] px-4 sm:px-6 py-2.5">
           <div className="flex items-center justify-between gap-3 max-w-[1600px] mx-auto">
             <div className="flex items-center gap-3 min-w-0">
-              <button
-                onClick={() => setMobileOpen(true)}
-                className="lg:hidden p-1.5 rounded-lg border border-[#E4E7EC]"
-                aria-label="Open menu"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
+
               <div className="min-w-0">
                 <h1 className="text-lg sm:text-2xl leading-tight font-bold text-[#172033] truncate">{meta.title}</h1>
                 <div className="text-[11px] text-[#64748B] truncate">{meta.subtitle}</div>
