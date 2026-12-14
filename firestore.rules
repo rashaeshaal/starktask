@@ -133,7 +133,7 @@ service cloud.firestore {
 
     // --- USERS / EMPLOYEES COLLECTION ---
     match /users/{userId} {
-      allow read: if isAuthenticated() && (request.auth.uid == userId || isCompanyHead() || sameDepartment(resource.data));
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isCompanyHead() || sameDepartment(resource.data) || (isSalesHead() && resource.data.get('department', '') == 'sales'));
       allow create: if isAuthenticated() && canManageOrgStructure() &&
         !request.resource.data.keys().hasAny(['reportsTo', 'ancestors', 'downline', 'reportingManagerId']);
       allow update: if isAuthenticated() &&
@@ -147,10 +147,10 @@ service cloud.firestore {
       // Employees are deactivated instead of deleted to protect historical task data & audit trails
       allow delete: if false;
 
-      // Monthly individual sales target: owner can read, CSO can manage only protected downline.
+      // Monthly individual sales target: owner can read, CSO can manage sales accounts.
       match /salesTargets/{month} {
-        allow read: if isAuthenticated() && (request.auth.uid == userId || (isSalesHead() && isDownlineMember(userId)));
-        allow create, update: if isAuthenticated() && isSalesHead() && isDownlineMember(userId) &&
+        allow read: if isAuthenticated() && (request.auth.uid == userId || (isSalesHead() && get(/databases/$(database)/documents/users/$(userId)).data.get('department', '') == 'sales'));
+        allow create, update: if isAuthenticated() && isSalesHead() && request.auth.uid != userId &&
           get(/databases/$(database)/documents/users/$(userId)).data.get('department', '') == 'sales' &&
           month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
           request.resource.data.keys().hasOnly(['userId', 'month', 'targetDoors', 'updatedBy', 'updatedAt']) &&
