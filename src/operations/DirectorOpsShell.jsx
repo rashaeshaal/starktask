@@ -91,6 +91,14 @@ const PAGE_META = {
   doo_profile: { title: 'My Profile', subtitle: 'Director of Operations · Level 2' }
 };
 
+const MOBILE_FOOTER_ITEMS = [
+  { id: 'doo_dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'doo_daily_report', label: 'Daily Ops', icon: FileSpreadsheet },
+  { id: 'doo_tasks', label: 'Tasks', icon: CheckSquare },
+  { id: 'doo_department_sales', label: 'Sales', icon: Store }
+];
+const MOBILE_FOOTER_ITEM_IDS = new Set(MOBILE_FOOTER_ITEMS.map(item => item.id));
+
 export default function DirectorOpsShell({
   currentUser,
   activePage,
@@ -259,12 +267,7 @@ export default function DirectorOpsShell({
 
         {/* Mobile Bottom Navigation Footer */}
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E4E7EC] px-2 py-1.5 flex items-center justify-around safe-pb">
-          {[
-            { id: 'doo_dashboard', label: 'Dashboard', icon: LayoutDashboard },
-            { id: 'doo_daily_report', label: 'Daily Ops', icon: FileSpreadsheet },
-            { id: 'doo_tasks', label: 'Tasks', icon: CheckSquare },
-            { id: 'doo_todo', label: 'To-Do', icon: ListTodo }
-          ].map((tab) => {
+          {MOBILE_FOOTER_ITEMS.map((tab) => {
             const Icon = tab.icon;
             const active = activePage === tab.id;
             return (
@@ -302,32 +305,49 @@ export default function DirectorOpsShell({
                   <X className="w-4 h-4 text-[#64748B]" />
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2.5">
                 {DIRECTOR_OPS_NAV.flatMap((s) => s.items)
-                  .filter((item) => !['doo_dashboard', 'doo_daily_report', 'doo_tasks', 'doo_todo'].includes(item.id))
-                  .map((item) => {
-                  const Icon = item.icon;
-                  const active = activePage === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => {
-                        handleNav(item);
-                        setMoreSheetOpen(false);
-                      }}
-                      className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border text-center text-[11px] font-semibold ${
-                        active
-                          ? 'bg-[#0877C9] text-white border-[#0877C9]'
-                          : item.isDanger
-                            ? 'bg-rose-50 text-rose-700 border-rose-200'
-                            : 'bg-[#F3F6FA] text-[#172033] border-[#E4E7EC]'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      <span className="line-clamp-2 leading-tight">{item.label}</span>
-                    </button>
-                  );
-                })}
+                  .filter((item) => !MOBILE_FOOTER_ITEM_IDS.has(item.id))
+                  .map((item, idx) => {
+                    const Icon = item.icon;
+                    const active = activePage === item.id;
+                    const palette = [
+                      { bg: 'bg-blue-50/90 border-blue-100', iconBg: 'bg-[#2878E5] text-white' },
+                      { bg: 'bg-cyan-50/90 border-cyan-100', iconBg: 'bg-[#0891B2] text-white' },
+                      { bg: 'bg-teal-50/90 border-teal-100', iconBg: 'bg-[#0D9488] text-white' },
+                      { bg: 'bg-emerald-50/90 border-emerald-100', iconBg: 'bg-[#16A36A] text-white' },
+                      { bg: 'bg-orange-50/90 border-orange-100', iconBg: 'bg-[#EA8A27] text-white' },
+                      { bg: 'bg-purple-50/90 border-purple-100', iconBg: 'bg-[#805AD5] text-white' },
+                      { bg: 'bg-pink-50/90 border-pink-100', iconBg: 'bg-[#DB5A91] text-white' },
+                      { bg: 'bg-indigo-50/90 border-indigo-100', iconBg: 'bg-[#5865D9] text-white' }
+                    ];
+                    const tone = palette[idx % palette.length];
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => {
+                          handleNav(item);
+                          setMoreSheetOpen(false);
+                        }}
+                        className={`flex flex-col items-center justify-center gap-2 p-3 rounded-2xl border text-center text-[11px] font-semibold shadow-2xs active:scale-95 transition-all ${
+                          active
+                            ? 'bg-[#0877C9] text-white border-[#0877C9]'
+                            : item.isDanger
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : `${tone.bg} text-[#172033]`
+                        }`}
+                      >
+                        <span
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shadow-xs ${
+                            active ? 'bg-white/20 text-white' : item.isDanger ? 'bg-rose-600 text-white' : tone.iconBg
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" />
+                        </span>
+                        <span className="line-clamp-2 leading-tight">{item.label}</span>
+                      </button>
+                    );
+                  })}
               </div>
             </div>
           </div>

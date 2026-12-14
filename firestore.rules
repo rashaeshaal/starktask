@@ -214,6 +214,19 @@ service cloud.firestore {
       allow create, update, delete: if isAuthenticated() && canManageOrgStructure();
     }
 
+    // Personal planner items are stored in a top-level collection, scoped to their owner.
+    match /personal_todos/{todoId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.id == todoId;
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.id == todoId;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
     // --- DEPARTMENTS & DESIGNATIONS ---
     match /departments/{deptId} {
       allow read: if true;

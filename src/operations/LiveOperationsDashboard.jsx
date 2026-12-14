@@ -315,13 +315,8 @@ export default function LiveOperationsDashboard({
       )}
 
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-slate-500">Operations control · performance · execution</p>
-          <h2 className="mt-1 text-lg font-bold text-slate-900">
-            Operations Overview <span className="font-medium text-slate-500">— {isSelectedToday ? 'Today' : dateLabel}</span>
-          </h2>
-        </div>
-        <span className="text-[10px] text-slate-500">Live data · {dateLabel}</span>
+        
+       
       </div>
 
       <section className="ops-panel">

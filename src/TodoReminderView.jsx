@@ -87,9 +87,34 @@ export default function TodoReminderView({
 
       const unsubscribe = onSnapshot(todosQuery, (snapshot) => {
         const remoteList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setTodos(remoteList);
+        const remoteIds = new Set(remoteList.map(todo => todo.id));
+        let cachedTodos = [];
+        try {
+          const cachedValue = localStorage.getItem(userStorageKey);
+          const parsed = cachedValue ? JSON.parse(cachedValue) : [];
+          if (Array.isArray(parsed)) {
+            cachedTodos = parsed
+              .filter(todo => todo?.id && !String(todo.id).startsWith('todo_init_'))
+              .filter(todo => !remoteIds.has(todo.id))
+              .map(todo => ({ ...todo, userId }));
+          }
+        } catch (error) {
+          console.warn('Planner cache migration failed:', error);
+        }
+
+        setTodos([...remoteList, ...cachedTodos]);
         setSyncStatus('synced');
         setLoading(false);
+
+        cachedTodos.forEach(todo => {
+          setDoc(doc(db, 'personal_todos', todo.id), {
+            ...todo,
+            updatedAt: serverTimestamp()
+          }, { merge: true }).catch(error => {
+            console.warn('Planner cache sync failed:', error);
+            setSyncStatus('offline');
+          });
+        });
       }, (err) => {
         console.info('Personal To-Do offline storage active:', err.message);
         setSyncStatus('offline');
@@ -102,7 +127,7 @@ export default function TodoReminderView({
       setSyncStatus('offline');
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, userStorageKey]);
 
   // Active view filters
   const [activeTab, setActiveTab] = useState('today'); // 'today' | 'upcoming' | 'overdue' | 'starred' | 'completed' | 'all'
@@ -243,7 +268,10 @@ export default function TodoReminderView({
 
   // DB Sync Helper
   const syncToFirestore = async (item, action = 'set') => {
-    if (!db) return;
+    if (!db) {
+      setSyncStatus('offline');
+      return;
+    }
     try {
       const docRef = doc(db, 'personal_todos', item.id);
       if (action === 'delete') {
@@ -252,7 +280,9 @@ export default function TodoReminderView({
         await setDoc(docRef, { ...item, updatedAt: serverTimestamp() }, { merge: true });
       }
     } catch (e) {
+      console.warn('Personal To-Do sync failed:', e);
       setSyncStatus('offline');
+      showToast('This change is saved on this device but could not sync to the cloud.', 'warning');
     }
   };
 
@@ -293,12 +323,12 @@ export default function TodoReminderView({
 
   // Update item
   const updateTodoItem = (id, updates) => {
-    setTodos(prev => {
-      const updated = prev.map(t => t.id === id ? { ...t, ...updates } : t);
-      const target = updated.find(t => t.id === id);
-      if (target) syncToFirestore(target, 'set');
-      return updated;
-    });
+    const item = todos.find(todo => todo.id === id);
+    if (!item) return;
+
+    const updatedItem = { ...item, ...updates };
+    setTodos(prev => prev.map(todo => todo.id === id ? updatedItem : todo));
+    syncToFirestore(updatedItem, 'set');
   };
 
   // Delete item with confirm
@@ -666,7 +696,7 @@ export default function TodoReminderView({
             <div>
               <div className="text-[10px] font-semibold text-[#64748B] uppercase tracking-wider">Today's Due</div>
               <div className="text-lg sm:text-xl font-bold font-mono text-[#172B4D] mt-0.5">{stats.todayTasks}</div>
-              <div className="text-[10px] text-[#64748B] mt-0.5">Scheduled for today</div>
+              <div className="text-[10px] text-[#64748B] mt-0.5">Tasks for today</div>
             </div>
             <div className="w-8 h-8 rounded-lg bg-slate-50 border border-[#E5EAF0] text-[#14283F] flex items-center justify-center font-bold">
               <Calendar className="w-4 h-4 text-slate-600" />
