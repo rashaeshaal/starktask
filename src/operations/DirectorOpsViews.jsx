@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import {
   FileCheck2, AlertTriangle, CheckCircle2, Clock, Send, Save,
-  RotateCcw, Network, BarChart3, History, Scale, DoorOpen, Truck, BadgeCheck, Users, Store, Package, Headphones, Coins, ArrowRight, TrendingUp, Check, Layers
+  RotateCcw, Network, BarChart3, Scale, DoorOpen, Truck, BadgeCheck, Users, Store, Package, Headphones, Coins, ArrowRight, TrendingUp, Check, Layers, Download, Printer
 } from 'lucide-react';
 import { StatusBadge } from '../components/ui/EnterpriseUI';
+import { exportReportToExcel, exportReportToPDF } from '../utils/reportExport';
 
 function findLeaderReport(reports, leaderKey, dateStr) {
   return reports.find(
@@ -352,58 +353,59 @@ export function DOODepartmentOversightView({ employees = [], departments = [], d
 }
 
 export function DOOAnalyticsView({ departmentReports = [], overallReports = [] }) {
+  const approvedCount = overallReports.filter((r) => r.status === 'approved').length;
   return (
-    <div className="bg-white border border-[#E4E7EC] rounded-xl p-5 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-      <div className="p-4 rounded-lg bg-[#F4F6F9]">
-        <div className="text-[#667085]">Department Reports Logged</div>
-        <div className="text-2xl font-bold text-[#101828] mt-1">{departmentReports.length}</div>
+    <div className="space-y-4">
+      <div className="bg-white border border-[#E4E7EC] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-sm font-bold text-[#101828]">Performance & Analytics</h3>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              exportReportToExcel(
+                'doo-performance-analytics',
+                [
+                  { Metric: 'Department Reports Logged', Count: departmentReports.length },
+                  { Metric: 'Overall Operations Reports', Count: overallReports.length },
+                  { Metric: 'Approved by MD', Count: approvedCount }
+                ],
+                'Analytics'
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E4E7EC] text-xs font-semibold hover:bg-[#F4F6F9]"
+          >
+            <Download className="w-3.5 h-3.5" /> Export Excel
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              exportReportToPDF('Performance & Analytics', [
+                { heading: 'Department Reports Logged', content: String(departmentReports.length) },
+                { heading: 'Overall Operations Reports', content: String(overallReports.length) },
+                { heading: 'Approved by MD', content: String(approvedCount) }
+              ])
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E4E7EC] text-xs font-semibold hover:bg-[#F4F6F9]"
+          >
+            <Printer className="w-3.5 h-3.5" /> Export PDF
+          </button>
+        </div>
       </div>
-      <div className="p-4 rounded-lg bg-[#F4F6F9]">
-        <div className="text-[#667085]">Overall Operations Reports</div>
-        <div className="text-2xl font-bold text-[#0868AE] mt-1">{overallReports.length}</div>
-      </div>
-      <div className="p-4 rounded-lg bg-[#F4F6F9]">
-        <div className="text-[#667085]">Approved by MD</div>
-        <div className="text-2xl font-bold text-[#16A34A] mt-1">
-          {overallReports.filter((r) => r.status === 'approved').length}
+      <div className="bg-white border border-[#E4E7EC] rounded-xl p-5 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+        <div className="p-4 rounded-lg bg-[#F4F6F9]">
+          <div className="text-[#667085]">Department Reports Logged</div>
+          <div className="text-2xl font-bold text-[#101828] mt-1">{departmentReports.length}</div>
+        </div>
+        <div className="p-4 rounded-lg bg-[#F4F6F9]">
+          <div className="text-[#667085]">Overall Operations Reports</div>
+          <div className="text-2xl font-bold text-[#0868AE] mt-1">{overallReports.length}</div>
+        </div>
+        <div className="p-4 rounded-lg bg-[#F4F6F9]">
+          <div className="text-[#667085]">Approved by MD</div>
+          <div className="text-2xl font-bold text-[#16A34A] mt-1">{approvedCount}</div>
         </div>
       </div>
     </div>
   );
 }
 
-export function DOOReportHistoryView({ departmentReports = [], overallReports = [] }) {
-  const all = [...overallReports.map((r) => ({ ...r, type: 'Overall Operations' })), ...departmentReports.map((r) => ({ ...r, type: r.department || 'Department' }))];
-  return (
-    <div className="bg-white border border-[#E4E7EC] rounded-xl overflow-hidden">
-      <table className="w-full text-left text-xs">
-        <thead className="bg-[#F4F6F9] text-[#667085] border-b border-[#E4E7EC]">
-          <tr>
-            <th className="px-4 py-3 font-semibold">Date</th>
-            <th className="px-4 py-3 font-semibold">Report Type</th>
-            <th className="px-4 py-3 font-semibold">Submitted By</th>
-            <th className="px-4 py-3 font-semibold">Status</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[#E4E7EC]">
-          {all.length === 0 ? (
-            <tr>
-              <td colSpan={4} className="px-4 py-8 text-center text-[#667085]">
-                No report history recorded yet.
-              </td>
-            </tr>
-          ) : (
-            all.map((r) => (
-              <tr key={r.id}>
-                <td className="px-4 py-3 text-[#667085]">{r.reportDate || '—'}</td>
-                <td className="px-4 py-3 font-semibold text-[#101828]">{r.type}</td>
-                <td className="px-4 py-3 text-[#667085]">{r.submittedByName || 'Leader'}</td>
-                <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
-}

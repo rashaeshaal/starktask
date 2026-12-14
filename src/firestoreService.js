@@ -175,8 +175,22 @@ export function subscribeToDesignations(callback) {
 /**
  * 3. Subscribe to Real Employees Directory
  */
-export function subscribeToEmployees(callback) {
-  const q = query(collection(db, EMPLOYEES_COL), orderBy('fullName', 'asc'));
+function hasCompanyReadScope(user) {
+  return ['managing director', 'md', 'executive director', 'general manager', 'gm', 'director operations', 'director of operations', 'director of operations (doo)'].includes(String(user?.role || '').trim().toLowerCase());
+}
+
+function scopedDepartmentQuery(collectionName, user, field) {
+  if (!user) return null;
+  const ref = collection(db, collectionName);
+  if (hasCompanyReadScope(user)) return query(ref);
+  const department = user.department || user.departmentId;
+  return department ? query(ref, where(field, '==', department)) : null;
+}
+
+export function subscribeToEmployees(callback, user) {
+  const isHrManager = ['hr manager', 'hr & admin manager'].includes(String(user?.role || '').trim().toLowerCase());
+  const q = isHrManager ? query(collection(db, EMPLOYEES_COL)) : scopedDepartmentQuery(EMPLOYEES_COL, user, 'department');
+  if (!q) { callback([]); return () => {}; }
   return onSnapshot(q, (snapshot) => {
     const list = [];
     snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
@@ -187,8 +201,9 @@ export function subscribeToEmployees(callback) {
 /**
  * 4. Subscribe to Real Operational Teams
  */
-export function subscribeToTeams(callback) {
-  const q = query(collection(db, TEAMS_COL), orderBy('name', 'asc'));
+export function subscribeToTeams(callback, user) {
+  const q = scopedDepartmentQuery(TEAMS_COL, user, 'departmentId');
+  if (!q) { callback([]); return () => {}; }
   return onSnapshot(q, (snapshot) => {
     const list = [];
     snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
@@ -199,8 +214,9 @@ export function subscribeToTeams(callback) {
 /**
  * 5. Subscribe to Real Team Members
  */
-export function subscribeToTeamMembers(callback) {
-  const q = query(collection(db, TEAM_MEMBERS_COL));
+export function subscribeToTeamMembers(callback, user) {
+  const q = scopedDepartmentQuery(TEAM_MEMBERS_COL, user, 'departmentId');
+  if (!q) { callback([]); return () => {}; }
   return onSnapshot(q, (snapshot) => {
     const list = [];
     snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
@@ -216,7 +232,8 @@ export function subscribeToTeamMembers(callback) {
 export function subscribeToTasks(currentUser, callback, allEmployees = []) {
   if (!currentUser) return () => {};
 
-  const scope = getScope(currentUser);
+  const configuredScope = getScope(currentUser);
+  const scope = configuredScope === SCOPES.COMPANY && !hasCompanyReadScope(currentUser) ? SCOPES.DEPARTMENT : configuredScope;
   const uid = String(currentUser.id || currentUser.uid || currentUser.employeeId || '');
 
   // 1. Company Scope: Reads all tasks ordered by creation
@@ -352,14 +369,7 @@ export function subscribeToTasks(currentUser, callback, allEmployees = []) {
 
   // 4. Self Scope: Frontline personnel
   // Listen to tasks assigned TO this user OR assigned BY this user
-  const selfIds = Array.from(new Set([
-    currentUser.id,
-    currentUser.uid,
-    currentUser.employeeId,
-    currentUser.employeeId ? `emp_${currentUser.employeeId}` : null,
-    currentUser.id && String(currentUser.id).startsWith('emp_') ? String(currentUser.id).replace('emp_', '') : null,
-    currentUser.email
-  ].filter(Boolean).map(String)));
+  const selfIds = [currentUser.authUid || currentUser.uid || currentUser.id].filter(Boolean).map(String);
 
   const listeners = [];
   const selfMap = new Map();
@@ -484,45 +494,36 @@ export async function createNotification({ recipientId, title, message, type = '
 /**
  * 8. Subscribe to Dealers (Live Firestore with automatic fallback)
  */
-export function subscribeToDealers(callback) {
-  const q = query(collection(db, DEALERS_COL), orderBy('name', 'asc'));
+export function subscribeToDealers(callback, user) {
+  if (!user) { callback([]); return () => {}; }
+  const all = hasCompanyReadScope(user) || ['chief sales officer', 'cso'].includes(String(user.role || '').trim().toLowerCase());
+  const uid = user.authUid || user.uid || user.id;
+  if (!all && !uid) { callback([]); return () => {}; }
+  const q = all ? query(collection(db, DEALERS_COL)) : query(collection(db, DEALERS_COL), where('assignedToId', '==', uid));
   return onSnapshot(q, (snapshot) => {
     const list = [];
     snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
-    if (list.length > 0) {
-      callback(list);
-    } else {
-      // Return static default if Firestore collection is still being provisioned
-      callback(STARK_DEALER_DIRECTORY.map(d => ({
-        ...d,
-        phone: '+91 99000 00100',
-        email: d.staffEmail || 'dealer@starkdoors.com',
-        status: 'Active',
-        assignedTo: d.assignedStaff
-      })));
-    }
+    callback(list);
   }, (err) => {
-    console.warn('Dealers subscription error, falling back to local master:', err);
-    callback(STARK_DEALER_DIRECTORY.map(d => ({
-      ...d,
-      phone: '+91 99000 00100',
-      email: d.staffEmail || 'dealer@starkdoors.com',
-      status: 'Active',
-      assignedTo: d.assignedStaff
-    })));
+    console.warn('Dealers subscription error:', err);
+    callback([]);
   });
 }
 
 /**
  * 9. Subscribe to Dealer Bookings
  */
-export function subscribeToDealerBookings(callback) {
-  const q = query(collection(db, DEALER_BOOKINGS_COL), orderBy('bookedAt', 'desc'));
+export function subscribeToDealerBookings(callback, user) {
+  if (!user) { callback([]); return () => {}; }
+  const all = hasCompanyReadScope(user) || ['chief sales officer', 'cso'].includes(String(user.role || '').trim().toLowerCase()) || String(user.department || user.departmentId || '').trim().toLowerCase() === 'warehouse';
+  const uid = user.authUid || user.uid || user.id;
+  if (!all && !uid) { callback([]); return () => {}; }
+  const q = all ? query(collection(db, DEALER_BOOKINGS_COL)) : query(collection(db, DEALER_BOOKINGS_COL), where('assignedToId', '==', uid));
   return onSnapshot(q, (snapshot) => {
     const list = [];
     snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
     callback(list);
-  }, (err) => console.error('Dealer bookings sync error:', err));
+  }, (err) => { console.error('Dealer bookings sync error:', err); callback([]); });
 }
 
 /**

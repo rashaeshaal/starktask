@@ -139,7 +139,7 @@ const PERIODIC_ROLE_ALIASES = {
 
 export function getPeriodicReportingSpec(role = '') {
   const value = String(role).trim().toLowerCase();
-  const target = (PERIODIC_ROLE_ALIASES[value] || value).toLowerCase();
+  const target = (/^product head\s*[-–—]/.test(value) ? 'Product Head' : (PERIODIC_ROLE_ALIASES[value] || value)).toLowerCase();
   if (['general manager', 'gm'].includes(target)) return { role: 'General Manager', daily: ['Department updates', 'Pending issues'], weekly: ['Department performance', 'Key issues', 'Actions and support required'], monthly: ['Department performance', 'Business targets', 'Major decisions required'] };
   return DEPARTMENT_REPORTING_SPECS.find(spec => spec.role.toLowerCase() === target) || null;
 }

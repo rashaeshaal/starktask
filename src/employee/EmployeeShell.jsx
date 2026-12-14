@@ -207,7 +207,39 @@ export default function EmployeeShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 pb-20 lg:pb-6 max-w-[1440px] w-full mx-auto">{children}</main>
+
+        {/* Mobile Bottom Navigation Footer */}
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-2 py-1.5 flex items-center justify-around safe-pb">
+          {[
+            { id: 'emp_dashboard', label: 'Dashboard', icon: LayoutDashboard },
+            { id: 'emp_tasks', label: 'Schedule', icon: CheckSquare },
+            { id: 'emp_today', label: 'Today', icon: CalendarCheck },
+            { id: 'emp_daily_log', label: 'Daily Log', icon: FileEdit }
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activePage === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => onNavigate(tab.id)}
+                className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold ${
+                  active ? 'text-[#087F8C]' : 'text-[#64748B]'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold text-[#64748B]"
+          >
+            <Menu className="w-4 h-4" />
+            <span>More</span>
+          </button>
+        </nav>
       </div>
     </div>
   );

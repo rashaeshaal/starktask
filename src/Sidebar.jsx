@@ -41,6 +41,8 @@ export default function Sidebar({
   
   const scope = getScope(currentUser);
   const showSalesModule = canAccessSales(currentUser);
+  const isCso = ['cso', 'chief sales officer'].includes(String(currentUser?.role || '').trim().toLowerCase());
+  const canSeeReturns = isCso || ['sales', 'warehouse'].includes(String(currentUser?.department || currentUser?.departmentId || '').trim().toLowerCase());
 
   const isGM = normalizeRoleName(currentUser?.role || '') === 'General Manager';
 
@@ -274,7 +276,7 @@ export default function Sidebar({
           </div>
 
           {/* GROUP 3: SALES NETWORK (Where authorized) */}
-          {showSalesModule && (canSeeDealers || canSeeBookings) && (
+          {(canSeeReturns || (showSalesModule && (canSeeDealers || canSeeBookings))) && (
             <div>
               {!isCollapsed && (
                 <p className="px-3 text-[10px] font-semibold text-[#C1D5C9]/70 uppercase tracking-wider mb-1.5">
@@ -282,6 +284,14 @@ export default function Sidebar({
                 </p>
               )}
               <div className="space-y-0.5">
+                {canSeeReturns && <button onClick={() => handleNavClick('door_returns')} title={isCollapsed ? 'Door Returns' : ''} className={navItemClass(activeTab === 'door_returns')}>
+                  {activePill(activeTab === 'door_returns')}<Package className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Door Returns</span>}
+                </button>}
+                {isCso && <button onClick={() => handleNavClick('sales_staff_targets')} title={isCollapsed ? 'Sales Staff Targets' : ''} className={navItemClass(activeTab === 'sales_staff_targets')}>
+                  {activePill(activeTab === 'sales_staff_targets')}
+                  <ChartColumn className={`w-4 h-4 shrink-0 ${activeTab === 'sales_staff_targets' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                  {!isCollapsed && <span>Sales Staff Targets</span>}
+                </button>}
                 {canSeeDealers && (
                   <button
                     onClick={() => handleNavClick('dealers')}
@@ -333,6 +343,7 @@ export default function Sidebar({
             </div>
           )}
 
+          {String(currentUser?.role || '').trim().toLowerCase() === 'leads coordinator' && <div className="space-y-0.5"><button onClick={() => handleNavClick('lead_followups')} title={isCollapsed ? 'Lead Follow-ups' : ''} className={navItemClass(activeTab === 'lead_followups')}>{activePill(activeTab === 'lead_followups')}<Users className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Lead Follow-ups</span>}</button></div>}
           <div className="space-y-0.5"><button onClick={() => handleNavClick('daily_report')} title={isCollapsed ? 'Daily Report' : ''} className={navItemClass(activeTab === 'daily_report')}>{activePill(activeTab === 'daily_report')}<FileCheck className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Daily Report</span>}</button></div>
           {/* GROUP 5: ANALYTICS */}
           {canSeeReports && (

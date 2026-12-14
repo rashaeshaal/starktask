@@ -1,5 +1,12 @@
 // Daily fields and reporting lines transcribed from the Stark Doors reporting structure.
-const definitions = [
+export interface DailyReportingDefinition {
+  role: string;
+  reportsTo: string;
+  fields: string[];
+  deadline: string;
+}
+
+const definitions: [string, string, string][] = [
   ['Managing Director', '', 'Business Performance'],
   ['General Manager', 'Managing Director', 'Sales Status|Operations Status|Warehouse Status|Purchase Status|Dispatch Status|Service Status|HR Status|Pending Activities|Department Performance|Major Issues|Decisions Required'],
   ['Director of Operations', 'Managing Director', 'Sales Status|Operations Status|Warehouse Status|Purchase Status|Dispatch Status|Service Status|HR Status|Pending Activities|Department Performance|Major Issues|Decisions Required'],
@@ -9,6 +16,8 @@ const definitions = [
   ['Product Head','Chief Sales Officer','Total Sales|State Sales|Dealer Orders|New Dealers|Collections|Outstanding|Target Achievement|Pending Orders'],
   ['Sales Head','Chief Sales Officer','Total Sales|State Sales|Dealer Orders|New Dealers|Collections|Outstanding|Target Achievement|Pending Orders'],
   ['Regional Sales Manager','Sales Head','Regional Sales|Dealer Visits|New Dealers|Orders|Collections|Outstanding|Market Issues'],
+  ['Senior Sales Manager','Product Head','State Sales|Dealer Visits|New Dealers|Orders|Collections|Pending Orders|Outstanding|Competitor Activity'],
+  ['Area Sales Manager','Senior Sales Manager','Daily Sales|Dealer Follow-up|Orders|Collections'],
   ['State Sales Manager','Product Head','State Sales|Dealer Visits|New Dealers|Orders|Collections|Outstanding|Competitor Activity'],
   ['Assistant Sales Manager','State Sales Manager','Daily Sales|Dealer Follow-up|Orders|Collections|Pending Orders'],
   ['Sales Executives','Assistant Sales Manager','Customer Visits|Dealer Visits|Leads|Orders|Follow-ups|Collections'],
@@ -18,7 +27,7 @@ const definitions = [
   ['Marketing Manager','Chief Sales Officer','Daily Activities|Campaigns|Lead Generation|Content Status'],
   ['Graphic Designer','Marketing Manager','Designs|Pending Designs|Completed Designs'],
   ['Photographer','Marketing Manager','Shoot Schedule|Completed Shoots|Pending Videos|Photo Updates'],
-  ['Leads Coordinator','Graphic Designer','Total Leads|New Leads|Assigned Leads|Follow-ups|Converted Leads|Pending Leads'],
+  ['Leads Coordinator','Marketing Manager','Total Leads|New Leads|Assigned Leads|Follow-ups|Converted Leads|Pending Leads'],
   ['Expansion Manager','Chief Sales Officer','New Showrooms|New Dealers|Site Visits|Showroom Progress|Agreements|Pending Openings'],
   ['Expansion Head','Chief Sales Officer','New Showrooms|New Dealers|Site Visits|Showroom Progress|Agreements|Pending Openings'],
   ['Expansion Executives','Expansion Head','Dealer Visits|New Leads|Site Visits|Follow-ups|Agreements|Showroom Updates'],
@@ -40,10 +49,11 @@ const definitions = [
   ['Loading Staff','Warehouse Supervisor','Loading|Completed Loads|Pending Loads'],
   ['Inventory Manager','Regional Warehouse Manager','Stock Update|Stock Difference|Low Stock|Damaged Stock|Physical Verification'],
   ['Transport Manager','Operations Manager','Vehicle Status|Delivery Status|Pending Deliveries|Transport Expenses|Delivery Issues'],
-  ['Transport Coordinators','Transport Manager','Vehicle Allocation|Dispatch Schedule|Delivery Tracking|Pending Deliveries'],
+  ['Transport Coordinators','Transport Manager','Vehicle Allocation|Dispatch Schedule|Delivery Tracking|Pending Deliveries|Delivery Issues'],
   ['Delivery Partners','Transport Coordinator','Delivered Orders|Pending Deliveries|Delivery Proof|Delivery Issues'],
   ['Purchase Officer','Operations Head','Purchase Orders|Pending Purchases|Supplier Payments|Material Status|In-transit Stock'],
   ['Purchase Team','Operations Manager','Purchase Orders|Pending Purchases|Supplier Payments|Material Status|In-transit Stock'],
+  ['Billing Team','Chief Finance Officer','Daily Billing'],
   ['Finance Manager','Chief Finance Officer','Daily Collection|Sales Entries|Purchase Entries|Payment Entries|Outstanding|Bank Reconciliation'],
   ['Finance Coordinator','Finance Manager','Cash Entries|Bank Entries|Sales Entries|Purchase Entries|Expense Entries|Payment Entries'],
   ['Regional Purchase Manager','Purchase Officer','Purchase Requirements|Supplier Follow-ups|Pending Orders|Material Updates'],
@@ -58,18 +68,18 @@ const definitions = [
   ['SOP Executives','Operations Head','SOP Compliance|Department Audits|Process Violations|Pending Corrections|Compliance Status']
 ];
 
-export const DAILY_REPORTING_STRUCTURE = definitions.map(([role, reportsTo, fields]) => ({ role, reportsTo, fields: fields.split('|') }));
-const aliases = {
+export const DAILY_REPORTING_STRUCTURE: DailyReportingDefinition[] = definitions.map(([role, reportsTo, fields]) => ({ role, reportsTo, fields: fields.split('|'), deadline: '18:00' }));
+const aliases: Record<string, string> = {
   'md': 'Managing Director', 'gm': 'General Manager', 'director operations': 'Director of Operations', 'director of operations (doo)': 'Director of Operations',
   'cso': 'Chief Sales Officer', 'cfo': 'Chief Finance Officer', 'chief financial officer': 'Chief Finance Officer',
-  'ssm': 'State Sales Manager', 'senior sales manager': 'State Sales Manager', 'asm': 'Assistant Sales Manager', 'area sales manager': 'Assistant Sales Manager', 'asst sales manager': 'Assistant Sales Manager',
+  'ssm': 'Senior Sales Manager', 'asm': 'Area Sales Manager', 'asst sales manager': 'Assistant Sales Manager',
   'sales executive': 'Sales Executives', 'sales coordinator': 'Sales Coordinators', 'expansion executive': 'Expansion Executives',
   'hr executive': 'HR Executives', 'service technician': 'Service Technicians', 'technician': 'Service Technicians',
   'regional ops manager': 'Regional Operations Manager', 'transport coordinator': 'Transport Coordinators',
   'delivery partner': 'Delivery Partners', 'driver': 'Delivery Partners', 'drivers': 'Delivery Partners', 'accountant': 'Accountants', 'designer': 'Graphic Designer', 'operations head': 'Operations Manager', 'admin executive': 'Admin Executives', 'sop executive': 'SOP Executives'
 };
-export function getDailyReportingDefinition(role = '') {
+export function getDailyReportingDefinition(role = ''): DailyReportingDefinition | null {
   const value = String(role).trim().toLowerCase();
-  const canonical = aliases[value] || value;
+  const canonical = /^product head\s*[-–—]/.test(value) ? 'Product Head' : (aliases[value] || value);
   return DAILY_REPORTING_STRUCTURE.find(item => item.role.toLowerCase() === canonical.toLowerCase()) || null;
 }

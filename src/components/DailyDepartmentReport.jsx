@@ -4,6 +4,7 @@ import { ArrowLeft, CalendarDays, Check, ClipboardList, LockKeyhole, Users } fro
 import { auth, db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
 import { getDailyReportingDefinition } from '../config/dailyReportingStructure';
+import { assertReportTransition } from '../reporting/reportFlow';
 import { getPeriodicReportingSpec, getReportingPeriodKey } from '../config/departmentReportingSpecs';
 import { reportFieldSuggestion, reportSignals } from './reportSignals';
 import { useReportBookings } from './useReportBookings';
@@ -33,6 +34,7 @@ export default function DailyDepartmentReport({ currentUser, employees = [], tas
   const definition = frequency === 'daily' ? (dailyDefinition || (periodicSpec ? {role:periodicSpec.role, reportsTo:'', fields:periodicSpec.daily} : null)) : (dailyDefinition || periodicSpec ? {role:dailyDefinition?.role || periodicSpec.role, reportsTo:dailyDefinition?.reportsTo || '', fields:[...new Set([...(periodicSpec?.[frequency] || []), ...periodicFields])]} : null);
   const reportKey = getReportingPeriodKey(frequency, date);
   const companyHead = ['managing director','md','director operations','director of operations (doo)','executive director','general manager','gm'].includes(String(role).trim().toLowerCase());
+  const salesHierarchyRole = ['Chief Sales Officer', 'Product Head', 'Senior Sales Manager', 'Area Sales Manager', 'State Sales Manager', 'Assistant Sales Manager', 'Sales Coordinators'].includes(dailyDefinition?.role);
   const hierarchyReports = useHierarchyReports(date, companyHead && frequency === 'daily');
   const managerIds = [uid,currentUser?.id,currentUser?.employeeId].filter(Boolean).map(String);
   const reportees = employees.filter(employee => (employee.uid || employee.authUid || employee.id) && (companyHead || managerIds.includes(String(employee.reportingManagerId || ''))));
@@ -44,7 +46,7 @@ export default function DailyDepartmentReport({ currentUser, employees = [], tas
     setReporteeState('loading');
     return onSnapshot(doc(db, 'users', reporteeId, 'dailyReports', reportKey), snapshot => {
       const report = snapshot.exists() ? snapshot.data() : null;
-      setReporteeReport(report?.status === 'submitted' ? report : null);
+      setReporteeReport(['submitted', 'reviewed'].includes(report?.status) ? report : null);
       setReporteeState('ready');
     }, () => { setReporteeReport(null); setReporteeState('error'); });
   }, [view, reporteeId, reportKey]);
@@ -57,14 +59,18 @@ export default function DailyDepartmentReport({ currentUser, employees = [], tas
     return onSnapshot(doc(db, 'users', uid, 'dailyReports', reportKey), snapshot => {
       const report = snapshot.exists() ? snapshot.data() : null;
       setRecord(report);
-      if (!dirty.current || report?.status === 'submitted') setValues(report?.values || {});
+      if (!dirty.current || ['submitted', 'reviewed'].includes(report?.status)) setValues(report?.values || {});
       setLoadState('ready');
     }, () => { setMessage('Could not load your report. Check your connection and report access.'); setLoadState('error'); });
   }, [uid, reportKey]);
 
   const updateField = (field, value) => { dirty.current = true; setValues(previous => ({...previous, [field]:value})); };
   const save = async status => {
-    if (!uid || !definition || saving || loadState !== 'ready' || record?.status === 'submitted') return;
+    if (!uid || !definition || saving || loadState !== 'ready' || ['submitted', 'reviewed'].includes(record?.status)) return;
+    if (status !== record?.status) {
+      try { assertReportTransition(record?.status || 'not_started', status); }
+      catch (error) { setMessage(error.message); return; }
+    }
     if (status === 'submitted' && definition.fields.some(field => !String(values[field] ?? '').trim())) { setMessage('Complete every report item before submitting.'); return; }
     setSaving(true); setMessage('');
     try {
@@ -86,9 +92,10 @@ export default function DailyDepartmentReport({ currentUser, employees = [], tas
   if (!definition) return <section className="ops-panel"><h2 className="ops-title">Daily report</h2><p className="mt-3 text-xs text-slate-500">No report is configured for {role || 'your role'}. Check the employee’s designation.</p>{reportees.length > 0 && <button onClick={() => setView('team')} className={`${buttonStyle} mt-4`}>View team reports</button>}</section>;
   const filled = definition.fields.filter(field => String(values[field] ?? '').trim()).length;
   const percentage = definition.fields.length ? Math.round(filled / definition.fields.length * 100) : 0;
-  const submitted = record?.status === 'submitted';
+  const submitted = ['submitted', 'reviewed'].includes(record?.status);
   return <div className="space-y-4 text-[#142444]">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-500">Reporting workspace</p><h2 className="mt-1 text-xl font-bold">{frequency === 'daily' ? 'Daily report checklist' : `${frequency === 'weekly' ? 'Weekly' : 'Monthly'} report checklist`}</h2><p className="mt-1 text-xs text-slate-500">{definition.role}{definition.reportsTo ? ` · Reporting role: ${definition.reportsTo}` : ''}</p></div><div className="flex flex-wrap gap-2">{periodControls}{reportees.length > 0 && <button type="button" onClick={() => setView('team')} className={`${buttonStyle} inline-flex items-center gap-1.5`}><Users size={14}/> Team reports</button>}</div></div>
+    {salesHierarchyRole && <section className="ops-panel"><h3 className="ops-title">Sales reporting flow</h3><p className="mt-2 text-xs leading-5 text-slate-600">CSO → Product Head → SSM (Senior / State Sales Manager) → ASM (Area / Assistant Sales Manager) → Sales Coordinator</p><p className="mt-2 text-xs text-slate-500">{reportees.length ? `${reportees.length} direct report${reportees.length === 1 ? '' : 's'} configured. Open Team reports to view submitted reports.` : 'No direct reports are configured for this account. Report visibility and task assignment depend on employee reporting manager IDs.'}</p></section>}
     {companyHead && frequency === 'daily' && <section className="ops-panel"><h3 className="ops-title">Department reports for {date}</h3><p className="mt-1 text-xs text-slate-500">Submitted reports from the General Manager, CSO, Operations Manager and CFO. Use these records to prepare your report.</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{hierarchyReports.map(item => { const records = item.people.filter(person => person.report); const state = item.directoryStatus === 'error' ? 'Directory unavailable' : item.directoryStatus === 'loading' ? 'Loading directory' : !item.people.length ? 'No account configured' : item.people.some(person => person.status === 'loading') ? 'Loading' : item.people.some(person => person.status === 'error') ? 'Unavailable or access restricted' : records.length ? `${records.length} submitted` : 'No submitted report'; return <details key={item.id} className="rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-xs font-semibold">{item.label} <span className="font-normal text-slate-500">· {state}</span></summary>{records.map(person => <div key={person.uid} className="mt-3 border-t border-slate-100 pt-3 text-xs"><strong>{person.fullName || person.name || item.label}</strong>{Object.entries(person.report.values || {}).map(([field,value]) => <div key={field} className="mt-2"><span className="font-semibold">{field}: </span><span className="whitespace-pre-wrap text-slate-600">{String(value ?? '')}</span></div>)}</div>)}</details>; })}</div></section>}
     <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]"><section className="ops-panel"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="ops-title">Report items to fill</h3><p className="mt-1 text-xs text-slate-500">{definition.fields.length} items from the reporting structure</p></div><span className={`rounded-full px-3 py-1 text-[10px] font-bold ${submitted ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-600'}`}>{loadState === 'loading' ? 'Loading' : loadState === 'error' ? 'Unavailable' : submitted ? 'Submitted' : record ? 'Draft saved' : 'Not started'}</span></div>
       {loadState === 'loading' ? <p className="py-8 text-center text-xs text-slate-500">Loading report…</p> : loadState === 'error' ? <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-xs text-red-700">{message}</p> : <div className="mt-3">{definition.fields.map((field,index) => { const value = String(values[field] ?? ''); const suggestion = frequency === 'daily' ? reportFieldSuggestion(field, signals, bookings.companySales) : null; return <div key={field} className="border-t border-slate-100 py-3"><div className="flex items-start gap-3"><span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded ${value.trim() ? 'bg-green-600 text-white' : 'border border-slate-300 text-slate-400'}`}>{value.trim() ? <Check size={13}/> : <span className="text-[10px]">{index + 1}</span>}</span><div className="min-w-0 flex-1"><label htmlFor={`report-field-${index}`} className="block text-xs font-semibold">{field}</label><textarea id={`report-field-${index}`} rows={2} disabled={submitted} value={value} onChange={event => updateField(field,event.target.value)} className="task-form-input disabled:bg-slate-50" placeholder={`Enter ${field.toLowerCase()}`}/>{suggestion && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-[11px] text-blue-800"><span>Recorded bookings: {suggestion}</span>{!submitted && <button type="button" disabled={Boolean(value.trim())} onClick={() => updateField(field,suggestion)} className="font-bold disabled:opacity-40">Use value</button>}</div>}</div><span className={`hidden rounded-full px-2.5 py-1 text-[10px] font-semibold sm:block ${value.trim() ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>{value.trim() ? 'Entered' : 'Missing'}</span></div></div>; })}</div>}

@@ -44,9 +44,9 @@ export default function TaskTable({ tasks, onTaskClick, onStatusChange, onPriori
       let valB = b[sortField] || '';
       if (sortField === 'priority') {
         const order: Record<string, number> = { urgent: 4, high: 3, medium: 2, low: 1, basic: 1 };
-        valA = order[a.priority?.toLowerCase()] || 0;
-        valB = order[b.priority?.toLowerCase()] || 0;
-        return sortAsc ? (valA as number) - (valB as number) : (valB as number) - (valA as number);
+        const priorityA = order[a.priority?.toLowerCase() || ''] || 0;
+        const priorityB = order[b.priority?.toLowerCase() || ''] || 0;
+        return sortAsc ? priorityA - priorityB : priorityB - priorityA;
       }
       return sortAsc 
         ? String(valA).localeCompare(String(valB))

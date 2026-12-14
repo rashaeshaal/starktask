@@ -32,6 +32,8 @@ interface MyTasksPageProps {
   onQuickAddTodo?: (text: string) => void;
 }
 
+const TypedAddTodayWorkModal = AddTodayWorkModal as React.ComponentType<{ isOpen: boolean; onClose: () => void; currentUser: any; departments: any[]; onTaskCreated: (task: any) => void }>;
+
 export default function MyTasksPage({
   tasks = [],
   currentUser,
@@ -49,7 +51,7 @@ export default function MyTasksPage({
   onToggleTodoDone,
   onQuickAddTodo
 }: MyTasksPageProps) {
-  const { showToast } = useToast();
+  const { showToast } = useToast() as { showToast: (message: string, type?: string) => void };
   const todayStr = getTodayDateString();
 
   // Persisted view mode: 'board' | 'table'
@@ -121,12 +123,12 @@ export default function MyTasksPage({
     if (initialViewMode === 'my_tasks') {
       sourceTasks = tasks.filter((task) => {
         const taskAssigneeId = String(task.assignedToId || task.assignedTo || '');
-        const taskAssigneeIds = Array.isArray(task.assigneeIds) ? task.assigneeIds.map(String) : [];
+        const taskAssigneeIds: string[] = Array.isArray(task.assigneeIds) ? task.assigneeIds.map(String) : [];
         const taskAssigneeName = String(task.assignedToName || '').toLowerCase();
         const taskDriverId = String(task.assignedDriverId || task.driverId || '');
         return (
           currentUserAliases.has(taskAssigneeId) ||
-          taskAssigneeIds.some((id) => currentUserAliases.has(id)) ||
+          taskAssigneeIds.some((id: string) => currentUserAliases.has(id)) ||
           (taskDriverId && currentUserAliases.has(taskDriverId)) ||
           (currentUserName && taskAssigneeName.includes(currentUserName))
         );
@@ -557,7 +559,7 @@ export default function MyTasksPage({
 
       {/* Add Today's Work Modal */}
       {isAddTodayWorkOpen && (
-        <AddTodayWorkModal
+        <TypedAddTodayWorkModal
           isOpen={isAddTodayWorkOpen}
           onClose={() => setIsAddTodayWorkOpen(false)}
           currentUser={currentUser}

@@ -8,8 +8,7 @@ import {
   DOODepartmentReportsView,
   DOOSubmissionStatusView,
   DOODepartmentOversightView,
-  DOOAnalyticsView,
-  DOOReportHistoryView
+  DOOAnalyticsView
 } from './DirectorOpsViews';
 import EscalationsView from '../EscalationsView';
 import { GMProfileSettingsView, GMCalendarView } from '../gm/GMGovernanceViews';
@@ -138,12 +137,7 @@ export default function DirectorOpsAppContainer({
       )}
       {activePage === 'doo_role_report' && <DailyDepartmentReport currentUser={currentUser} employees={employees} tasks={tasks} />}
 
-      {activePage === 'doo_report_history' && (
-        <DOOReportHistoryView
-          departmentReports={departmentReports}
-          overallReports={overallReports}
-        />
-      )}
+
 
       {activePage === 'doo_sales_overview' && (
         <DOODepartmentReportsView

@@ -220,7 +220,7 @@ export const ORG_TREE = {
   'CSO': {
     department: 'sales',
     level: 3,
-    children: ['Product Head', 'Expansion Manager', 'Marketing Manager', 'SSM']
+    children: ['Product Head', 'Expansion Manager', 'Marketing Manager']
   },
   'Product Head': {
     department: 'sales',
@@ -459,30 +459,10 @@ export const ORG_TREE = {
   },
 
   // --- Sales Department ---
-  'CSO': {
-    department: 'sales',
-    level: 3,
-    children: ['SSM']
-  },
-  'SSM': {
-    department: 'sales',
-    level: 4,
-    children: ['ASM']
-  },
-  'ASM': {
-    department: 'sales',
-    level: 5,
-    children: ['Sales Coordinator', 'Asst Sales Manager']
-  },
   'Asst Sales Manager': {
     department: 'sales',
     level: 5,
     children: ['Sales Coordinator']
-  },
-  'Sales Coordinator': {
-    department: 'sales',
-    level: 6,
-    children: []
   },
 
   // --- Marketing Department ---
@@ -528,6 +508,7 @@ export const COMPANY_DEPARTMENTS = [
 export function normalizeRole(role) {
   if (!role) return '';
   const r = String(role).trim();
+  if (/^product head(?:\s*[-–—].*)?$/i.test(r)) return 'Product Head';
   if (r === 'Chief Sales Officer' || r === 'CSO') return 'CSO';
   if (r === 'State Sales Manager' || r === 'SSM' || r === 'Senior Sales Manager') return 'SSM';
   if (r === 'Asst Sales Manager' || r === 'Assistant Sales Manager' || r === 'ASM' || r === 'Area Sales Manager') return 'ASM';

@@ -12,8 +12,25 @@ service cloud.firestore {
 
     // Single source of truth for company head roles (Executive Director & Director Operations have identical top authority)
     function isCompanyHead() {
-      let role = getUserData().role;
-      return role == 'Managing Director' || role == 'Executive Director' || role == 'General Manager' || role == 'Director Operations';
+      let role = getUserData().get('role', '');
+      return role in ['Managing Director', 'Executive Director', 'General Manager', 'Director Operations', 'Director of Operations', 'Director of Operations (DOO)', 'MD', 'GM'];
+    }
+
+    function isTargetCompanyHead(data) {
+      return data.get('role', '') in ['Managing Director', 'Executive Director', 'General Manager', 'Director Operations', 'Director of Operations', 'Director of Operations (DOO)', 'MD', 'GM'];
+    }
+
+    function isAccountsManager() {
+      return getUserData().get('role', '') in ['Accounts Manager', 'Accounts Executive', 'Finance Manager', 'CFO', 'Chief Finance Officer', 'Chief Financial Officer'];
+    }
+
+    function sameDepartment(data) {
+      let dept = getUserData().get('department', getUserData().get('departmentId', ''));
+      return dept != '' && (data.get('department', '') == dept || data.get('departmentId', '') == dept);
+    }
+
+    function isSalesLeadership() {
+      return isCompanyHead() || isSalesHead();
     }
 
     function isAllAccessPerformanceRole() {
@@ -91,7 +108,7 @@ service cloud.firestore {
 
     // Check downline membership from users document downline array
     function isDownlineMember(targetUserId) {
-      return getUserData().downline != null && getUserData().downline.hasAny([targetUserId]);
+      return getUserData().get('downline', []).hasAny([targetUserId]);
     }
 
     function isCSO() {
@@ -116,9 +133,11 @@ service cloud.firestore {
 
     // --- USERS / EMPLOYEES COLLECTION ---
     match /users/{userId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && canManageOrgStructure();
-      allow update: if isAuthenticated() && (
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isCompanyHead() || sameDepartment(resource.data));
+      allow create: if isAuthenticated() && canManageOrgStructure() &&
+        !request.resource.data.keys().hasAny(['reportsTo', 'ancestors', 'downline', 'reportingManagerId']);
+      allow update: if isAuthenticated() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['reportsTo', 'ancestors', 'downline', 'reportingManagerId']) && (
         canManageTargetEmployee(resource.data, request.auth.uid == userId) ||
         (
           request.auth.uid == userId && 
@@ -128,29 +147,53 @@ service cloud.firestore {
       // Employees are deactivated instead of deleted to protect historical task data & audit trails
       allow delete: if false;
 
+      // Monthly individual sales target: owner can read, CSO can manage only protected downline.
+      match /salesTargets/{month} {
+        allow read: if isAuthenticated() && (request.auth.uid == userId || (isSalesHead() && isDownlineMember(userId)));
+        allow create, update: if isAuthenticated() && isSalesHead() && isDownlineMember(userId) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.get('department', '') == 'sales' &&
+          month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
+          request.resource.data.keys().hasOnly(['userId', 'month', 'targetDoors', 'updatedBy', 'updatedAt']) &&
+          request.resource.data.userId == userId && request.resource.data.month == month &&
+          request.resource.data.targetDoors is int && request.resource.data.targetDoors > 0 &&
+          request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      // Private lead follow-ups for the owning coordinator.
+      match /leads/{leadId} {
+        allow read, create, update: if isAuthenticated() && request.auth.uid == userId &&
+          getUserData().get('role', '') == 'Leads Coordinator';
+        allow delete: if false;
+      }
+
       // Personal private To-Dos: only the owner can read and write
       match /todos/{todoId} {
         allow read, write: if isAuthenticated() && request.auth.uid == userId;
       }
 
-      // Role-specific daily reports: the author and company leadership can read;
-      // a directly configured reporting manager may read their reportee's records.
+      // Authors and their explicitly maintained downline managers can read reports.
       match /dailyReports/{reportDate} {
-        allow read: if isAuthenticated() && (
-          request.auth.uid == userId || ((resource == null || resource.data.status == 'submitted') && (
-            isCompanyHead() ||
-            get(/databases/$(database)/documents/users/$(userId)).data.get('reportingManagerId', '') == request.auth.uid
-          ))
-        );
+        allow read: if isAuthenticated() && (request.auth.uid == userId || isDownlineMember(userId));
         allow create: if isAuthenticated() && request.auth.uid == userId &&
           request.resource.data.reporterId == request.auth.uid &&
-          request.resource.data.reportDate == reportDate &&
-          request.resource.data.status in ['draft', 'submitted'];
-        allow update: if isAuthenticated() && request.auth.uid == userId &&
-          resource.data.status == 'draft' && request.resource.data.reporterId == request.auth.uid &&
-          request.resource.data.reportDate == reportDate && request.resource.data.status in ['draft', 'submitted'];
+          request.resource.data.reportDate == reportDate && request.resource.data.status == 'draft';
+        allow update: if isAuthenticated() && (
+          (request.auth.uid == userId && resource.data.status == 'draft' &&
+            request.resource.data.reporterId == userId && request.resource.data.reportDate == reportDate &&
+            request.resource.data.status in ['draft', 'submitted']) ||
+          (isDownlineMember(userId) && resource.data.status == 'submitted' &&
+            request.resource.data.status == 'reviewed' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt', 'reviewedBy']) &&
+            request.resource.data.reviewedBy == request.auth.uid)
+        );
         allow delete: if false;
       }
+    }
+
+    match /employees/{employeeId} {
+      allow read: if isAuthenticated() && (isCompanyHead() || getUserData().get('role', '') in ['HR Manager', 'HR & Admin Manager'] || sameDepartment(resource.data));
+      allow create, update, delete: if isAuthenticated() && canManageOrgStructure();
     }
 
     // --- DEPARTMENTS & DESIGNATIONS ---
@@ -178,7 +221,7 @@ service cloud.firestore {
 
     // --- TEAMS COLLECTION ---
     match /teams/{teamId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (isCompanyHead() || sameDepartment(resource.data));
       allow create: if isAuthenticated() && (
         isCompanyScope() ||
         (isSalesHead() && (request.resource.data.departmentId == 'sales' || request.resource.data.department == 'sales')) ||
@@ -194,24 +237,9 @@ service cloud.firestore {
         (isSalesHead() && (resource.data.departmentId == 'sales' || resource.data.department == 'sales') && (resource.data.activeTasksCount == null || resource.data.activeTasksCount == 0))
       );
     }
-        canManageOrgStructure() || 
-        (getUserData().role == 'Operations Head' && request.resource.data.departmentId in ['operations', 'warehouse', 'transportation', 'service', 'inventory', 'qc'])
-      );
-      allow update: if isAuthenticated() && (
-        canManageOrgStructure() || 
-        (getUserData().role == 'Operations Head' && resource.data.departmentId in ['operations', 'warehouse', 'transportation', 'service', 'inventory', 'qc'])
-      );
-      allow delete: if isAuthenticated() && (
-        // 1d. Cannot delete team that still has active tasks
-        (isCompanyHead() && (resource.data.activeTasksCount == null || resource.data.activeTasksCount == 0)) ||
-        (canManageOrgStructure() && !isCompanyHead() && (resource.data.activeTasksCount == null || resource.data.activeTasksCount == 0)) ||
-        (getUserData().role == 'Operations Head' && resource.data.departmentId in ['operations', 'warehouse', 'transportation', 'service', 'inventory', 'qc'] && (resource.data.activeTasksCount == null || resource.data.activeTasksCount == 0))
-      );
-    }
-
     // --- TEAM MEMBERS COLLECTION ---
     match /teamMembers/{memberId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (isCompanyHead() || sameDepartment(resource.data) || resource.data.get('userId', '') == request.auth.uid || resource.data.get('uid', '') == request.auth.uid);
       allow create, update, delete: if isAuthenticated() && canManageOrgStructure();
     }
 
@@ -219,14 +247,18 @@ service cloud.firestore {
     match /tasks/{taskId} {
       allow read: if isAuthenticated() && (
         isAllAccessPerformanceRole() ||
-        isCSO() ||
-        isOperationsHead() ||
-        isAccountsManager() ||
-        resource.data.assignedToId == request.auth.uid ||
-        resource.data.createdById == request.auth.uid ||
-        resource.data.requestedBy.id == request.auth.uid ||
-        (getUserData().department == resource.data.departmentId && isDepartmentHead(resource.data.departmentId)) ||
-        isDownlineMember(resource.data.assignedToId)
+        (isCSO() && resource.data.get('departmentId', resource.data.get('department', '')) in ['sales', 'marketing', 'expansion']) ||
+        (isOperationsHead() && resource.data.get('departmentId', resource.data.get('department', '')) in ['operations', 'warehouse', 'transportation', 'service', 'inventory', 'qc', 'purchase', 'hr_admin']) ||
+        (isAccountsManager() && resource.data.get('departmentId', resource.data.get('department', '')) in ['finance', 'accounts']) ||
+        resource.data.get('assignedToId', '') == request.auth.uid ||
+        resource.data.get('createdById', '') == request.auth.uid ||
+        resource.data.get('assignedById', '') == request.auth.uid ||
+        resource.data.get('assignedDriverId', '') == request.auth.uid ||
+        request.auth.uid in resource.data.get('assigneeIds', []) ||
+        resource.data.get('approverId', '') == request.auth.uid ||
+        resource.data.get('requestedBy', {}).get('id', '') == request.auth.uid ||
+        (getUserData().get('department', '') == resource.data.get('departmentId', '') && isDepartmentHead(resource.data.get('departmentId', ''))) ||
+        isDownlineMember(resource.data.get('assignedToId', ''))
       );
 
       allow create: if isAuthenticated() && !isTaskLockedByCutoff(request.resource.data) && (
@@ -295,17 +327,22 @@ service cloud.firestore {
     }
 
     match /taskAuditLogs/{logId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (isCompanyHead() || resource.data.get('actorId', '') == request.auth.uid);
       allow create: if isAuthenticated();
       allow update, delete: if false; // Immutable audit records
     }
 
     match /notifications/{notifId} {
-      allow read, write: if isAuthenticated();
+      allow read: if isAuthenticated() && resource.data.get('recipientId', '') == request.auth.uid;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && resource.data.get('recipientId', '') == request.auth.uid && request.resource.data.get('recipientId', '') == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.get('recipientId', '') == request.auth.uid;
     }
 
     match /recurringTasks/{recId} {
-      allow read, write: if isAuthenticated();
+      allow read: if isAuthenticated() && (isCompanyHead() || resource.data.get('createdById', '') == request.auth.uid || resource.data.get('assignedToId', '') == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.get('createdById', '') == request.auth.uid;
+      allow update, delete: if isAuthenticated() && (isCompanyHead() || resource.data.get('createdById', '') == request.auth.uid);
     }
 
     // --- CONFIDENTIAL MANAGER NOTES (HR & Leadership Only) ---
@@ -327,15 +364,33 @@ service cloud.firestore {
 
     // --- DEALERS & DEALER BOOKINGS ---
     match /dealers/{dealerId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (isSalesLeadership() || resource.data.get('assignedToId', '') == request.auth.uid);
       allow write: if isAuthenticated() && (isCompanyScope() || isSalesHead());
     }
 
     match /dealerBookings/{bookingId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (isSalesLeadership() || getUserData().get('department', '') == 'warehouse' || resource.data.get('assignedToId', '') == request.auth.uid || resource.data.get('assignedDriverId', '') == request.auth.uid);
       allow create: if isAuthenticated();
       allow update: if isAuthenticated();
       allow delete: if isAuthenticated() && isCompanyScope();
+      match /doorReturns/{returnId} {
+        allow read: if isAuthenticated() && (isSalesLeadership() || getUserData().get('department', '') == 'warehouse' || get(/databases/$(database)/documents/dealerBookings/$(bookingId)).data.get('assignedToId', '') == request.auth.uid);
+        allow create: if isAuthenticated() && getUserData().get('department', '') == 'warehouse' &&
+          request.resource.data.keys().hasOnly(['bookingId', 'dealerName', 'returnAddress', 'pincode', 'model', 'quantity', 'reason', 'recordedBy', 'recordedByName', 'salesOwnerId', 'createdAt']) &&
+          request.resource.data.bookingId == bookingId && request.resource.data.recordedBy == request.auth.uid &&
+          request.resource.data.salesOwnerId == get(/databases/$(database)/documents/dealerBookings/$(bookingId)).data.get('assignedToId', '') &&
+          request.resource.data.salesOwnerId is string && request.resource.data.salesOwnerId.size() > 0 &&
+          request.resource.data.dealerName is string && request.resource.data.dealerName.size() > 0 &&
+          request.resource.data.dealerName == get(/databases/$(database)/documents/dealerBookings/$(bookingId)).data.get('dealerName', '') &&
+          request.resource.data.returnAddress is string && request.resource.data.returnAddress.size() > 0 && request.resource.data.returnAddress.size() <= 500 &&
+          request.resource.data.pincode is string && request.resource.data.pincode.matches('^[1-9][0-9]{5}$') &&
+          request.resource.data.model is string && request.resource.data.model.size() > 0 && request.resource.data.model.size() <= 120 &&
+          request.resource.data.reason is string && request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 500 &&
+          request.resource.data.quantity is int && request.resource.data.quantity > 0 &&
+          request.resource.data.quantity <= get(/databases/$(database)/documents/dealerBookings/$(bookingId)).data.get('totalQuantity', 0) &&
+          request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
     }
 
     // One company-level sales target per month, set by leadership or the sales head.
@@ -351,13 +406,13 @@ service cloud.firestore {
 
     // --- QUOTATIONS & LOST ORDER REASONS ---
     match /quotations/{quoteId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (isSalesLeadership() || resource.data.get('assignedToId', '') == request.auth.uid || resource.data.get('createdById', '') == request.auth.uid);
       allow create, update: if isAuthenticated();
       allow delete: if isAuthenticated() && isCompanyScope();
     }
 
     match /lostOrderReasons/{reasonId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (isSalesLeadership() || resource.data.get('assignedToId', '') == request.auth.uid || resource.data.get('createdById', '') == request.auth.uid);
       allow write: if isAuthenticated() && isCompanyScope();
     }
 

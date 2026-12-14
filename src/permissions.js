@@ -808,6 +808,7 @@ export const ROLE_PERMISSIONS_CONFIG = {
 export function normalizeRoleName(role) {
   if (!role) return '';
   const r = String(role).trim();
+  if (/^product head(?:\s*[-–—].*)?$/i.test(r)) return 'Product Head';
   if (r === 'MD' || r === 'Managing Director') return 'Managing Director';
   if (r === 'GM' || r === 'General Manager') return 'General Manager';
   if (r === 'CSO' || r === 'Chief Sales Officer') return 'CSO';
@@ -1182,11 +1183,12 @@ export function getPerformanceVisibleEmployees(user, allEmployees = []) {
       });
     }
 
-    if (userRole === 'HR Manager' || userRole === 'Admin Manager' || userRole === 'HR & Admin Manager') {
-      const hrBranchRoles = ['Admin Manager', 'HR Executive', 'Admin Executive', 'IT Head', 'Housekeeping', 'Housekeeper'];
-      const myAllowedRoles = userRole === 'Admin Manager'
-        ? ['Admin Executive', 'IT Head', 'Housekeeping', 'Housekeeper']
-        : hrBranchRoles;
+    if (userRole === 'HR Manager' || userRole === 'HR & Admin Manager' || userRole === 'HR Officer' || userRole === 'Regional HR Manager') {
+      return allEmployees;
+    }
+
+    if (userRole === 'Admin Manager') {
+      const myAllowedRoles = ['Admin Executive', 'IT Head', 'Housekeeping', 'Housekeeper'];
 
       return allEmployees.filter(e => {
         const eId = String(e.id || e.uid || e.employeeId);

@@ -6,16 +6,15 @@ import { canAccessSales } from '../salesPermissions';
 export function useReportBookings(user) {
   const [state, setState] = useState({ status:'loading', items:[] });
   const role = String(user?.role || '').trim().toLowerCase();
-  const companySales = ['managing director','executive director','general manager','director operations','director of operations (doo)','chief sales officer','cso'].includes(role);
+  const companySales = ['managing director','md','executive director','general manager','gm','director operations','director of operations','director of operations (doo)','chief sales officer','cso'].includes(role);
   const uid = auth.currentUser?.uid || '';
   const userId = user?.id || '';
   const employeeId = user?.employeeId || '';
   useEffect(() => {
     if (!uid || !canAccessSales(user)) { setState({status:'unavailable',items:[]}); return undefined; }
     setState({status:'loading',items:[]});
-    const ids = [...new Set([uid, userId, employeeId].filter(Boolean).map(String))];
     const ref = collection(db, 'dealerBookings');
-    const scoped = companySales ? ref : query(ref, where('assignedToId','in',ids));
+    const scoped = companySales ? ref : query(ref, where('assignedToId','==',uid));
     return onSnapshot(scoped, snap => setState({status:'ready',items:snap.docs.map(item => ({id:item.id,...item.data()}))}), () => setState({status:'error',items:[]}));
   }, [uid, userId, employeeId, companySales, user?.role, user?.department, user?.departmentId]);
   return { ...state, companySales };

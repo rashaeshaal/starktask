@@ -13,6 +13,7 @@ import { normalizeRoleName, resolveTaskApproverId } from './permissions';
 import { WAREHOUSE_BLOCKER_CATEGORIES, WAREHOUSE_BLOCKER_SEVERITIES, getLoadingMilestoneProgress, isWarehouseTask } from './warehouseWorkTypes';
 import { TRANSPORTATION_BLOCKER_CATEGORIES, isTransportationTask } from './transportationWorkTypes';
 import { checkOrderTaskDependency } from './orderChainWorkflow';
+import { WarehouseDoorReturn } from './components/DoorReturns';
 
 export default function TaskExecutionModal({ isOpen, onClose, task, currentUser, allEmployees = [], leaveCovers = [], onTaskUpdated, allTasks = [], bookings = [] }) {
   if (!isOpen || !task) return null;
@@ -512,6 +513,8 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
               <X className="w-5 h-5" />
             </button>
           </div>
+
+          {bookingId && String(currentUser?.department || currentUser?.departmentId || '').toLowerCase() === 'warehouse' && isWarehouseTask(task) && <div className="mx-4 my-2 max-h-64 overflow-y-auto"><WarehouseDoorReturn bookingId={bookingId} /></div>}
 
           {/* Locked notice */}
           {locked && (

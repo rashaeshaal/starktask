@@ -226,7 +226,7 @@ export default function GMAppContainer({
         />
       )}
 
-      {['gm_report_reviews', 'gm_report_history'].includes(activePage) && (
+      {activePage === 'gm_report_reviews' && (
         <GMReportReviewsView reports={reports} onReviewAction={onReviewReport} />
       )}
 

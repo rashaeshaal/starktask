@@ -57,6 +57,10 @@ import DealersDirectoryView from './DealersDirectoryView';
 import DealerBookingsView from './DealerBookingsView';
 import PwaInstallPrompt from './PwaInstallPrompt';
 import DevRoleSwitcher, { TEST_PERSONAS } from './DevRoleSwitcher';
+import { MySalesTarget, SalesStaffTargets } from './components/SalesStaffTargets';
+import DoorReturnsPage from './components/DoorReturnsPage';
+import LeadsPage from './components/LeadsPage';
+import LeadFollowUpReminder from './components/LeadFollowUpReminder';
 import GMAppContainer from './gm/GMAppContainer';
 import DirectorOpsAppContainer from './operations/DirectorOpsAppContainer';
 import RoleDashboard, { getRoleDashboard } from './operations/RoleDashboard';
@@ -76,22 +80,8 @@ export default function App() {
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
   const [employees, setEmployees] = useState([]);
-  const [teams, setTeams] = useState(() => {
-    try {
-      const saved = localStorage.getItem('salesdoor_teams_cache');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [teamMembers, setTeamMembers] = useState(() => {
-    try {
-      const saved = localStorage.getItem('salesdoor_team_members_cache');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [teams, setTeams] = useState([]);
+  const [teamMembers, setTeamMembers] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [notifications, setNotifications] = useState([]);
 
@@ -141,9 +131,15 @@ export default function App() {
   const isSales = canAccessSales(activeEmployee);
   const currentUid = currentUser?.uid || activeEmployee?.uid || activeEmployee?.id;
 
+  const canOpenReturns = ['sales', 'warehouse'].includes(String(activeEmployee?.department || activeEmployee?.departmentId || '').trim().toLowerCase()) || ['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase());
+  const canOpenLeads = String(activeEmployee?.role || '').trim().toLowerCase() === 'leads coordinator';
+  const canOpenTab = tab => tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'sales_staff_targets'
+    ? ['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase())
+    : canAccess(activeEmployee, tab);
+
   // Route Guard Helper with Toast Notification
   const navigateToTabSafe = (targetTab, subFilter = null) => {
-    if (targetTab !== 'daily_report' && !canAccess(activeEmployee, targetTab)) {
+    if (targetTab !== 'daily_report' && !canOpenTab(targetTab)) {
       showToast("Access Restricted: You don't have permission to view that page.", "warning");
       setActiveTab('dashboard');
       return;
@@ -154,7 +150,7 @@ export default function App() {
 
   // Route Guard check whenever activeTab or activeEmployee changes
   useEffect(() => {
-    if (activeTab !== 'dashboard' && activeTab !== 'daily_report' && !canAccess(activeEmployee, activeTab)) {
+    if (activeTab !== 'dashboard' && activeTab !== 'daily_report' && !canOpenTab(activeTab)) {
       showToast("Access Restricted: You don't have permission to view that page.", "warning");
       setActiveTab('dashboard');
     }
@@ -162,17 +158,27 @@ export default function App() {
 
   // 1. Master Data Listeners
   useEffect(() => {
+    setEmployees([]); setTeams([]); setTeamMembers([]); setDealers([]); setDealerBookings([]); setTasks([]); setNotifications([]);
+    if (!currentUser?.uid || !userProfile) return undefined;
     const unsubDepts = subscribeToDepartments(setDepartments);
     const unsubDes = subscribeToDesignations(setDesignations);
     const unsubEmps = subscribeToEmployees((liveEmps) => {
-      if (liveEmps && liveEmps.length > 0) {
-        setEmployees(liveEmps);
+      if (liveEmps) {
+        const validIds = new Set(ENTERPRISE_EMPLOYEE_DIRECTORY.map((e) => String(e.employeeId || '').trim()));
+        const validNames = new Set(ENTERPRISE_EMPLOYEE_DIRECTORY.map((e) => String(e.fullName || '').trim().toLowerCase()));
+        const filtered = liveEmps.filter(
+          (e) =>
+            validIds.has(String(e.employeeId || '').trim()) ||
+            validNames.has(String(e.fullName || e.name || '').trim().toLowerCase())
+        );
+        const isHrManager = ['hr manager', 'hr & admin manager'].includes(String(userProfile.role || '').trim().toLowerCase());
+        setEmployees(isHrManager ? liveEmps : filtered);
       }
-    });
-    const unsubTeams = subscribeToTeams(setTeams);
-    const unsubMembers = subscribeToTeamMembers(setTeamMembers);
-    const unsubDealers = subscribeToDealers(setDealers);
-    const unsubBookings = subscribeToDealerBookings(setDealerBookings);
+    }, userProfile);
+    const unsubTeams = subscribeToTeams(setTeams, userProfile);
+    const unsubMembers = subscribeToTeamMembers(setTeamMembers, userProfile);
+    const unsubDealers = subscribeToDealers(setDealers, userProfile);
+    const unsubBookings = subscribeToDealerBookings(setDealerBookings, userProfile);
 
     return () => {
       unsubDepts && unsubDepts();
@@ -183,21 +189,21 @@ export default function App() {
       unsubDealers && unsubDealers();
       unsubBookings && unsubBookings();
     };
-  }, []);
+  }, [currentUser?.uid, userProfile?.role, userProfile?.department, userProfile?.departmentId]);
 
   // 2. Real-time Tasks & Notifications Stream filtered strictly by RBAC scope
   useEffect(() => {
-    if (!activeEmployee) return;
+    if (!currentUser?.uid || !userProfile) return;
 
     // Use current activeEmployee identifier as stable trigger to prevent re-attaching listeners
-    const unsubTasks = subscribeToTasks(activeEmployee, setTasks, employees.length > 0 ? employees : ENTERPRISE_EMPLOYEE_DIRECTORY);
-    const unsubNotifs = subscribeToNotifications(activeEmployee.id || activeEmployee.uid, setNotifications);
+    const unsubTasks = subscribeToTasks(userProfile, setTasks, employees);
+    const unsubNotifs = subscribeToNotifications(currentUser.uid, setNotifications);
 
     return () => {
       unsubTasks && unsubTasks();
       unsubNotifs && unsubNotifs();
     };
-  }, [activeEmployee?.id || activeEmployee?.uid]);
+  }, [currentUser?.uid, userProfile?.role, userProfile?.department, employees]);
 
   // 3. Private User To-Dos Listener
   useEffect(() => {
@@ -611,6 +617,8 @@ export default function App() {
         <main className="w-full flex-1 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8">
           <div className="w-full space-y-6">
             
+            {activeTab === 'dashboard' && String(activeEmployee?.department || activeEmployee?.departmentId || '').toLowerCase() === 'sales' && !['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').toLowerCase()) && <MySalesTarget />}
+
             {/* VIEW 1: Performance Dashboard (Tailored strictly by scope) */}
             {activeTab === 'dashboard' && ['expansion manager', 'expansion head', 'marketing manager', 'marketing head'].includes(String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase()) && (
               <SalesAreaDesign type={String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase().includes('marketing') ? 'marketing' : 'expansion'} tasks={tasks} />
@@ -639,6 +647,11 @@ export default function App() {
               </div>
               </>
             )}
+
+            {activeTab === 'dashboard' && canOpenLeads && <LeadFollowUpReminder onOpen={() => navigateToTabSafe('lead_followups')} />}
+            {activeTab === 'lead_followups' && canOpenLeads && <LeadsPage />}
+            {activeTab === 'door_returns' && canOpenReturns && <DoorReturnsPage bookings={dealerBookings} />}
+            {activeTab === 'sales_staff_targets' && canOpenTab(activeTab) && <div className="space-y-4"><div><h1 className="text-xl font-bold">Sales Staff Targets</h1><p className="mt-1 text-xs text-slate-500">Set monthly door targets for your sales team.</p></div><SalesStaffTargets currentUser={activeEmployee} employees={employees} /></div>}
 
             {/* VIEW 1.5: Team Performance View (Company, Dept & Downline scopes) */}
             {activeTab === 'team_performance' && canAccess(activeEmployee, PAGES.TEAM_PERFORMANCE) && (

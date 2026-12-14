@@ -84,7 +84,6 @@ const PAGE_TITLES = {
   gm_dept_reports: { title: 'Department Reports', breadcrumb: 'Reporting / Department Reports' },
   gm_employee_reports: { title: 'Employee Work Reports', breadcrumb: 'Reporting / Employee Work Reports' },
   gm_report_reviews: { title: 'Report Reviews', breadcrumb: 'Reporting / Report Reviews' },
-  gm_report_history: { title: 'Report History', breadcrumb: 'Reporting / Report History' },
   gm_scorecards: { title: 'Department Scorecards', breadcrumb: 'Performance / Department Scorecards' },
   gm_targets: { title: 'Targets & Performance', breadcrumb: 'Performance / Targets & Performance' },
   gm_calendar: { title: 'Management Calendar', breadcrumb: 'Performance / Management Calendar' },
@@ -373,7 +372,39 @@ export default function GMShell({
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 pb-20 lg:pb-6 max-w-[1600px] w-full mx-auto">{children}</main>
+
+        {/* Mobile Bottom Navigation Footer */}
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-2 py-1.5 flex items-center justify-around safe-pb">
+          {[
+            { id: 'gm_dashboard', label: 'Dashboard', icon: LayoutDashboard },
+            { id: 'gm_departments', label: 'Depts', icon: Building2 },
+            { id: 'gm_task_oversight', label: 'Tasks', icon: ClipboardList },
+            { id: 'gm_corporate_reports', label: 'Reports', icon: FileBarChart2 }
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activePage === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => onNavigate(tab.id)}
+                className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold ${
+                  active ? 'text-[#087F8C]' : 'text-[#64748B]'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold text-[#64748B]"
+          >
+            <Menu className="w-4 h-4" />
+            <span>More</span>
+          </button>
+        </nav>
       </div>
     </div>
   );

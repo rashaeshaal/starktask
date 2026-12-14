@@ -16,6 +16,7 @@ import {
   STARK_FINISHES 
 } from './doorCatalog';
 import { deriveBookingTimeline } from './orderChainWorkflow';
+import { BookingDoorReturns } from './components/DoorReturns';
 
 export default function DealerBookingsView({ 
   currentUser, 
@@ -536,6 +537,7 @@ export default function DealerBookingsView({
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
               
+              <BookingDoorReturns bookingId={selectedBooking.id} />
               {/* 5-Stage Live Production & Dispatch Chain */}
               {(() => {
                 const timelineStages = deriveBookingTimeline(selectedBooking, tasks);

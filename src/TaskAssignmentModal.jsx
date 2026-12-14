@@ -230,6 +230,7 @@ export default function TaskAssignmentModal({
 
     if (isSales) {
       const salesAllowed = employees.filter(emp => canSalesAssignTo(currentUser, emp, employees));
+      if (['CSO', 'Product Head', 'SSM', 'ASM'].includes(normalizeRole(userRole))) return salesAllowed;
       // Also allow dynamic subordinates reporting directly to currentUser in any squad
       const directSubordinateIds = new Set(
         teamMembers

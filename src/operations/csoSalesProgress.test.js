@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateCsoSalesProgress } from './csoSalesProgress.js';
-import { getDailyReportingDefinition } from '../config/dailyReportingStructure.js';
+import { getDailyReportingDefinition } from '../config/dailyReportingStructure.ts';
 
 test('CSO daily reporting follows the General Manager reporting line and required duties', () => {
   const report = getDailyReportingDefinition('CSO');

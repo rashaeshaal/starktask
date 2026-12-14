@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  LayoutDashboard, FileSpreadsheet, FileCheck2, ClipboardCheck, History,
+  LayoutDashboard, FileSpreadsheet, FileCheck2, ClipboardCheck,
   Store, Settings2, Landmark, TrendingUp, CheckSquare, PlusCircle, ListTodo,
   AlertTriangle, Repeat, Bell, Calendar, BarChart3, User, LogOut,
   ChevronLeft, ChevronRight, Menu, X
@@ -17,8 +17,7 @@ export const DIRECTOR_OPS_NAV = [
     label: 'REPORTING',
     items: [
       { id: 'doo_daily_report', label: 'Daily Operations', icon: FileSpreadsheet },
-      { id: 'doo_role_report', label: 'My Daily Report', icon: FileCheck2 },
-      { id: 'doo_report_history', label: 'Report History', icon: History }
+      { id: 'doo_role_report', label: 'My Daily Report', icon: FileCheck2 }
     ]
   },
   {
@@ -66,7 +65,6 @@ const PAGE_META = {
   doo_role_report: { title: 'My Daily Report', subtitle: 'Daily reporting checklist' },
   doo_dept_reports: { title: 'Department Reports', subtitle: 'CSO, Operations Head & CFO daily submissions' },
   doo_submission_status: { title: 'Report Submission Status', subtitle: 'Reporting control centre & missing submissions' },
-  doo_report_history: { title: 'Report History', subtitle: 'Immutable submitted reports & MD review status' },
   doo_sales_overview: { title: 'Sales & Dealers Overview', subtitle: 'CSO Sales Performance & Dealer Summary' },
   doo_ops_overview: { title: 'Operations Overview', subtitle: 'Operations Head Summary (Warehouse, Transport, Service, HR)' },
   doo_finance_overview: { title: 'Finance Overview', subtitle: 'CFO Financial Performance Summary' },
@@ -98,6 +96,7 @@ export default function DirectorOpsShell({
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreSheetOpen, setMoreSheetOpen] = useState(false);
 
   const department = DIRECTOR_DEPARTMENTS.find(item => activePage === `doo_department_${item.id}`);
   const meta = department ? { title: department.name, subtitle: 'Department tasks, people and reports' } : PAGE_META[activePage] || PAGE_META.doo_dashboard;
@@ -254,7 +253,83 @@ export default function DirectorOpsShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-5 max-w-[1600px] w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-5 pb-20 lg:pb-5 max-w-[1600px] w-full mx-auto">{children}</main>
+
+        {/* Mobile Bottom Navigation Footer */}
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E4E7EC] px-2 py-1.5 flex items-center justify-around safe-pb">
+          {[
+            { id: 'doo_dashboard', label: 'Dashboard', icon: LayoutDashboard },
+            { id: 'doo_daily_report', label: 'Daily Ops', icon: FileSpreadsheet },
+            { id: 'doo_tasks', label: 'Tasks', icon: CheckSquare },
+            { id: 'doo_todo', label: 'To-Do', icon: ListTodo }
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activePage === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => onNavigate(tab.id)}
+                className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold ${
+                  active ? 'text-[#0877C9]' : 'text-[#64748B]'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+          <button
+            onClick={() => setMoreSheetOpen(true)}
+            className="flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold text-[#64748B]"
+          >
+            <Menu className="w-4 h-4" />
+            <span>More</span>
+          </button>
+        </nav>
+
+        {/* Mobile More Bottom Sheet */}
+        {moreSheetOpen && (
+          <div className="lg:hidden fixed inset-0 z-50 flex items-end bg-black/40" onClick={() => setMoreSheetOpen(false)}>
+            <div
+              className="w-full bg-white rounded-t-2xl p-4 pb-6 max-h-[75vh] overflow-y-auto space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-2">
+                <span className="text-sm font-bold text-[#172033]">Menu</span>
+                <button onClick={() => setMoreSheetOpen(false)} className="p-1 rounded-lg hover:bg-[#F3F6FA]">
+                  <X className="w-4 h-4 text-[#64748B]" />
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {DIRECTOR_OPS_NAV.flatMap((s) => s.items)
+                  .filter((item) => !['doo_dashboard', 'doo_daily_report', 'doo_tasks', 'doo_todo'].includes(item.id))
+                  .map((item) => {
+                  const Icon = item.icon;
+                  const active = activePage === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        handleNav(item);
+                        setMoreSheetOpen(false);
+                      }}
+                      className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border text-center text-[11px] font-semibold ${
+                        active
+                          ? 'bg-[#0877C9] text-white border-[#0877C9]'
+                          : item.isDanger
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-[#F3F6FA] text-[#172033] border-[#E4E7EC]'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span className="line-clamp-2 leading-tight">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

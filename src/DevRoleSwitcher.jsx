@@ -263,6 +263,8 @@ export default function DevRoleSwitcher({ activeEmployee, onSwitchRole }) {
   const [isOpen, setIsOpen] = useState(false);
   const currentScope = getScope(activeEmployee);
 
+  if (!import.meta.env.DEV) return null;
+
   return (
     <div className="relative inline-block text-left">
       <button

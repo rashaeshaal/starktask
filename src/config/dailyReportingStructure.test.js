@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAILY_REPORTING_STRUCTURE, getDailyReportingDefinition } from './dailyReportingStructure.js';
+import { DAILY_REPORTING_STRUCTURE, getDailyReportingDefinition } from './dailyReportingStructure.ts';
 
 test('reporting structure contains the PDF departments and their reporting lines', () => {
   assert.ok(DAILY_REPORTING_STRUCTURE.length >= 48);
@@ -17,4 +17,12 @@ test('reporting structure contains the PDF departments and their reporting lines
 test('role lookup fails closed for roles outside the reporting structure', () => {
   assert.equal(getDailyReportingDefinition('Unknown Role'), null);
   assert.equal(new Set(DAILY_REPORTING_STRUCTURE.map(item => item.role)).size, DAILY_REPORTING_STRUCTURE.length);
+});
+
+test('requested roles use their specific daily report items', () => {
+  assert.equal(getDailyReportingDefinition('SSM').role, 'Senior Sales Manager');
+  assert.deepEqual(getDailyReportingDefinition('ASM').fields, ['Daily Sales', 'Dealer Follow-up', 'Orders', 'Collections']);
+  assert.equal(getDailyReportingDefinition('Leads Coordinator').reportsTo, 'Marketing Manager');
+  assert.ok(getDailyReportingDefinition('Transport Coordinator').fields.includes('Delivery Issues'));
+  assert.deepEqual(getDailyReportingDefinition('Billing Team').fields, ['Daily Billing']);
 });

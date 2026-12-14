@@ -192,7 +192,18 @@ export default function OrganizationManagementView({
 
       if (selectedDeptFilter !== 'all') {
         const empDept = (emp.department || emp.departmentId || '').toLowerCase();
-        if (empDept !== selectedDeptFilter.toLowerCase()) return false;
+        const target = selectedDeptFilter.toLowerCase();
+        if (empDept !== target) {
+          const empRole = (emp.role || emp.designation || '').toLowerCase();
+          const branchMatch =
+            (target === 'warehouse' && /warehouse|loading|dispatch/.test(empRole)) ||
+            (target === 'transportation' && /transport|driver|delivery/.test(empRole)) ||
+            (target === 'service' && /service|technician/.test(empRole)) ||
+            (target === 'inventory' && /inventory|storekeeper/.test(empRole)) ||
+            (target === 'purchase' && /purchase/.test(empRole)) ||
+            (target === 'qc' && /\bqc\b|quality/.test(empRole));
+          if (!branchMatch) return false;
+        }
       }
 
       if (selectedStatusFilter !== 'all') {
@@ -649,7 +660,21 @@ export default function OrganizationManagementView({
             onDepartmentFilterChange={setSelectedDeptFilter}
             statusFilter={selectedStatusFilter}
             onStatusFilterChange={setSelectedStatusFilter}
-            departments={activeDepartments}
+            departments={(() => {
+              const map = new Map();
+              (activeDepartments || []).forEach((d) => {
+                if (d?.id) map.set(String(d.id).toLowerCase(), d);
+              });
+              (employees || []).forEach((e) => {
+                const raw = String(e.departmentId || e.department || '').trim();
+                if (!raw) return;
+                const key = raw.toLowerCase();
+                if (!map.has(key)) {
+                  map.set(key, { id: raw, name: raw });
+                }
+              });
+              return Array.from(map.values());
+            })()}
             totalCount={employees.length}
             filteredCount={filteredEmployees.length}
             onResetFilters={handleResetFilters}

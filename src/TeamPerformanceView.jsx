@@ -18,6 +18,7 @@ import { useDepartments } from './useDepartments';
 import EmployeeProfileDrawer from './EmployeeProfileDrawer';
 import { SalesTeamDesign, SalesAreaDesign } from './components/SalesDesignViews';
 import { SalesCollectionsOverview, SalesTargetsOverview } from './components/SalesOperationsViews';
+import { SalesStaffTargets } from './components/SalesStaffTargets';
 
 /**
  * TeamPerformanceView (STARK STEEL SalesDoor Enterprise)
@@ -345,7 +346,7 @@ export default function TeamPerformanceView({
 
   const isSalesHead = ['cso', 'chief sales officer'].includes(String(currentUser?.role || '').toLowerCase());
   if (isSalesHead && designPage !== 'details') {
-    return <div className="space-y-4"><div className="flex flex-wrap gap-2">{[['overview','Team Performance'],['expansion','Expansion'],['marketing','Marketing & Leads'],['collections','Collections'],['targets','Target Setting'],['team_targets','Team Targets'],['details','Detailed view']].map(([id,label]) => <button key={id} onClick={() => setDesignPage(id)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${designPage === id ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600'}`}>{label}</button>)}</div>{designPage === 'overview' ? <SalesTeamDesign employees={inScopeEmployees} tasks={tasks} onOpenEmployee={employee => { handleOpenEmployeeDrawer(employee); setDesignPage('details'); }} /> : designPage === 'collections' ? <SalesCollectionsOverview /> : designPage === 'targets' || designPage === 'team_targets' ? <SalesTargetsOverview currentUser={currentUser} employees={inScopeEmployees} mode={designPage === 'team_targets' ? 'team' : 'company'} /> : <SalesAreaDesign type={designPage} tasks={tasks} />}</div>;
+    return <div className="space-y-4"><div className="flex flex-wrap gap-2">{[['overview','Team Performance'],['expansion','Expansion'],['marketing','Marketing & Leads'],['collections','Collections'],['targets','Target Setting'],['team_targets','Team Targets'],['details','Detailed view']].map(([id,label]) => <button key={id} onClick={() => setDesignPage(id)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${designPage === id ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600'}`}>{label}</button>)}</div>{designPage === 'overview' ? <SalesTeamDesign employees={inScopeEmployees} tasks={tasks} onOpenEmployee={employee => { handleOpenEmployeeDrawer(employee); setDesignPage('details'); }} /> : designPage === 'collections' ? <SalesCollectionsOverview /> : designPage === 'team_targets' ? <SalesStaffTargets currentUser={currentUser} employees={employees} /> : designPage === 'targets' ? <SalesTargetsOverview currentUser={currentUser} employees={inScopeEmployees} mode="company" /> : <SalesAreaDesign type={designPage} tasks={tasks} />}</div>;
   }
 
   return (

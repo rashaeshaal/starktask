@@ -1,76 +1,30 @@
-const CACHE_NAME = 'stark-salesdoor-v1';
-const ASSETS_TO_CACHE = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/favicon.svg',
-  '/icon-192.svg',
-  '/icon-512.svg'
-];
+﻿const CACHE_NAME = 'stark-salesdoor-v2';
+const APP_SHELL = ['/index.html', '/manifest.json', '/favicon.svg'];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
-    }).then(() => self.skipWaiting())
-  );
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
-      );
-    }).then(() => self.clients.claim())
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('stark-salesdoor-') && key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
-self.addEventListener('fetch', (event) => {
-  const url = event.request.url;
-
-  // Bypass service worker in dev mode or Vite HMR/module requests
-  if (
-    url.includes('localhost') ||
-    url.includes('127.0.0.1') ||
-    url.includes('@vite') ||
-    url.includes('@fs') ||
-    url.includes('?t=') ||
-    url.includes('.jsx') ||
-    url.includes('.tsx') ||
-    !url.startsWith('http://') && !url.startsWith('https://') ||
-    event.request.method !== 'GET' ||
-    url.includes('firestore.googleapis.com') ||
-    url.includes('identitytoolkit.googleapis.com') ||
-    url.includes('firebaseinstallations.googleapis.com')
-  ) {
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/sw.js') return;
+  if (request.mode === 'navigate' || url.pathname === '/index.html') {
+    event.respondWith(fetch(request, { cache: 'no-cache' }).then(async response => {
+      if (response.ok) { const cache = await caches.open(CACHE_NAME); await cache.put('/index.html', response.clone()); }
+      return response;
+    }).catch(async () => (await caches.match('/index.html')) || new Response('App unavailable offline', { status: 503 })));
     return;
   }
-
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).then((networkResponse) => {
-        if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
-          return networkResponse;
-        }
-        const responseToCache = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          if (event.request.url.startsWith('http')) {
-            cache.put(event.request, responseToCache).catch(() => {});
-          }
-        });
-        return networkResponse;
-      }).catch(async () => {
-        if (event.request.mode === 'navigate') {
-          const fallback = await caches.match('/');
-          if (fallback) return fallback;
-        }
-        return new Response('Network error', { status: 503, statusText: 'Service Unavailable' });
-      });
-    })
-  );
+  // Vite fingerprints built assets; other resources are fetched normally so they stay current.
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
+      if (response.ok && response.type === 'basic') caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone())).catch(() => {});
+      return response;
+    })));
+  }
 });
-
