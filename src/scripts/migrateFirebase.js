@@ -176,7 +176,7 @@ async function seedCompanyMasterData() {
     systemName: "SalesDoor Enterprise",
     sopVersion: "2.0",
     timezone: "Asia/Kolkata",
-    dailyTargetDoors: 70,
+    dailyTargetDoors: null,
     initializedAt: serverTimestamp(),
     initialized: true
   }, { merge: true });

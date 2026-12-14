@@ -83,8 +83,8 @@ export default function Sidebar({
   const navItemClass = (isActive) => `
     w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer group relative font-medium
     ${isActive 
-      ? 'bg-[#1D3854] text-white font-semibold shadow-2xs' 
-      : 'text-[#C1D5C9] hover:text-white hover:bg-[#0A422B]'
+      ? 'bg-[#0877C9] text-white font-semibold shadow-2xs' 
+      : 'text-slate-300 hover:text-white hover:bg-[#0B2A4A]'
     }
   `;
 
@@ -104,7 +104,7 @@ export default function Sidebar({
 
       {/* Main Sidebar Aside (Dark Forest Green #14283F) */}
       <aside className={`
-        fixed lg:sticky top-0 left-0 z-50 h-screen bg-[#14283F] text-white flex flex-col justify-between shrink-0
+        fixed lg:sticky top-0 left-0 z-50 h-screen bg-[#071D35] text-white flex flex-col justify-between shrink-0
         transition-all duration-200 ease-in-out border-r border-[#35614B] shadow-lg
         ${isCollapsed ? 'w-16' : 'w-60 lg:w-64'}
         ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
@@ -113,7 +113,7 @@ export default function Sidebar({
         {/* 1. BRANDING SECTION */}
         <div className="shrink-0 px-4 h-16 flex items-center justify-between border-b border-[#35614B]">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-8 h-8 rounded-lg bg-[#1D3854] border border-[#35614B] flex items-center justify-center font-bold text-white shrink-0 text-xs shadow-xs">
+            <div className="w-8 h-8 rounded-lg bg-[#0877C9] border border-[#0877C9]/40 flex items-center justify-center font-bold text-white shrink-0 text-xs shadow-xs">
               SS
             </div>
             {!isCollapsed && (
@@ -152,7 +152,7 @@ export default function Sidebar({
             <button
               onClick={onOpenAssignModal}
               title={isCollapsed ? "Assign Task" : ""}
-              className={`w-full py-2 bg-[#1D3854] hover:bg-[#1f6347] active:bg-[#0A422B] border border-[#35614B] text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 shadow-xs transition cursor-pointer ${
+              className={`w-full py-2 bg-[#0877C9] hover:bg-[#0663A8] active:bg-[#05528C] border border-[#0877C9]/40 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 shadow-xs transition cursor-pointer ${
                 isCollapsed ? "px-0" : "px-3"
               }`}
             >
@@ -218,6 +218,17 @@ export default function Sidebar({
                   )}
                 </button>
               )}
+              {onOpenAssignModal && (
+                <button
+                  onClick={() => handleNavClick('team_todo')}
+                  title={isCollapsed ? 'Team To-Do' : ''}
+                  className={navItemClass(activeTab === 'team_todo')}
+                >
+                  {activePill(activeTab === 'team_todo')}
+                  <ClipboardCheck className={`w-4 h-4 shrink-0 ${activeTab === 'team_todo' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                  {!isCollapsed && <span>Team To-Do</span>}
+                </button>
+              )}
 
               {canSeeAllTasks && (
                 <button
@@ -277,7 +288,7 @@ export default function Sidebar({
           </div>
 
           {/* GROUP 3: SALES NETWORK (Where authorized) */}
-          {(canSeeMySales || canSeeReturns || (showSalesModule && (canSeeDealers || canSeeBookings))) && (
+          {(canSeeMySales || canSeeReturns || canSeeBookings || (showSalesModule && canSeeDealers)) && (
             <div>
               {!isCollapsed && (
                 <p className="px-3 text-[10px] font-semibold text-[#C1D5C9]/70 uppercase tracking-wider mb-1.5">
@@ -376,7 +387,7 @@ export default function Sidebar({
         </div>
 
         {/* 3. ANCHORED EMPLOYEE PROFILE SECTION */}
-        <div className="p-3 border-t border-[#35614B] shrink-0 bg-[#0A422B]/60">
+        <div className="p-3 border-t border-white/10 shrink-0 bg-[#051526]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 overflow-hidden">
               <div className="w-8 h-8 rounded-full bg-[#1D3854] text-white font-bold text-xs flex items-center justify-center shrink-0 border border-[#35614B]">

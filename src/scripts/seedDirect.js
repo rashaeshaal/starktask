@@ -55,7 +55,7 @@ async function seedData() {
     systemName: "SalesDoor Enterprise",
     sopVersion: "2.0",
     timezone: "Asia/Kolkata",
-    dailyTargetDoors: 70,
+    dailyTargetDoors: null,
     initializedAt: new Date().toISOString(),
     initialized: true
   });

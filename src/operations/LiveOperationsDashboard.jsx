@@ -101,39 +101,57 @@ export default function LiveOperationsDashboard({
 }) {
   const [sourceState, setSourceState] = useState({ date: '', data: EMPTY_SOURCE_DATA, errors: {} });
   const [taskTab, setTaskTab] = useState('Today');
-  const [targetStateData, setTargetStateData] = useState({ month: '', target: null, status: 'loading' });
-  const [dailyTargetState, setDailyTargetState] = useState({ target: null, status: 'loading' });
+  const [targetStateData, setTargetStateData] = useState({ month: '', target: null, dailyTarget: null, status: 'loading' });
   const targetMonth = selectedDate.slice(0, 7);
   const targetState = targetStateData.month === targetMonth ? targetStateData.status : 'loading';
   const salesTarget = targetStateData.month === targetMonth ? targetStateData.target : null;
-  const dailySalesTarget = dailyTargetState.status === 'ready' ? dailyTargetState.target : null;
+  const dailySalesTarget = targetStateData.month === targetMonth ? targetStateData.dailyTarget : null;
+  const dailyTargetState = { target: dailySalesTarget, status: targetState };
   const data = sourceState.date === selectedDate ? sourceState.data : EMPTY_SOURCE_DATA;
   const errors = sourceState.date === selectedDate ? sourceState.errors : {};
 
-  useEffect(() => onSnapshot(
-    doc(db, 'organizationSettings', 'general'),
-    snapshot => {
-      const target = Number(snapshot.data()?.dailyTargetDoors);
-      setDailyTargetState({
-        target: Number.isFinite(target) && target > 0 ? target : null,
-        status: 'ready'
-      });
-    },
-    () => setDailyTargetState({ target: null, status: 'error' })
-  ), []);
-
   useEffect(() => {
-    return onSnapshot(
-      doc(db, 'salesTargets', targetMonth),
-      snapshot => {
-        setTargetStateData({
-          month: targetMonth,
-          target: snapshot.exists() ? snapshot.data().targetDoors : null,
-          status: 'ready'
-        });
+    let targetUnsubs = [];
+    const totalsByUser = {};
+    const usersQuery = query(collection(db, 'users'), where('department', '==', 'sales'));
+    const unsubUsers = onSnapshot(
+      usersQuery,
+      usersSnap => {
+        targetUnsubs.forEach(fn => fn());
+        targetUnsubs = [];
+        if (usersSnap.empty) {
+          setTargetStateData({ month: targetMonth, target: null, dailyTarget: null, status: 'ready' });
+          return;
+        }
+        const recompute = () => {
+          const total = Object.values(totalsByUser).reduce((sum, v) => sum + v, 0);
+          setTargetStateData({
+            month: targetMonth,
+            target: total > 0 ? total : null,
+            dailyTarget: total > 0 ? total : null,
+            status: 'ready'
+          });
+        };
+        targetUnsubs = usersSnap.docs.map(uDoc =>
+          onSnapshot(
+            doc(db, 'users', uDoc.id, 'salesTargets', targetMonth),
+            snap => {
+              totalsByUser[uDoc.id] = snap.exists() ? (Number(snap.data()?.targetDoors) || 0) : 0;
+              recompute();
+            },
+            () => {
+              totalsByUser[uDoc.id] = 0;
+              recompute();
+            }
+          )
+        );
       },
-      () => setTargetStateData({ month: targetMonth, target: null, status: 'error' })
+      () => setTargetStateData({ month: targetMonth, target: null, dailyTarget: null, status: 'error' })
     );
+    return () => {
+      unsubUsers();
+      targetUnsubs.forEach(fn => fn());
+    };
   }, [targetMonth]);
 
   useEffect(() => {

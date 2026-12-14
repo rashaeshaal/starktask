@@ -371,7 +371,7 @@ export const ROLE_PERMISSIONS_CONFIG = {
     menu: [
       PAGES.DASHBOARD, PAGES.TEAM_PERFORMANCE, PAGES.ALL_TASKS, PAGES.MY_TASKS,
       PAGES.APPROVALS, PAGES.ESCALATIONS, PAGES.TODOS, PAGES.TEAMS,
-      PAGES.ORGANIZATION, PAGES.REPORTS, PAGES.SETTINGS
+      PAGES.ORGANIZATION, PAGES.BOOKINGS, PAGES.REPORTS, PAGES.SETTINGS
     ],
     canAssign: true,
     canApprove: true,
@@ -385,7 +385,7 @@ export const ROLE_PERMISSIONS_CONFIG = {
     menu: [
       PAGES.DASHBOARD, PAGES.TEAM_PERFORMANCE, PAGES.ALL_TASKS, PAGES.MY_TASKS,
       PAGES.APPROVALS, PAGES.ESCALATIONS, PAGES.TODOS, PAGES.TEAMS,
-      PAGES.ORGANIZATION, PAGES.REPORTS, PAGES.SETTINGS
+      PAGES.ORGANIZATION, PAGES.BOOKINGS, PAGES.REPORTS, PAGES.SETTINGS
     ],
     canAssign: true,
     canApprove: true,
@@ -399,7 +399,7 @@ export const ROLE_PERMISSIONS_CONFIG = {
     menu: [
       PAGES.DASHBOARD, PAGES.TEAM_PERFORMANCE, PAGES.ALL_TASKS, PAGES.MY_TASKS,
       PAGES.APPROVALS, PAGES.ESCALATIONS, PAGES.TODOS, PAGES.TEAMS,
-      PAGES.ORGANIZATION, PAGES.REPORTS, PAGES.SETTINGS
+      PAGES.ORGANIZATION, PAGES.BOOKINGS, PAGES.REPORTS, PAGES.SETTINGS
     ],
     canAssign: true,
     canApprove: true,
@@ -474,7 +474,7 @@ export const ROLE_PERMISSIONS_CONFIG = {
     scope: SCOPES.DEPARTMENT,
     performanceScope: SCOPES.DEPARTMENT,
     menu: [
-      PAGES.DASHBOARD, PAGES.TEAM_PERFORMANCE, PAGES.ALL_TASKS, PAGES.APPROVALS,
+      PAGES.DASHBOARD, PAGES.BOOKINGS, PAGES.TEAM_PERFORMANCE, PAGES.ALL_TASKS, PAGES.APPROVALS,
       PAGES.ESCALATIONS, PAGES.MY_TASKS, PAGES.TODOS, PAGES.TEAMS, PAGES.REPORTS
     ],
     canAssign: true,
@@ -1523,12 +1523,20 @@ export function getAssignableEmployees(user, allEmployees = [], deptFilter = nul
 
   // Operations Head can assign to ANYONE in all 4 operations branches
   if (roleNorm === 'Operations Head') {
-    const opsDepts = ['operations', 'warehouse', 'transportation', 'service', 'inventory', 'qc'];
+    const opsDepts = [
+      'operations', 'warehouse', 'transport', 'transportation', 'dispatch',
+      'purchase', 'procurement', 'service', 'inventory', 'qc', 'quality',
+      'quality_control', 'logistics', 'production'
+    ];
     return allEmployees.filter(e => {
       const id = String(e.id || e.uid || e.employeeId);
       if (id === myId) return false;
       const d = (e.department || e.departmentId || '').toLowerCase();
-      const inOps = opsDepts.includes(d) || d.includes('operation');
+      const mgr = (e.reportingManagerName || '').toLowerCase();
+      const inOps =
+        opsDepts.some(dept => d.includes(dept)) ||
+        mgr.includes('operations head') ||
+        mgr.includes('akhil');
       if (!inOps) return false;
       if (deptFilter && deptFilter !== 'all') {
         return d.includes(deptFilter.toLowerCase());

@@ -61,7 +61,9 @@ import DoorReturnsPage from './components/DoorReturnsPage';
 import LeadsPage from './components/LeadsPage';
 import LeadFollowUpReminder from './components/LeadFollowUpReminder';
 import GMAppContainer from './gm/GMAppContainer';
+import GMTaskOversightView from './gm/GMTaskOversightView';
 import DirectorOpsAppContainer from './operations/DirectorOpsAppContainer';
+import TeamTodoView from './operations/TeamTodoView';
 import RoleDashboard, { getRoleDashboard } from './operations/RoleDashboard';
 import ApprovalsInbox from './operations/ApprovalsInbox';
 import { SalesAreaDesign, SalesExecutiveMobile } from './components/SalesDesignViews';
@@ -134,7 +136,7 @@ export default function App() {
   const canOpenLeads = String(activeEmployee?.role || '').trim().toLowerCase() === 'leads coordinator';
   const isSalesEmployee = String(activeEmployee?.department || activeEmployee?.departmentId || '').trim().toLowerCase() === 'sales' &&
     !['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase());
-  const canOpenTab = tab => tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'sales_staff_targets'
+  const canOpenTab = tab => tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAssignTasks(activeEmployee) : tab === 'sales_staff_targets'
     ? ['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase())
     : canAccess(activeEmployee, tab);
 
@@ -621,20 +623,6 @@ export default function App() {
       {/* 2. Main Content Wrapper: flex-1 min-w-0, full height */}
       <div className="flex-1 min-w-0 flex flex-col">
         
-        {/* Mobile-Only Drawer Toggle Button */}
-        <div className="lg:hidden p-3 pb-0 flex items-center justify-between">
-          <button
-            onClick={() => setIsMobileSidebarOpen(true)}
-            className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-700 flex items-center justify-center font-bold shadow-2xs transition cursor-pointer"
-            aria-label="Open Navigation"
-          >
-            <Menu className="w-4 h-4" />
-          </button>
-          <span className="text-xs font-semibold text-slate-900 capitalize">
-            {activeTab.replace('_', ' ')}
-          </span>
-        </div>
-
         {/* Global Announcement Banner */}
         {announcements.length > 0 && (
           <div className="bg-[#14283F] text-white px-4 sm:px-6 lg:px-8 py-2 text-xs flex items-center justify-between border-b border-[#1D3854] w-full">
@@ -877,22 +865,27 @@ export default function App() {
               />
             )}
 
+            {activeTab === 'team_todo' && (
+              <TeamTodoView tasks={tasks} employees={employees} selectedDate={todayStr} currentUser={activeEmployee} />
+            )}
+
             {activeTab === 'my_tasks' && canAccess(activeEmployee, PAGES.MY_TASKS) && (
-              <MyTasksPage
-                tasks={tasks}
-                employees={employees}
-                teams={teams}
+              <GMTaskOversightView
+                tasks={tasks.filter((t) => {
+                  const myIds = new Set(
+                    [activeEmployee?.id, activeEmployee?.uid, activeEmployee?.employeeId].filter(Boolean).map(String)
+                  );
+                  return (
+                    myIds.has(String(t.assigneeId || '')) ||
+                    myIds.has(String(t.assignedTo || '')) ||
+                    myIds.has(String(t.assignedToId || ''))
+                  );
+                })}
                 departments={departments}
-                currentUser={activeEmployee}
-                userTodos={userTodos}
-                initialViewMode="my_tasks"
-                onTaskCreated={handleTaskCreated}
-                onTaskUpdated={handleTaskUpdated}
-                onOpenTaskDetails={(task) => setSelectedTaskForExec(task)}
+                employees={employees}
                 onOpenAssignModal={() => setIsAssignModalOpen(true)}
-                onFollowUpTask={handleFollowUpTask}
-                onToggleTodoDone={handleToggleTodoDone}
-                onQuickAddTodo={handleDashboardQuickAddTodo}
+                onOpenCreateModal={() => setIsCreateModalOpen(true)}
+                onSelectTask={(task) => setSelectedTaskForExec(task)}
               />
             )}
 

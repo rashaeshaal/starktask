@@ -22,6 +22,7 @@ export default function DailyDepartmentReport({ currentUser, employees = [], tas
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [itemFilter, setItemFilter] = useState('all');
   const [view, setView] = useState('mine');
   const [reporteeId, setReporteeId] = useState('');
   const [reporteeReport, setReporteeReport] = useState(null);
@@ -98,9 +99,99 @@ export default function DailyDepartmentReport({ currentUser, employees = [], tas
     <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-500">Reporting workspace</p><h2 className="mt-1 text-xl font-bold">{frequency === 'daily' ? 'Daily report checklist' : `${frequency === 'weekly' ? 'Weekly' : 'Monthly'} report checklist`}</h2><p className="mt-1 text-xs text-slate-500">{definition.role}{definition.reportsTo ? ` · Reporting role: ${definition.reportsTo}` : ''}</p></div><div className="flex flex-wrap gap-2">{periodControls}{reportees.length > 0 && <button type="button" onClick={() => setView('team')} className={`${buttonStyle} inline-flex items-center gap-1.5`}><Users size={14}/> Team reports</button>}</div></div>
     {salesHierarchyRole && <section className="ops-panel"><h3 className="ops-title">Sales reporting flow</h3><p className="mt-2 text-xs leading-5 text-slate-600">CSO → Product Head → SSM (Senior / State Sales Manager) → ASM (Area / Assistant Sales Manager) → Sales Coordinator</p><p className="mt-2 text-xs text-slate-500">{reportees.length ? `${reportees.length} direct report${reportees.length === 1 ? '' : 's'} configured. Open Team reports to view submitted reports.` : 'No direct reports are configured for this account. Report visibility and task assignment depend on employee reporting manager IDs.'}</p></section>}
     {companyHead && frequency === 'daily' && <section className="ops-panel"><h3 className="ops-title">Department reports for {date}</h3><p className="mt-1 text-xs text-slate-500">Submitted reports from the General Manager, CSO, Operations Manager and CFO. Use these records to prepare your report.</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{hierarchyReports.map(item => { const records = item.people.filter(person => person.report); const state = item.directoryStatus === 'error' ? 'Directory unavailable' : item.directoryStatus === 'loading' ? 'Loading directory' : !item.people.length ? 'No account configured' : item.people.some(person => person.status === 'loading') ? 'Loading' : item.people.some(person => person.status === 'error') ? 'Unavailable or access restricted' : records.length ? `${records.length} submitted` : 'No submitted report'; return <details key={item.id} className="rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-xs font-semibold">{item.label} <span className="font-normal text-slate-500">· {state}</span></summary>{records.map(person => <div key={person.uid} className="mt-3 border-t border-slate-100 pt-3 text-xs"><strong>{person.fullName || person.name || item.label}</strong>{Object.entries(person.report.values || {}).map(([field,value]) => <div key={field} className="mt-2"><span className="font-semibold">{field}: </span><span className="whitespace-pre-wrap text-slate-600">{String(value ?? '')}</span></div>)}</div>)}</details>; })}</div></section>}
-    <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]"><section className="ops-panel"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="ops-title">Report items to fill</h3><p className="mt-1 text-xs text-slate-500">{definition.fields.length} items from the reporting structure</p></div><div className="flex items-center gap-2"><span className={`rounded-full px-3 py-1 text-[10px] font-bold ${submitted ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-600'}`}>{loadState === 'loading' ? 'Loading' : loadState === 'error' ? 'Unavailable' : submitted ? 'Submitted' : record ? 'Draft saved' : 'Not started'}</span><button type="button" onClick={() => setShowForm((v) => !v)} className="rounded-lg bg-[#2878E5] px-3 py-1.5 text-xs font-semibold text-white">{showForm ? 'Hide Form' : submitted ? 'View / Edit Report' : '+ Add Report'}</button></div></div>{showForm && (<>
+    <div className="space-y-4">
+      {/* ROW 1: Page Header Bar */}
+      <div className="bg-white border border-[#E4E7EC] rounded-xl p-5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-[#172B4D]">My Daily Report</h2>
+          <p className="text-xs text-[#64748B] mt-0.5">
+            {definition.role} · <span className="capitalize">{frequency}</span> · {frequency === 'daily' ? date : reportKey}
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <span className={`rounded-full px-3 py-1 text-xs font-bold ${submitted ? 'bg-emerald-50 text-emerald-700' : record ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
+            {loadState === 'loading' ? 'Loading' : loadState === 'error' ? 'Unavailable' : submitted ? 'Submitted' : record ? 'Draft saved' : 'Not started'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowForm((v) => !v)}
+            className="rounded-lg bg-[#2878E5] hover:bg-[#1769AA] px-3.5 py-2 text-xs font-semibold text-white transition"
+          >
+            {showForm ? 'Hide Form' : submitted ? 'View Report' : record ? 'Edit Report' : '+ Add Report'}
+          </button>
+        </div>
+      </div>
+
+      {/* ROW 2: 4-Card Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-[#E4E7EC] rounded-xl p-4 flex items-center gap-3">
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(#16A36A ${percentage}%, #e2e8f0 0)` }} aria-label={`Completion ${percentage}%`}>
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-white text-xs font-bold">{percentage}%</span>
+          </div>
+          <div>
+            <div className="text-sm font-bold text-[#172B4D]">{filled} / {definition.fields.length}</div>
+            <div className="text-[11px] text-[#64748B]">Items filled</div>
+          </div>
+        </div>
+        <div className="bg-white border border-[#E4E7EC] rounded-xl p-4">
+          <div className="text-xl font-bold text-[#2878E5]">{signals.due}</div>
+          <div className="text-[11px] text-[#64748B]">Tasks Due ({signals.done} done)</div>
+        </div>
+        <div className="bg-white border border-[#E4E7EC] rounded-xl p-4">
+          <div className={`text-xl font-bold ${signals.open > 0 ? 'text-[#EA8A27]' : 'text-[#172B4D]'}`}>{signals.open}</div>
+          <div className="text-[11px] text-[#64748B]">Open Tasks</div>
+        </div>
+        <div className="bg-white border border-[#E4E7EC] rounded-xl p-4">
+          <div className={`text-xl font-bold ${signals.blocked > 0 ? 'text-[#DC2626]' : 'text-[#16A36A]'}`}>{signals.blocked}</div>
+          <div className="text-[11px] text-[#64748B]">Blocked Tasks</div>
+        </div>
+      </div>
+
+      {/* ROW 3: 8 cols Form + 4 cols Context */}
+      <div className="grid items-start gap-4 lg:grid-cols-12">
+        <section className="lg:col-span-8 ops-panel">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <h3 className="ops-title">Report Items ({definition.fields.length})</h3>
+            <div className="flex gap-1 bg-slate-100 p-1 rounded-lg text-[11px]">
+              {['all', 'missing', 'entered'].map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setItemFilter(f)}
+                  className={`px-2.5 py-1 rounded-md font-semibold capitalize ${itemFilter === f ? 'bg-[#2878E5] text-white' : 'text-slate-600'}`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          </div>
+          {!showForm ? (
+            <div className="py-4 space-y-2">
+              {definition.fields.map((field, idx) => {
+                const entered = Boolean(String(values[field] ?? '').trim());
+                if (itemFilter === 'missing' && entered) return null;
+                if (itemFilter === 'entered' && !entered) return null;
+                return (
+                  <div key={field} className={`flex items-center justify-between px-3 py-2 rounded-lg border border-slate-100 border-l-4 text-xs ${entered ? 'border-l-[#16A36A] bg-emerald-50/30' : 'border-l-[#EA8A27] bg-amber-50/30'}`}>
+                    <span className="font-medium text-[#172B4D]">{idx + 1}. {field}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${entered ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      {entered ? 'Entered' : 'Missing'}
+                    </span>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setShowForm(true)}
+                className="mt-3 w-full py-2.5 rounded-xl bg-[#2878E5] hover:bg-[#1769AA] text-white text-xs font-semibold"
+              >
+                {submitted ? 'View Report' : record ? 'Edit Report' : 'Start Report'}
+              </button>
+            </div>
+          ) : (<>
       {loadState === 'loading' ? <p className="py-8 text-center text-xs text-slate-500">Loading report…</p> : loadState === 'error' ? <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-xs text-red-700">{message}</p> : <div className="mt-3">{definition.fields.map((field,index) => { const value = String(values[field] ?? ''); const suggestion = frequency === 'daily' ? reportFieldSuggestion(field, signals, bookings.companySales) : null; return <div key={field} className="border-t border-slate-100 py-3"><div className="flex items-start gap-3"><span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded ${value.trim() ? 'bg-green-600 text-white' : 'border border-slate-300 text-slate-400'}`}>{value.trim() ? <Check size={13}/> : <span className="text-[10px]">{index + 1}</span>}</span><div className="min-w-0 flex-1"><label htmlFor={`report-field-${index}`} className="block text-xs font-semibold">{field}</label><textarea id={`report-field-${index}`} rows={2} disabled={submitted} value={value} onChange={event => updateField(field,event.target.value)} className="task-form-input disabled:bg-slate-50" placeholder={`Enter ${field.toLowerCase()}`}/>{suggestion && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-[11px] text-blue-800"><span>Recorded bookings: {suggestion}</span>{!submitted && <button type="button" disabled={Boolean(value.trim())} onClick={() => updateField(field,suggestion)} className="font-bold disabled:opacity-40">Use value</button>}</div>}</div><span className={`hidden rounded-full px-2.5 py-1 text-[10px] font-semibold sm:block ${value.trim() ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>{value.trim() ? 'Entered' : 'Missing'}</span></div></div>; })}</div>}
       {message && loadState !== 'error' && <p role="status" className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-700">{message}</p>}{loadState === 'ready' && !submitted && <div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={saving} onClick={() => save('submitted')} className="rounded-lg bg-[#1968c3] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Submit report'}</button><button type="button" disabled={saving} onClick={() => save('draft')} className={buttonStyle}>Save draft</button></div>}{submitted && <p className="mt-4 flex items-center gap-2 text-xs text-slate-500"><LockKeyhole size={14}/> Submitted reports are read-only.</p>}</>)}</section>
-      <div className="space-y-4"><section className="ops-panel flex items-center gap-4"><div className="grid h-20 w-20 shrink-0 place-items-center rounded-full" style={{background:`conic-gradient(#2da263 ${percentage}%, #e2e8f0 0)`}}><span className="grid h-16 w-16 place-items-center rounded-full bg-white text-lg font-bold">{percentage}%</span></div><div><strong className="text-sm">{filled} of {definition.fields.length} items filled</strong><p className="mt-1 text-xs text-slate-500">{frequency === 'daily' ? date : reportKey}</p></div></section><section className="ops-panel"><h3 className="ops-title flex items-center gap-2"><CalendarDays size={16}/> Reporting details</h3><div className="mt-3 space-y-3 text-xs"><div className="flex justify-between gap-3"><span className="text-slate-500">Your role</span><strong className="text-right">{definition.role}</strong></div><div className="flex justify-between gap-3"><span className="text-slate-500">Reporting role</span><strong className="text-right">{definition.reportsTo || 'Not specified'}</strong></div><div className="flex justify-between gap-3"><span className="text-slate-500">Period</span><strong className="text-right capitalize">{frequency}</strong></div></div><p className="mt-3 text-[11px] leading-5 text-slate-500">Access follows the reporting manager configured on employee accounts. A role label alone does not deliver or approve a report.</p></section><section className="ops-panel"><h3 className="ops-title flex items-center gap-2"><ClipboardList size={16}/> Recorded work</h3><p className="mt-1 text-[11px] text-slate-500">Tasks assigned to you; current status</p><div className="mt-2 space-y-2 text-xs"><div className="flex justify-between"><span>Due on selected date</span><strong>{signals.due}</strong></div><div className="flex justify-between"><span>Completed among those due</span><strong>{signals.done}</strong></div><div className="flex justify-between"><span>Open tasks</span><strong>{signals.open}</strong></div><div className="flex justify-between"><span>Blocked tasks</span><strong>{signals.blocked}</strong></div></div>{bookings.status === 'ready' && frequency === 'daily' && <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] text-slate-500">{bookings.companySales ? 'Company' : 'Your'} bookings on selected date: {signals.bookingCount} · {signals.bookedDoors} doors.</p>}{bookings.status === 'error' && <p className="mt-3 text-[11px] text-red-700">Booking records could not be loaded.</p>}<p className="mt-3 text-[11px] leading-5 text-slate-500">Amounts, stock, complaints and other fields require their own recorded data or your input.</p></section></div></div>
+      <div className="lg:col-span-4 space-y-4"><section className="ops-panel flex items-center gap-4"><div className="grid h-20 w-20 shrink-0 place-items-center rounded-full" style={{background:`conic-gradient(#2da263 ${percentage}%, #e2e8f0 0)`}}><span className="grid h-16 w-16 place-items-center rounded-full bg-white text-lg font-bold">{percentage}%</span></div><div><strong className="text-sm">{filled} of {definition.fields.length} items filled</strong><p className="mt-1 text-xs text-slate-500">{frequency === 'daily' ? date : reportKey}</p></div></section><section className="ops-panel"><h3 className="ops-title flex items-center gap-2"><CalendarDays size={16}/> Reporting details</h3><div className="mt-3 space-y-3 text-xs"><div className="flex justify-between gap-3"><span className="text-slate-500">Your role</span><strong className="text-right">{definition.role}</strong></div><div className="flex justify-between gap-3"><span className="text-slate-500">Reporting role</span><strong className="text-right">{definition.reportsTo || 'Not specified'}</strong></div><div className="flex justify-between gap-3"><span className="text-slate-500">Period</span><strong className="text-right capitalize">{frequency}</strong></div></div><p className="mt-3 text-[11px] leading-5 text-slate-500">Access follows the reporting manager configured on employee accounts. A role label alone does not deliver or approve a report.</p></section><section className="ops-panel"><h3 className="ops-title flex items-center gap-2"><ClipboardList size={16}/> Recorded work</h3><p className="mt-1 text-[11px] text-slate-500">Tasks assigned to you; current status</p><div className="mt-2 space-y-2 text-xs"><div className="flex justify-between"><span>Due on selected date</span><strong>{signals.due}</strong></div><div className="flex justify-between"><span>Completed among those due</span><strong>{signals.done}</strong></div><div className="flex justify-between"><span>Open tasks</span><strong>{signals.open}</strong></div><div className="flex justify-between"><span>Blocked tasks</span><strong>{signals.blocked}</strong></div></div>{bookings.status === 'ready' && frequency === 'daily' && <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] text-slate-500">{bookings.companySales ? 'Company' : 'Your'} bookings on selected date: {signals.bookingCount} · {signals.bookedDoors} doors.</p>}{bookings.status === 'error' && <p className="mt-3 text-[11px] text-red-700">Booking records could not be loaded.</p>}<p className="mt-3 text-[11px] leading-5 text-slate-500">Amounts, stock, complaints and other fields require their own recorded data or your input.</p></section></div></div>
+    </div>
   </div>;
 }

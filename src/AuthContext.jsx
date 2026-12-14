@@ -37,6 +37,8 @@ export function AuthProvider({ children }) {
                 authUid: user.uid,
                 ...directoryProfile, // Default verified reporting manager and department
                 ...firestoreData, // Firestore overrides
+                role: directoryProfile?.role || firestoreData.role || 'Employee',
+                department: directoryProfile?.department || firestoreData.department || 'operations',
                 email: user.email
               });
             } else {

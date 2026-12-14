@@ -88,7 +88,7 @@ export async function initializeCompanyStructure() {
         systemName: 'SalesDoor Enterprise',
         sopVersion: '2.0',
         timezone: 'Asia/Kolkata',
-        dailyTargetDoors: 70,
+        dailyTargetDoors: null,
         createdAt: serverTimestamp()
       });
 
