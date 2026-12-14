@@ -1521,20 +1521,34 @@ export function getAssignableEmployees(user, allEmployees = [], deptFilter = nul
     });
   }
 
-  // Operations Head can assign to ANYONE in all 4 operations branches
+  // CR #12: Jaskar — limit task assignment to Operations Head (Akhil K R), CFO, and CSO
+  const myNameNorm = (currentUser?.fullName || currentUser?.name || '').trim().toLowerCase();
+  if (myNameNorm.includes('jaskar')) {
+    return allEmployees.filter(e => {
+      const r = normalizeRole(e.role || e.designation || '');
+      const n = (e.fullName || e.name || '').toLowerCase();
+      return r === 'Operations Head' || r === 'CFO' || r === 'CSO' || n.includes('akhil k r');
+    });
+  }
+
+  // Operations Head can assign to ANYONE in all operations branches + billing staff (except CFO's direct report)
   if (roleNorm === 'Operations Head') {
     const opsDepts = [
       'operations', 'warehouse', 'transport', 'transportation', 'dispatch',
       'purchase', 'procurement', 'service', 'inventory', 'qc', 'quality',
-      'quality_control', 'logistics', 'production'
+      'quality_control', 'logistics', 'production', 'billing'
     ];
     return allEmployees.filter(e => {
       const id = String(e.id || e.uid || e.employeeId);
       if (id === myId) return false;
       const d = (e.department || e.departmentId || '').toLowerCase();
+      const roleStr = (e.role || e.designation || '').toLowerCase();
       const mgr = (e.reportingManagerName || '').toLowerCase();
+      const isBilling = d.includes('billing') || roleStr.includes('billing');
+      if (isBilling && (mgr.includes('cfo') || mgr.includes('chief financial'))) return false;
       const inOps =
         opsDepts.some(dept => d.includes(dept)) ||
+        isBilling ||
         mgr.includes('operations head') ||
         mgr.includes('akhil');
       if (!inOps) return false;

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import * as XLSX from 'xlsx';
 import { 
   Package, Plus, Calendar, Clock, AlertTriangle, AlertCircle, 
   CheckCircle2, Search, Filter, ChevronRight, X, ArrowRight,
@@ -6,6 +7,7 @@ import {
   Layers, Lock, Sparkles, Camera
 } from 'lucide-react';
 import { canAccessSales, getSalesScope, filterBookingsByScope, filterDealersByScope } from './salesPermissions';
+import { STARK_DEALER_DIRECTORY } from './dealerDirectory';
 import { createDealerBookingWithChain, subscribeToDoorCatalog } from './firestoreService';
 import { getTodayDateString, getDateOffset } from './dateUtils';
 import { 
@@ -54,7 +56,9 @@ export default function DealerBookingsView({
   }, [bookings, currentUser, employees]);
 
   const scopedDealers = useMemo(() => {
-    return filterDealersByScope(dealers, currentUser, employees);
+    const source = dealers.length > 0 ? dealers : STARK_DEALER_DIRECTORY;
+    const filtered = filterDealersByScope(source, currentUser, employees);
+    return filtered.length > 0 ? filtered : source;
   }, [dealers, currentUser, employees]);
 
   // Tab Filter: 'today' | 'week' | 'due_soon' | 'overdue' | 'all'
@@ -64,12 +68,87 @@ export default function DealerBookingsView({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDealerFilter, setSelectedDealerFilter] = useState('all');
 
+  const [isImporting, setIsImporting] = useState(false);
+
+  const handleDownloadTemplate = () => {
+    const sample = [{
+      'Dealer Name': scopedDealers[0]?.name || 'Sample Dealer',
+      'Booking Date': todayStr,
+      'Required By Date': getDateOffset(3),
+      'Door Model': 'SRK 001',
+      'Door Hand (LH/RH)': 'LH',
+      'Size': '2050X880X70X5" SL',
+      'Category': 'Standard',
+      'Quantity': 1,
+      'Site Address': '',
+      'Address': '',
+      'Phone Number': '',
+      'Pincode': ''
+    }];
+    const ws = XLSX.utils.json_to_sheet(sample);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'BookingsTemplate');
+    XLSX.writeFile(wb, 'stark_door_bookings_template.xlsx');
+  };
+
+  const handleBulkImport = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsImporting(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+      let created = 0;
+      for (const row of rows) {
+        const dealerName = String(row['Dealer Name'] || row.dealerName || '').trim();
+        const dealerObj = scopedDealers.find(d => d.name?.toLowerCase() === dealerName.toLowerCase()) || scopedDealers[0];
+        if (!dealerObj) continue;
+        const qty = Math.max(1, parseInt(row['Quantity'] || row.quantity || 1, 10) || 1);
+        const bDate = String(row['Booking Date'] || todayStr).slice(0, 10);
+        const rDate = String(row['Required By Date'] || getDateOffset(3)).slice(0, 10);
+        const model = String(row['Door Model'] || 'SRK 001').trim();
+        const hand = String(row['Door Hand (LH/RH)'] || 'LH').toUpperCase() === 'RH' ? 'RH' : 'LH';
+        const size = String(row['Size'] || '2050X880X70X5" SL').trim();
+        const category = String(row['Category'] || 'Standard').trim();
+        const pincode = String(row['Pincode'] || '').replace(/\D/g, '').slice(0, 6);
+        for (let i = 0; i < qty; i++) {
+          await createDealerBookingWithChain({
+            dealerId: dealerObj.id,
+            dealerName: dealerObj.name,
+            dealerCode: dealerObj.dealerCode || dealerObj.id,
+            bookingDate: bDate,
+            requiredBy: rDate,
+            deliveryAddress: String(row['Site Address'] || dealerObj.address || ''),
+            siteAddressDetail: String(row['Address'] || ''),
+            sitePhone: String(row['Phone Number'] || ''),
+            sitePincode: pincode,
+            lines: [{ model, hand, size, category, quantity: 1 }],
+            totalQuantity: 1,
+            bookedBy: currentUser?.id || currentUser?.uid,
+            bookedByName: currentUser?.fullName || currentUser?.name || 'Sales'
+          }, currentUser, employees);
+          created++;
+        }
+      }
+      alert(`Imported ${created} individual door booking(s).`);
+    } catch (err) {
+      alert('Import failed: ' + err.message);
+    } finally {
+      setIsImporting(false);
+      e.target.value = '';
+    }
+  };
+
   // Add Booking Modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedDealerId, setSelectedDealerId] = useState('');
   const [bookingDate, setBookingDate] = useState(todayStr);
   const [requiredByDate, setRequiredByDate] = useState(() => getDateOffset(3));
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [siteAddressDetail, setSiteAddressDetail] = useState('');
+  const [sitePhone, setSitePhone] = useState('');
+  const [sitePincode, setSitePincode] = useState('');
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -79,8 +158,9 @@ export default function DealerBookingsView({
     { 
       id: 1, 
       model: 'SRK 001', 
+      hand: 'LH',
       size: '2050X880X70X5" SL', 
-      lockType: STARK_LOCK_TYPES[0], 
+      category: 'Standard',
       finish: STARK_FINISHES[0], 
       quantity: 1 
     }
@@ -238,6 +318,10 @@ export default function DealerBookingsView({
       setFormError('Required-by date cannot be earlier than booking date.');
       return;
     }
+    if (sitePincode && !/^\d{6}$/.test(sitePincode.trim())) {
+      setFormError('Pincode must be exactly 6 digits (numbers only).');
+      return;
+    }
 
     const dealerObj = scopedDealers.find(d => d.id === selectedDealerId || d.name === selectedDealerId);
     if (!dealerObj) {
@@ -337,16 +421,31 @@ export default function DealerBookingsView({
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            if (scopedDealers.length > 0) setSelectedDealerId(scopedDealers[0].id);
-            setIsAddModalOpen(true);
-          }}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#071D35] hover:bg-[#0B2A4A] text-white text-xs font-semibold shadow-2xs transition shrink-0 cursor-pointer"
-        >
-          <Plus className="w-4 h-4 text-sky-300" />
-          <span>Add Booking</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownloadTemplate}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
+          >
+            <FileText className="w-4 h-4 text-slate-500" />
+            <span>Template</span>
+          </button>
+          <label className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
+            <Upload className="w-4 h-4 text-blue-600" />
+            <span>{isImporting ? 'Importing...' : 'Import Excel / CSV'}</span>
+            <input type="file" accept=".xlsx,.xls,.csv" onChange={handleBulkImport} disabled={isImporting} className="hidden" />
+          </label>
+          <button
+            onClick={() => {
+              if (scopedDealers.length > 0) setSelectedDealerId(scopedDealers[0].id);
+              setIsAddModalOpen(true);
+            }}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#071D35] hover:bg-[#0B2A4A] text-white text-xs font-semibold shadow-2xs transition shrink-0 cursor-pointer"
+          >
+            <Plus className="w-4 h-4 text-sky-300" />
+            <span>Add Booking</span>
+          </button>
+        </div>
       </div>
 
       {/* Summary Strip (4 Cards) */}
@@ -994,6 +1093,18 @@ export default function DealerBookingsView({
                         </div>
 
                         <div>
+                          <span className="text-[10px] font-semibold text-slate-500 block mb-1">Door Hand</span>
+                          <select
+                            value={line.hand || 'LH'}
+                            onChange={(e) => updateDoorLine(line.id, 'hand', e.target.value)}
+                            className="w-full border border-slate-200 rounded-lg p-2 bg-white text-xs font-semibold text-slate-800"
+                          >
+                            <option value="LH">LH (Left Hand)</option>
+                            <option value="RH">RH (Right Hand)</option>
+                          </select>
+                        </div>
+
+                        <div>
                           <span className="text-[10px] font-semibold text-slate-500 block mb-1">Quantity (Doors)</span>
                           <input
                             type="number"
@@ -1030,16 +1141,18 @@ export default function DealerBookingsView({
                         )}
                       </div>
 
-                      {/* Row 3: Lock Mechanism & Finish */}
+                      {/* Row 3: Category */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
-                          <span className="text-[10px] font-semibold text-slate-500 block mb-1">Lock Mechanism</span>
+                          <span className="text-[10px] font-semibold text-slate-500 block mb-1">Category</span>
                           <select
-                            value={line.lockType}
-                            onChange={(e) => updateDoorLine(line.id, 'lockType', e.target.value)}
+                            value={line.category || 'Standard'}
+                            onChange={(e) => updateDoorLine(line.id, 'category', e.target.value)}
                             className="w-full border border-slate-200 rounded-lg p-2 bg-white text-xs"
                           >
-                            {STARK_LOCK_TYPES.map(l => <option key={l} value={l}>{l}</option>)}
+                            {['Standard', 'Premium', 'Double Door', 'Fire Rated', 'Acoustic', 'Eco', 'Custom'].map(c => (
+                              <option key={c} value={c}>{c}</option>
+                            ))}
                           </select>
                         </div>
 
@@ -1060,6 +1173,42 @@ export default function DealerBookingsView({
                   onChange={(e) => setDeliveryAddress(e.target.value)}
                   className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50"
                 />
+              </div>
+
+              {/* Address, Phone Number, Pincode */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Address</label>
+                  <input
+                    type="text"
+                    placeholder="House / Building / Street..."
+                    value={siteAddressDetail}
+                    onChange={(e) => setSiteAddressDetail(e.target.value)}
+                    className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Phone Number</label>
+                  <input
+                    type="tel"
+                    placeholder="Contact phone..."
+                    value={sitePhone}
+                    onChange={(e) => setSitePhone(e.target.value)}
+                    className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Pincode</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="6-digit pincode"
+                    value={sitePincode}
+                    onChange={(e) => setSitePincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50"
+                  />
+                </div>
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
