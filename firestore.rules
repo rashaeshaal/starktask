@@ -147,16 +147,34 @@ service cloud.firestore {
       // Employees are deactivated instead of deleted to protect historical task data & audit trails
       allow delete: if false;
 
-      // Monthly individual sales target: owner can read, CSO can manage sales accounts.
+      // Owners can read their monthly target; CSO can manage targets in their sales downline.
       match /salesTargets/{month} {
-        allow read: if isAuthenticated() && (request.auth.uid == userId || (isSalesHead() && get(/databases/$(database)/documents/users/$(userId)).data.get('department', '') == 'sales'));
+        allow read: if isAuthenticated() && (request.auth.uid == userId ||
+          (isSalesHead() && isDownlineMember(userId) &&
+            isTargetInSales(get(/databases/$(database)/documents/users/$(userId)).data)));
         allow create, update: if isAuthenticated() && isSalesHead() && request.auth.uid != userId &&
-          get(/databases/$(database)/documents/users/$(userId)).data.get('department', '') == 'sales' &&
+          isDownlineMember(userId) &&
+          isTargetInSales(get(/databases/$(database)/documents/users/$(userId)).data) &&
           month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
           request.resource.data.keys().hasOnly(['userId', 'month', 'targetDoors', 'updatedBy', 'updatedAt']) &&
           request.resource.data.userId == userId && request.resource.data.month == month &&
           request.resource.data.targetDoors is int && request.resource.data.targetDoors > 0 &&
           request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      // Sales employees update their own daily door count; their CSO can review it.
+      match /dailySales/{reportDate} {
+        allow read: if isAuthenticated() &&
+          (request.auth.uid == userId || (isCSO() && isDownlineMember(userId)));
+        allow create, update: if isAuthenticated() && request.auth.uid == userId &&
+          reportDate.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
+          request.resource.data.keys().hasOnly(['userId', 'reportDate', 'doors', 'updatedBy', 'updatedAt']) &&
+          request.resource.data.userId == userId &&
+          request.resource.data.reportDate == reportDate &&
+          request.resource.data.doors is int && request.resource.data.doors >= 0 &&
+          request.resource.data.updatedBy == request.auth.uid &&
+          request.resource.data.updatedAt == request.time;
         allow delete: if false;
       }
 

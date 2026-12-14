@@ -42,6 +42,7 @@ export default function Sidebar({
   const scope = getScope(currentUser);
   const showSalesModule = canAccessSales(currentUser);
   const isCso = ['cso', 'chief sales officer'].includes(String(currentUser?.role || '').trim().toLowerCase());
+  const canSeeMySales = String(currentUser?.department || currentUser?.departmentId || '').trim().toLowerCase() === 'sales' && !isCso;
   const canSeeReturns = isCso || ['sales', 'warehouse'].includes(String(currentUser?.department || currentUser?.departmentId || '').trim().toLowerCase());
 
   const isGM = normalizeRoleName(currentUser?.role || '') === 'General Manager';
@@ -276,7 +277,7 @@ export default function Sidebar({
           </div>
 
           {/* GROUP 3: SALES NETWORK (Where authorized) */}
-          {(canSeeReturns || (showSalesModule && (canSeeDealers || canSeeBookings))) && (
+          {(canSeeMySales || canSeeReturns || (showSalesModule && (canSeeDealers || canSeeBookings))) && (
             <div>
               {!isCollapsed && (
                 <p className="px-3 text-[10px] font-semibold text-[#C1D5C9]/70 uppercase tracking-wider mb-1.5">
@@ -284,6 +285,11 @@ export default function Sidebar({
                 </p>
               )}
               <div className="space-y-0.5">
+                {canSeeMySales && <button onClick={() => handleNavClick('my_sales')} title={isCollapsed ? 'My Sales' : ''} className={navItemClass(activeTab === 'my_sales')}>
+                  {activePill(activeTab === 'my_sales')}
+                  <ChartColumn className={`w-4 h-4 shrink-0 ${activeTab === 'my_sales' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                  {!isCollapsed && <span>My Sales</span>}
+                </button>}
                 {canSeeReturns && <button onClick={() => handleNavClick('door_returns')} title={isCollapsed ? 'Door Returns' : ''} className={navItemClass(activeTab === 'door_returns')}>
                   {activePill(activeTab === 'door_returns')}<Package className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Door Returns</span>}
                 </button>}

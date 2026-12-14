@@ -2,35 +2,62 @@
 import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
+import { isConfiguredSalesReport } from '../salesReportingChain';
 
-type Person = { id?: string; uid?: string; authUid?: string; fullName?: string; name?: string; role?: string; department?: string; departmentId?: string };
+type Person = { id?: string; uid?: string; authUid?: string; employeeId?: string; fullName?: string; name?: string; role?: string; department?: string; departmentId?: string; reportingManagerId?: string; reportsTo?: string; status?: string; employmentStatus?: string };
 type Manager = Person & { downline?: string[] };
 
 export function SalesStaffTargets({ currentUser }: { currentUser: Manager; employees: Person[] }) {
   const [month, setMonth] = useState(getTodayDateString().slice(0, 7));
+  const today = getTodayDateString();
   const [personId, setPersonId] = useState('');
   const [draft, setDraft] = useState('');
-  const [load, setLoad] = useState('idle');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const [people, setPeople] = useState<(Person & { targetId: string })[]>([]);
-  const [peopleState, setPeopleState] = useState('loading');
+  const managerDownlineKey = (currentUser.downline || []).map(String).join('|');
+  const managerKey = `${currentUser.id || currentUser.uid || currentUser.employeeId || ''}:${managerDownlineKey}`;
+  const [peopleData, setPeopleData] = useState<{ key: string; status: string; people: (Person & { targetId: string })[] }>({ key: '', status: 'loading', people: [] });
+  const people = peopleData.key === managerKey ? peopleData.people : [];
+  const peopleState = peopleData.key === managerKey ? peopleData.status : 'loading';
+  const targetDocKey = `${personId}:${month}`;
+  const [targetData, setTargetData] = useState<{ key: string; status: string }>({ key: '', status: 'idle' });
+  const load = !personId
+    ? 'idle'
+    : !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+      ? 'error'
+      : targetData.key === targetDocKey ? targetData.status : 'loading';
+  const todayDocKey = `${personId}:${today}`;
+  const [todaySalesData, setTodaySalesData] = useState<{ key: string; status: string; doors?: number }>({ key: '', status: 'idle' });
+  const todaySales: { status: string; doors?: number } = todaySalesData.key === todayDocKey
+    ? todaySalesData
+    : { status: personId ? 'loading' : 'idle' };
   useEffect(() => {
-    setPeopleState('loading');
     return onSnapshot(query(collection(db, 'users'), where('department', '==', 'sales')), snapshot => {
-      const users = snapshot.docs.map(item => ({ ...item.data(), targetId: item.id } as Person & { targetId: string }))
-        .filter(person => person.targetId !== auth.currentUser?.uid && !['inactive', 'disabled', 'resigned'].includes(String((person as Person & { status?: string; employmentStatus?: string }).status || (person as Person & { employmentStatus?: string }).employmentStatus || '').toLowerCase()))
+      const users = snapshot.docs.map(item => ({ ...item.data(), id: item.id, targetId: item.id } as Person & { targetId: string }));
+      const allPeople = [currentUser, ...users];
+      const scopedUsers = users
+        .filter(person => (currentUser.downline || []).map(String).includes(person.targetId))
+        .filter(person => isConfiguredSalesReport(currentUser, person, allPeople))
+        .filter(person => !['inactive', 'disabled', 'resigned'].includes(String(person.status || person.employmentStatus || '').toLowerCase()))
         .sort((a, b) => String(a.fullName || a.name || '').localeCompare(String(b.fullName || b.name || '')));
-      setPeople(users); setPeopleState('ready');
-    }, () => { setPeople([]); setPeopleState('error'); });
-  }, [currentUser.id]);
-  useEffect(() => { setPersonId(''); setDraft(''); setMessage(''); }, [month]);
+      setPeopleData({ key: managerKey, status: 'ready', people: scopedUsers });
+    }, () => setPeopleData({ key: managerKey, status: 'error', people: [] }));
+  }, [currentUser, managerKey]);
   useEffect(() => {
-    setDraft(''); setMessage('');
-    if (!personId || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) { setLoad('idle'); return; }
-    setLoad('loading');
-    return onSnapshot(doc(db, 'users', personId, 'salesTargets', month), snap => { setDraft(snap.exists() ? String(snap.data().targetDoors) : ''); setLoad('ready'); }, () => setLoad('error'));
-  }, [personId, month]);
+    if (!personId || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return undefined;
+    return onSnapshot(doc(db, 'users', personId, 'salesTargets', month), snapshot => {
+      setDraft(snapshot.exists() ? String(snapshot.data().targetDoors) : '');
+      setTargetData({ key: targetDocKey, status: 'ready' });
+    }, () => setTargetData({ key: targetDocKey, status: 'error' }));
+  }, [personId, month, targetDocKey]);
+  useEffect(() => {
+    if (!personId || !people.some(person => person.targetId === personId)) return undefined;
+    return onSnapshot(doc(db, 'users', personId, 'dailySales', today), snapshot => {
+      setTodaySalesData(snapshot.exists()
+        ? { key: todayDocKey, status: 'ready', doors: Number(snapshot.data().doors) }
+        : { key: todayDocKey, status: 'empty' });
+    }, () => setTodaySalesData({ key: todayDocKey, status: 'error' }));
+  }, [personId, people, today, todayDocKey]);
   async function save(event: FormEvent) {
     event.preventDefault(); const amount = Number(draft);
     if (!auth.currentUser || !people.some(person => person.targetId === personId) || !Number.isSafeInteger(amount) || amount <= 0) { setMessage('Select a team member and enter a positive whole number.'); return; }
@@ -39,17 +66,96 @@ export function SalesStaffTargets({ currentUser }: { currentUser: Manager; emplo
     catch { setMessage('Could not save the target. Check access and connection.'); }
     finally { setSaving(false); }
   }
-  return <section className="ops-panel"><h2 className="ops-title">Set staff monthly target</h2><p className="mt-1 text-xs text-slate-500">Assign a door target to a sales employee.</p>{peopleState === 'loading' ? <p className="mt-4 text-sm text-slate-500">Loading sales employees?</p> : peopleState === 'error' ? <p role="alert" className="mt-4 text-sm text-red-700">Unable to load sales employees. Check your access and connection.</p> : !people.length ? <p className="mt-4 text-sm text-slate-500">No active sales user accounts found.</p> : <form onSubmit={save} className="mt-4 flex flex-wrap items-end gap-3"><label className="text-xs font-semibold">Month<input className="task-form-input" type="month" required value={month} onChange={event => setMonth(event.target.value)}/></label><label className="text-xs font-semibold">Sales employee<select className="task-form-input" required value={personId} onChange={event => setPersonId(event.target.value)}><option value="">Select employee</option>{people.map(person => <option key={person.targetId} value={person.targetId}>{person.fullName || person.name || person.targetId}{person.role ? ` · ${person.role}` : ''}</option>)}</select></label><label className="text-xs font-semibold">Target (doors)<input className="task-form-input" type="number" min="1" step="1" required disabled={load !== 'ready'} value={draft} onChange={event => setDraft(event.target.value)}/></label><button className="rounded-lg bg-blue-700 px-4 py-3 text-xs font-bold text-white disabled:opacity-50" disabled={saving || load !== 'ready'}>{saving ? 'Saving…' : 'Save target'}</button></form>}{load === 'loading' && <p className="mt-3 text-xs text-slate-500">Loading target…</p>}{load === 'error' && <p role="alert" className="mt-3 text-xs text-red-700">Unable to load this target. Check access and connection.</p>}{message && <p role="status" className="mt-3 text-xs">{message}</p>}</section>;
+  return <section className="ops-panel">
+    <h2 className="ops-title">Set staff monthly target</h2>
+    <p className="mt-1 text-xs text-slate-500">Assign a monthly door target to a sales employee in your reporting chain.</p>
+    {peopleState === 'loading' ? <p className="mt-4 text-sm text-slate-500">Loading your sales team…</p>
+      : peopleState === 'error' ? <p role="alert" className="mt-4 text-sm text-red-700">Unable to load sales employees. Check your access and connection.</p>
+        : !people.length ? <p className="mt-4 text-sm text-slate-500">No active sales employees found in your configured reporting chain.</p>
+          : <form onSubmit={save} className="mt-4 flex flex-wrap items-end gap-3">
+            <label className="text-xs font-semibold">Month<input className="task-form-input" type="month" required value={month} onChange={event => { setMonth(event.target.value); setMessage(''); }}/></label>
+            <label className="text-xs font-semibold">Sales employee<select className="task-form-input" required value={personId} onChange={event => { setPersonId(event.target.value); setMessage(''); }}><option value="">Select employee</option>{people.map(person => <option key={person.targetId} value={person.targetId}>{person.fullName || person.name || person.targetId}{person.role ? ` · ${person.role}` : ''}</option>)}</select></label>
+            <label className="text-xs font-semibold">Monthly target (doors)<input className="task-form-input" type="number" min="1" step="1" required disabled={load !== 'ready'} value={draft} onChange={event => setDraft(event.target.value)}/></label>
+            <button className="rounded-lg bg-blue-700 px-4 py-3 text-xs font-bold text-white disabled:opacity-50" disabled={saving || load !== 'ready'}>{saving ? 'Saving…' : 'Save target'}</button>
+          </form>}
+    {load === 'loading' && <p className="mt-3 text-xs text-slate-500">Loading target…</p>}
+    {load === 'error' && <p role="alert" className="mt-3 text-xs text-red-700">Unable to load this target. Check access and connection.</p>}
+    {personId && <p className="mt-3 text-xs text-slate-600">Today&apos;s sales: {todaySales.status === 'loading' ? 'Loading…' : todaySales.status === 'error' ? 'Unavailable' : todaySales.status === 'empty' ? 'Not updated' : todaySales.status === 'idle' ? '—' : `${todaySales.doors} doors`}</p>}
+    {message && <p role="status" className="mt-3 text-xs">{message}</p>}
+  </section>;
 }
 
 export function MySalesTarget() {
   const [month, setMonth] = useState(getTodayDateString().slice(0, 7));
-  const [state, setState] = useState<{ status: string; target?: number }>({ status: 'loading' });
+  const today = getTodayDateString();
   const uid = auth.currentUser?.uid;
+  const targetKey = `${uid || ''}:${month}`;
+  const [targetData, setTargetData] = useState<{ key: string; status: string; target?: number }>({ key: '', status: 'loading' });
+  const dailyKey = `${uid || ''}:${today}`;
+  const [dailyData, setDailyData] = useState<{ key: string; status: string; doors?: number }>({ key: '', status: 'loading' });
+  const [dailyDraft, setDailyDraft] = useState('');
+  const [savingDaily, setSavingDaily] = useState(false);
+  const [dailyMessage, setDailyMessage] = useState('');
   useEffect(() => {
-    if (!uid || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) { setState({ status: 'error' }); return; }
-    setState({ status: 'loading' });
-    return onSnapshot(doc(db, 'users', uid, 'salesTargets', month), snap => setState(snap.exists() ? { status: 'ready', target: snap.data().targetDoors } : { status: 'empty' }), () => setState({ status: 'error' }));
-  }, [uid, month]);
-  return <section className="ops-panel"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="ops-title">My monthly sales target</h2><p className="mt-2 text-sm">{state.status === 'loading' ? 'Loading target…' : state.status === 'error' ? 'Target unavailable.' : state.status === 'empty' ? 'No target assigned for this month.' : `${state.target} doors`}</p></div><label className="text-xs font-semibold">Month<input type="month" className="task-form-input" value={month} onChange={event => setMonth(event.target.value)}/></label></div></section>;
+    if (!uid || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return undefined;
+    return onSnapshot(doc(db, 'users', uid, 'salesTargets', month), snapshot => {
+      setTargetData(snapshot.exists()
+        ? { key: targetKey, status: 'ready', target: Number(snapshot.data().targetDoors) }
+        : { key: targetKey, status: 'empty' });
+    }, () => setTargetData({ key: targetKey, status: 'error' }));
+  }, [uid, month, targetKey]);
+  useEffect(() => {
+    if (!uid) return undefined;
+    return onSnapshot(doc(db, 'users', uid, 'dailySales', today), snapshot => {
+      const doors = snapshot.exists() ? Number(snapshot.data().doors) : undefined;
+      setDailyData({ key: dailyKey, status: snapshot.exists() ? 'ready' : 'empty', doors });
+      setDailyDraft(doors === undefined ? '' : String(doors));
+    }, () => setDailyData({ key: dailyKey, status: 'error' }));
+  }, [uid, today, dailyKey]);
+  const targetState = targetData.key === targetKey ? targetData.status : 'loading';
+  const dailyState = dailyData.key === dailyKey ? dailyData.status : 'loading';
+
+  async function saveDailySales(event: FormEvent) {
+    event.preventDefault();
+    const doors = Number(dailyDraft);
+    if (!uid || !Number.isSafeInteger(doors) || doors < 0) {
+      setDailyMessage('Enter a whole number of doors sold, including 0 if there were no sales.');
+      return;
+    }
+    setSavingDaily(true);
+    setDailyMessage('');
+    try {
+      await setDoc(doc(db, 'users', uid, 'dailySales', today), {
+        userId: uid,
+        reportDate: today,
+        doors,
+        updatedBy: uid,
+        updatedAt: serverTimestamp()
+      });
+      setDailyMessage('Today’s sales count saved.');
+    } catch {
+      setDailyMessage('Could not save today’s sales count. Check your access and connection.');
+    } finally {
+      setSavingDaily(false);
+    }
+  }
+
+  return <section className="ops-panel">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="ops-title">My sales</h2>
+        <p className="mt-2 text-sm">{targetState === 'loading' ? 'Loading target…' : targetState === 'error' ? 'Target unavailable.' : targetState === 'empty' ? 'No target assigned for this month.' : `Monthly target: ${targetData.target} doors`}</p>
+      </div>
+      <label className="text-xs font-semibold">Target month<input type="month" className="task-form-input" value={month} onChange={event => setMonth(event.target.value)}/></label>
+    </div>
+    <form onSubmit={saveDailySales} className="mt-4 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
+      <div className="mr-auto">
+        <h3 className="text-sm font-bold text-slate-800">Today&apos;s sales · {today}</h3>
+        <p className="mt-1 text-xs text-slate-500">{dailyState === 'loading' ? 'Loading your update…' : dailyState === 'error' ? 'Your daily sales update is unavailable.' : dailyState === 'empty' ? 'No count entered yet.' : `Saved count: ${dailyData.doors} doors`}</p>
+      </div>
+      <label className="text-xs font-semibold">Doors sold today<input className="task-form-input" type="number" min="0" step="1" required disabled={dailyState === 'loading' || dailyState === 'error'} value={dailyDraft} onChange={event => setDailyDraft(event.target.value)}/></label>
+      <button type="submit" className="rounded-lg bg-blue-700 px-4 py-3 text-xs font-bold text-white disabled:opacity-50" disabled={savingDaily || dailyState === 'loading' || dailyState === 'error'}>{savingDaily ? 'Saving…' : 'Update today'}</button>
+    </form>
+    {dailyMessage && <p role="status" className="mt-3 text-xs text-slate-600">{dailyMessage}</p>}
+  </section>;
 }

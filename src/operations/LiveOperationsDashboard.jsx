@@ -1,100 +1,782 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc, onSnapshot, query, where, Timestamp } from 'firebase/firestore';
-import { AlertTriangle, ArrowRight, BadgeCheck, DoorOpen, Package, Store, Truck, Users } from 'lucide-react';
+import {
+  AlertTriangle, ArrowRight, BadgeCheck, Boxes,
+  CheckCircle2, ClipboardCheck, Clock3, DoorOpen, FileCheck2, Package,
+  Store, Truck, Users
+} from 'lucide-react';
 import { db } from '../firebase';
+import { getTodayDateString } from '../dateUtils';
 import { calculateSalesProgress } from './salesProgress';
-import { DIRECTOR_DEPARTMENTS, matchesDepartment, taskSummary } from './departmentData';
+import { dailyTaskSummary, DIRECTOR_DEPARTMENTS, matchesDepartment, taskDateKey } from './departmentData';
 
 const dateKey = value => {
   if (!value) return '';
-  if (typeof value === 'string') return value.slice(0, 10);
-  const d = value.toDate ? value.toDate() : new Date(value);
-  if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = value.toDate ? value.toDate() : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(date);
 };
-const dayOffset = (date, offset) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
-const quantity = booking => Number(booking.totalQuantity) || (booking.lines || []).reduce((sum, line) => sum + (Number(line.quantity) || 0), 0);
-const finished = task => ['completed', 'done', 'approved', 'cancelled'].includes(String(task.status || '').toLowerCase());
-const isActive = dealer => String(dealer.status || '').trim().toLowerCase() === 'active';
 
-export default function LiveOperationsDashboard({ selectedDate, tasks = [], currentUser, hierarchyReports = [], onNavigate }) {
-  const [data, setData] = useState({ bookings: null, dealers: null, events: null });
-  const [errors, setErrors] = useState({});
+const dayOffset = (date, offset) => {
+  const result = new Date(`${date}T12:00:00Z`);
+  result.setUTCDate(result.getUTCDate() + offset);
+  return result.toISOString().slice(0, 10);
+};
+
+const EMPTY_SOURCE_DATA = { bookings: null, dealers: null, events: null };
+
+const quantity = booking => Number(booking.totalQuantity) ||
+  (booking.lines || []).reduce((sum, line) => sum + (Number(line.quantity) || 0), 0);
+
+const isFinished = task => ['completed', 'done', 'approved', 'cancelled', 'canceled']
+  .includes(String(task.status || '').trim().toLowerCase());
+
+const isActiveDealer = dealer => String(dealer.status || '').trim().toLowerCase() === 'active';
+const formatTime = value => {
+  if (!value) return '';
+  const date = value?.toDate ? value.toDate() : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Kolkata'
+  }).format(date);
+};
+
+function ProgressRing({ value, label, detail, size = 86, color = '#2FA66A' }) {
+  const radius = 37;
+  const circumference = 2 * Math.PI * radius;
+  const percent = Math.max(0, Math.min(Number(value) || 0, 100));
+
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label={`${label}: ${percent}%`}>
+        <circle cx="50" cy="50" r={radius} fill="none" stroke="#E5EAF0" strokeWidth="9" />
+        <circle
+          cx="50"
+          cy="50"
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth="9"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - percent / 100)}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <strong className="text-sm leading-none text-slate-900">{label}</strong>
+        {detail && <span className="mt-1 text-[9px] text-slate-500">{detail}</span>}
+      </div>
+    </div>
+  );
+}
+
+function MetricCard({ icon: Icon, label, value, note, color, onClick }) {
+  const iconColor = {
+    blue: 'text-blue-700',
+    green: 'text-emerald-700',
+    purple: 'text-purple-700',
+    amber: 'text-amber-700',
+    red: 'text-rose-700'
+  }[color] || 'text-slate-700';
+  const content = (
+    <>
+      <Icon className={`h-7 w-7 shrink-0 ${iconColor}`} strokeWidth={1.7} />
+      <span className="min-w-0">
+        <span className="block text-[11px] font-semibold text-slate-600">{label}</span>
+        <strong className="mt-1 block truncate text-xl leading-tight text-slate-900">{value}</strong>
+        <span className="mt-1 block truncate text-[10px] text-slate-500">{note}</span>
+      </span>
+    </>
+  );
+
+  return onClick ? (
+    <button type="button" onClick={onClick} className={`ops-metric ops-${color} min-h-[82px] text-left transition hover:-translate-y-0.5 hover:shadow-sm`}>
+      {content}
+    </button>
+  ) : (
+    <div className={`ops-metric ops-${color} min-h-[82px]`}>{content}</div>
+  );
+}
+
+function SectionHeading({ title, action, onAction }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <h3 className="ops-title">{title}</h3>
+      {action && (
+        <button type="button" onClick={onAction} className="ops-link whitespace-nowrap">
+          {action} <ArrowRight size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function LiveOperationsDashboard({
+  selectedDate,
+  tasks = [],
+  currentUser,
+  hierarchyReports = [],
+  pendingApprovals = [],
+  onNavigate,
+  onReviewTask
+}) {
+  const [sourceState, setSourceState] = useState({ date: '', data: EMPTY_SOURCE_DATA, errors: {} });
   const [taskTab, setTaskTab] = useState('Today');
-  const [salesTarget, setSalesTarget] = useState(null);
-  const [targetState, setTargetState] = useState('loading');
+  const [targetStateData, setTargetStateData] = useState({ month: '', target: null, status: 'loading' });
+  const targetMonth = selectedDate.slice(0, 7);
+  const targetState = targetStateData.month === targetMonth ? targetStateData.status : 'loading';
+  const salesTarget = targetStateData.month === targetMonth ? targetStateData.target : null;
+  const data = sourceState.date === selectedDate ? sourceState.data : EMPTY_SOURCE_DATA;
+  const errors = sourceState.date === selectedDate ? sourceState.errors : {};
+
   useEffect(() => {
-    setTargetState('loading'); setSalesTarget(null);
-    return onSnapshot(doc(db, 'salesTargets', selectedDate.slice(0, 7)), snap => { setSalesTarget(snap.exists() ? snap.data().targetDoors : null); setTargetState('ready'); }, () => setTargetState('error'));
-  }, [selectedDate]);
+    return onSnapshot(
+      doc(db, 'salesTargets', targetMonth),
+      snapshot => {
+        setTargetStateData({
+          month: targetMonth,
+          target: snapshot.exists() ? snapshot.data().targetDoors : null,
+          status: 'ready'
+        });
+      },
+      () => setTargetStateData({ month: targetMonth, target: null, status: 'error' })
+    );
+  }, [targetMonth]);
+
   useEffect(() => {
-    setData({ bookings: null, dealers: null, events: null });
-    setErrors({});
-    const firstDay = `${selectedDate.slice(0, 7)}-01`;
-    const start = firstDay < dayOffset(selectedDate, -6) ? firstDay : dayOffset(selectedDate, -6);
-    const from = Timestamp.fromDate(new Date(`${start}T00:00:00+05:30`));
+    let active = true;
+    const firstOfMonth = `${selectedDate.slice(0, 7)}-01`;
+    const startDate = firstOfMonth < dayOffset(selectedDate, -6) ? firstOfMonth : dayOffset(selectedDate, -6);
+    const from = Timestamp.fromDate(new Date(`${startDate}T00:00:00+05:30`));
     const until = Timestamp.fromDate(new Date(`${dayOffset(selectedDate, 1)}T00:00:00+05:30`));
     const sources = [
       ['bookings', collection(db, 'dealerBookings')],
       ['dealers', collection(db, 'dealers')],
       ['events', query(collection(db, 'doorEvents'), where('at', '>=', from), where('at', '<', until))]
     ];
-    return (() => {
-      const unsubs = sources.map(([key, ref]) => onSnapshot(ref, snap => {
-        setData(prev => ({ ...prev, [key]: snap.docs.map(doc => ({ id: doc.id, ...doc.data() })) }));
-        setErrors(prev => ({ ...prev, [key]: null }));
-      }, () => { setErrors(prev => ({ ...prev, [key]: true })); }));
-      return () => unsubs.forEach(unsub => unsub());
-    })();
+    const unsubscribe = sources.map(([key, reference]) => onSnapshot(
+      reference,
+      snapshot => {
+        if (!active) return;
+        setSourceState(previous => {
+          const current = previous.date === selectedDate
+            ? previous
+            : { date: selectedDate, data: EMPTY_SOURCE_DATA, errors: {} };
+          return {
+            ...current,
+            data: { ...current.data, [key]: snapshot.docs.map(item => ({ id: item.id, ...item.data() })) },
+            errors: { ...current.errors, [key]: null }
+          };
+        });
+      },
+      () => {
+        if (!active) return;
+        setSourceState(previous => {
+          const current = previous.date === selectedDate
+            ? previous
+            : { date: selectedDate, data: EMPTY_SOURCE_DATA, errors: {} };
+          return { ...current, errors: { ...current.errors, [key]: true } };
+        });
+      }
+    ));
+
+    return () => {
+      active = false;
+      unsubscribe.forEach(stop => stop());
+    };
   }, [selectedDate]);
 
   const info = useMemo(() => {
-    const bookingDate = b => dateKey(b.bookingDate || b.bookedAt);
-    const validBookings = (data.bookings || []).filter(b => !['cancelled', 'canceled'].includes(String(b.status || '').toLowerCase()));
-    const todaysBookings = validBookings.filter(b => bookingDate(b) === selectedDate);
-    const monthBookings = validBookings.filter(b => bookingDate(b).startsWith(selectedDate.slice(0, 7)) && bookingDate(b) <= selectedDate);
-    const selectedEvents = (data.events || []).filter(e => dateKey(e.at) === selectedDate);
-    const monthEvents = (data.events || []).filter(e => dateKey(e.at).startsWith(selectedDate.slice(0, 7)) && dateKey(e.at) <= selectedDate);
-    const dispatched = list => list.filter(e => String(e.status || '').toLowerCase() === 'dispatched').reduce((sum, e) => sum + (Number(e.doors) || 0), 0);
-    const attention = tasks.filter(t => !finished(t) && (String(t.status || '').toLowerCase() === 'blocked' || ((t.deadlineDate || t.dueDate || '').slice(0, 10) && (t.deadlineDate || t.dueDate).slice(0, 10) < selectedDate)));
-    const ids = [currentUser?.id, currentUser?.uid, currentUser?.employeeId].filter(Boolean).map(String);
-    const myTasks = tasks.filter(t => !finished(t) && [t.assignedToId, t.assignedTo, t.assigneeId, ...(t.assigneeIds || [])].some(id => id && ids.includes(String(id)))).filter(t => {
-      const due = String(t.deadlineDate || t.dueDate || t.taskDate || '').slice(0, 10);
-      if (taskTab === 'Today') return due === selectedDate;
-      if (taskTab === 'Overdue') return due && due < selectedDate;
-      return due >= selectedDate && due <= dayOffset(selectedDate, 6);
+    const bookingDate = booking => dateKey(booking.bookingDate || booking.bookedAt);
+    const bookings = (data.bookings || []).filter(booking =>
+      !['cancelled', 'canceled'].includes(String(booking.status || '').toLowerCase())
+    );
+    const todaysBookings = bookings.filter(booking => bookingDate(booking) === selectedDate);
+    const monthBookings = bookings.filter(booking =>
+      bookingDate(booking).startsWith(selectedDate.slice(0, 7)) && bookingDate(booking) <= selectedDate
+    );
+    const selectedEvents = (data.events || []).filter(event => dateKey(event.at) === selectedDate);
+    const monthEvents = (data.events || []).filter(event =>
+      dateKey(event.at).startsWith(selectedDate.slice(0, 7)) && dateKey(event.at) <= selectedDate
+    );
+    const dispatched = events => events
+      .filter(event => String(event.status || '').toLowerCase() === 'dispatched')
+      .reduce((sum, event) => sum + (Number(event.doors) || 0), 0);
+    const userIds = new Set([currentUser?.id, currentUser?.uid, currentUser?.employeeId].filter(Boolean).map(String));
+    const myTasks = tasks
+      .filter(task => !isFinished(task) && [
+        task.assignedToId,
+        task.assignedTo,
+        task.assigneeId,
+        ...(Array.isArray(task.assigneeIds) ? task.assigneeIds : [])
+      ].some(id => id && userIds.has(String(id))))
+      .filter(task => {
+        const dueDate = taskDateKey(task);
+        if (taskTab === 'Today') return dueDate === selectedDate;
+        if (taskTab === 'Overdue') return dueDate && dueDate < selectedDate;
+        return dueDate >= selectedDate && dueDate <= dayOffset(selectedDate, 6);
+      });
+    const trend = Array.from({ length: 7 }, (_, index) => {
+      const date = dayOffset(selectedDate, index - 6);
+      const value = bookings
+        .filter(booking => bookingDate(booking) === date)
+        .reduce((sum, booking) => sum + quantity(booking), 0);
+      return { date, value };
     });
-    const trend = Array.from({ length: 7 }, (_, i) => { const date = dayOffset(selectedDate, i - 6); return { date, value: validBookings.filter(b => bookingDate(b) === date).reduce((s, b) => s + quantity(b), 0) }; });
     const activities = [
-      ...todaysBookings.map(b => ({ id: `booking-${b.id}`, title: `Dealer booking · ${quantity(b)} doors`, detail: b.dealerName || 'Dealer', at: b.bookedAt || b.bookingDate, icon: Package, color: 'blue' })),
-      ...selectedEvents.map(e => ({ id: `event-${e.id}`, title: `${e.title || e.status || 'Door movement'} · ${Number(e.doors) || 0} doors`, detail: e.dealerName || e.createdByName || 'Operations', at: e.at, icon: Truck, color: 'green' }))
-    ].sort((a, b) => { const time = x => x?.toDate ? x.toDate().getTime() : new Date(x || 0).getTime() || 0; return time(b.at) - time(a.at); }).slice(0, 5);
-    return { booked: todaysBookings.reduce((s,b) => s + quantity(b),0), monthlyBooked: monthBookings.reduce((s,b) => s + quantity(b),0), dispatch: dispatched(selectedEvents), monthlyDispatch: dispatched(monthEvents), activeDealers: (data.dealers || []).filter(isActive).length, attention, myTasks, trend, activities, todaysBookings };
+      ...todaysBookings.map(booking => ({
+        id: `booking-${booking.id}`,
+        title: `New dealer order · ${quantity(booking)} doors`,
+        detail: booking.dealerName || 'Dealer',
+        at: booking.bookedAt || booking.bookingDate,
+        icon: Package,
+        color: 'blue'
+      })),
+      ...selectedEvents.map(event => ({
+        id: `event-${event.id}`,
+        title: `${event.title || event.status || 'Door movement'} · ${Number(event.doors) || 0} doors`,
+        detail: event.dealerName || event.createdByName || 'Operations',
+        at: event.at,
+        icon: Truck,
+        color: 'green'
+      }))
+    ].sort((a, b) => {
+      const time = value => value?.toDate ? value.toDate().getTime() : new Date(value || 0).getTime() || 0;
+      return time(b.at) - time(a.at);
+    }).slice(0, 5);
+
+    return {
+      booked: todaysBookings.reduce((sum, booking) => sum + quantity(booking), 0),
+      bookingCount: todaysBookings.length,
+      monthlyBooked: monthBookings.reduce((sum, booking) => sum + quantity(booking), 0),
+      dispatch: dispatched(selectedEvents),
+      monthlyDispatch: dispatched(monthEvents),
+      activeDealers: (data.dealers || []).filter(isActiveDealer).length,
+      myTasks,
+      trend,
+      activities
+    };
   }, [data, selectedDate, tasks, currentUser, taskTab]);
-  const show = (key, value, suffix = '') => errors[key] ? 'Unavailable' : data[key] === null ? 'Loading…' : `${value.toLocaleString('en-IN')}${suffix}`;
-  const progress = data.bookings !== null && !errors.bookings && targetState === 'ready' ? calculateSalesProgress(salesTarget, info.monthlyBooked) : null;
-  const statusGroups = DIRECTOR_DEPARTMENTS.map(department => {
-    const departmentTasks = tasks.filter(task => matchesDepartment(department, task.departmentId) || matchesDepartment(department, task.department) || matchesDepartment(department, task.departmentName));
-    return { ...department, ...taskSummary(departmentTasks, selectedDate) };
-  });
-  const cards = [
-    { label:'Doors Booked', value:show('bookings', info.booked), note:'Dealer bookings on selected date', icon:DoorOpen, color:'blue', page:'doo_department_sales' },
-    { label:'Dispatched', value:show('events', info.dispatch), note:'Recorded door movement events', icon:Truck, color:'green', page:'doo_department_transport' },
-    { label:'QC Passed', value:'—', note:'QC data not connected', icon:BadgeCheck, color:'purple' },
-    { label:'Active Dealers', value:show('dealers', info.activeDealers), note:'Current dealer directory', icon:Users, color:'amber' },
-    { label:'Showrooms', value:'—', note:'Showroom data not connected', icon:Store, color:'blue' },
-    { label:'Needs Attention', value:info.attention.length, note:'Blocked or overdue tasks', icon:AlertTriangle, color:'red', page:'doo_tasks' }
-  ];
-  const max = Math.max(1, ...info.trend.map(p => p.value));
-  const points = info.trend.map((p,i) => `${i * 60},${100 - p.value / max * 80}`).join(' ');
-  return <div className="ops-dashboard space-y-4">
-    {Object.values(errors).some(Boolean) && <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">Some data could not be loaded. Check your connection or access permissions.</p>}
-    <section className="grid grid-cols-2 gap-3 xl:grid-cols-6">{cards.map(({icon:Icon,...c}) => <button key={c.label} type="button" onClick={() => c.page && onNavigate(c.page)} className={`ops-metric ops-${c.color} text-left ${c.page ? '' : 'cursor-default'}`}><Icon className="h-8 w-8 shrink-0"/><span><span className="block text-xs font-semibold text-slate-700">{c.label}</span><strong className="mt-1 block text-xl text-slate-900">{c.value}</strong><span className="mt-1 block text-[11px] text-slate-600">{c.note}</span></span></button>)}</section>
-    <section className="ops-panel"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="ops-title">Department status and progress</h3><p className="mt-1 text-xs text-slate-500">Current task workload by department; pending does not indicate report submission status.</p></div><button onClick={() => onNavigate('doo_tasks')} className="ops-link">View tasks <ArrowRight size={15}/></button></div><div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{statusGroups.map(group => <button type="button" key={group.name} onClick={() => onNavigate(`doo_department_${group.id}`)} className="rounded-lg border border-slate-200 p-3 text-left hover:border-blue-400"><div className="flex justify-between gap-2"><strong className="text-xs">{group.name}</strong><span className={`text-[10px] font-semibold ${group.blocked || group.overdue ? 'text-red-700' : 'text-slate-500'}`}>{group.blocked || group.overdue ? 'Needs attention' : group.total ? 'No flagged tasks' : 'No task data'}</span></div><div className="mt-2 text-xs text-slate-600">{group.total ? `${group.open} open / ${group.complete} completed` : 'No tasks recorded'}</div>{(group.blocked > 0 || group.overdue > 0) && <div className="mt-1 text-[11px] text-red-700">{group.blocked} blocked / {group.overdue} overdue</div>}</button>)}</div><p className="mt-3 text-[11px] text-slate-500">Overdue uses the selected date and current task status. Department report and financial figures appear only when connected.</p></section>
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(300px,.95fr)]"><div className="space-y-4"><section className="ops-panel grid gap-5 md:grid-cols-2"><div><h3 className="ops-title">Monthly Sales Progress</h3><p className="mt-5 text-2xl font-bold">{show('bookings',info.monthlyBooked)} <span className="text-sm">doors booked</span></p><p className="mt-2 text-xs text-slate-500">Month to date through {selectedDate}</p>{progress ? <div className="mt-3 space-y-2"><div className="flex justify-between text-xs font-semibold"><span>{progress.achieved.toLocaleString('en-IN')} / {progress.target.toLocaleString('en-IN')} doors</span><span>{progress.percentage}%</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className={`h-full ${progress.met ? 'bg-green-600' : 'bg-blue-600'}`} style={{width:`${Math.min(progress.percentage,100)}%`}}/></div><p className={`text-xs font-semibold ${progress.met ? 'text-green-700' : 'text-slate-600'}`}>{progress.met ? 'Target met' : `${progress.remaining.toLocaleString('en-IN')} doors remaining`}</p></div> : <p className="mt-2 text-xs text-slate-500">{targetState === 'loading' || data.bookings === null ? 'Loading sales target and bookings?' : targetState === 'error' || errors.bookings ? 'Sales progress unavailable' : 'No company sales target set for this month.'}</p>}</div><div className="md:border-l md:border-slate-200 md:pl-5"><h3 className="ops-title">Bookings Trend <span className="text-xs font-normal text-slate-500">(Last 7 Days)</span></h3>{data.bookings && !errors.bookings ? <><svg viewBox="0 0 360 110" className="mt-4 h-[110px] w-full" role="img" aria-label="Doors booked each day for the last seven days"><polyline points={points} fill="none" stroke="#1880ca" strokeWidth="3"/>{info.trend.map((p,i) => <circle key={p.date} cx={i*60} cy={100-p.value/max*80} r="4" fill="#1880ca"><title>{`${p.date}: ${p.value} doors`}</title></circle>)}</svg><div className="flex justify-between text-[10px] text-slate-500">{info.trend.map(p => <span key={p.date} title={`${p.value} doors`}>{p.date.slice(5)}</span>)}</div></> : <p className="py-8 text-xs text-slate-500">{errors.bookings ? 'Bookings unavailable' : 'Loading bookings…'}</p>}</div></section>
-    <section className="ops-panel"><div className="mb-3 flex justify-between"><h3 className="ops-title">Department Performance</h3><button className="ops-link" onClick={() => onNavigate('doo_dept_oversight')}>View Details <ArrowRight size={15}/></button></div><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{[['Sales & Dealers',show('bookings',info.booked,' doors'),'Bookings','doo_department_sales'],['Dispatch',show('events',info.dispatch,' doors'),'Door movement events','doo_department_transport'],['Inventory','—','Stock data not connected','doo_department_inventory'],['QC & Quality','—','QC data not connected','doo_department_quality'],['Customer Service','—','Service data not connected','doo_department_service'],['Accounts','—','Finance data not connected','doo_department_finance']].map(([name,value,sub,page]) => <button key={name} onClick={() => onNavigate(page)} className="ops-department text-left"><span className="ops-icon ops-blue"><Package size={22}/></span><span><span className="block text-xs font-semibold">{name}</span><strong className="block text-sm">{value}</strong><span className="block text-[11px] text-slate-500">{sub}</span></span></button>)}</div></section></div>
-    <section className="ops-panel"><h3 className="ops-title">Key Activities</h3><p className="mt-1 text-[11px] text-slate-500">Bookings and door movements on {selectedDate}</p>{info.activities.length ? info.activities.map(({icon:Icon,...a}) => <div key={a.id} className="flex items-center gap-3 border-b border-slate-100 py-3"><span className={`ops-icon ops-${a.color}`}><Icon size={22}/></span><div><strong className="block text-xs">{a.title}</strong><span className="text-[11px] text-slate-500">{a.detail}</span></div></div>) : <p className="py-8 text-center text-xs text-slate-500">{data.bookings === null || data.events === null ? 'Activity data loading or unavailable.' : 'No recorded activities for this date.'}</p>}</section></div>
-    <section className="ops-panel"><div className="flex items-center justify-between"><h3 className="ops-title">Daily reporting hierarchy</h3><button className="ops-link" onClick={() => onNavigate('doo_daily_report')}>View reports <ArrowRight size={15}/></button></div><p className="mt-1 text-xs text-slate-500">Submitted reports for {selectedDate}</p><div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{hierarchyReports.map(role => { const submitted = role.people.filter(person => person.report).length; const state = role.directoryStatus === 'error' ? 'Directory unavailable' : role.directoryStatus === 'loading' ? 'Loading directory' : !role.people.length ? 'No account configured' : role.people.some(person => person.status === 'loading') ? 'Loading' : role.people.some(person => person.status === 'error') ? 'Unavailable or access restricted' : submitted ? `${submitted} submitted` : 'No submitted report'; return <button key={role.id} onClick={() => onNavigate('doo_daily_report')} className="rounded-lg border border-slate-200 p-3 text-left hover:border-blue-400"><strong className="block text-xs">{role.label}</strong><span className="mt-1 block text-xs text-slate-500">{state}</span></button>; })}</div></section>
-    <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]"><section className="ops-panel"><div className="flex justify-between"><h3 className="ops-title">My Tasks</h3><button className="ops-link" onClick={() => onNavigate('doo_tasks')}>View Tasks <ArrowRight size={15}/></button></div><div className="mt-3 flex gap-5 border-b border-slate-200">{['Today','This Week','Overdue'].map(tab => <button key={tab} onClick={() => setTaskTab(tab)} className={`pb-2 text-xs font-semibold ${tab === taskTab ? 'border-b-2 border-blue-600 text-blue-700' : 'text-slate-500'}`}>{tab}</button>)}</div>{info.myTasks.length ? info.myTasks.slice(0,5).map(t => <div key={t.id} className="flex justify-between gap-3 border-b border-slate-100 py-3 text-xs"><span className="font-semibold">{t.title || 'Untitled task'}</span><span className="text-slate-500">{(t.deadlineDate || t.dueDate || t.taskDate || '').slice(0,10)}</span></div>) : <p className="py-8 text-center text-xs text-slate-500">No {taskTab.toLowerCase()} tasks assigned to you.</p>}</section><section className="ops-panel"><h3 className="ops-title">Monthly KPI Summary</h3><p className="mt-1 text-[11px] text-slate-500">Month to date through {selectedDate}</p>{[['Doors booked',show('bookings',info.monthlyBooked)],['Doors dispatched',show('events',info.monthlyDispatch)],['Revenue','Not connected'],['QC pass rate','Not connected'],['Collections','Not connected']].map(([label,value]) => <div key={label} className="flex justify-between gap-3 border-b border-slate-100 py-3 text-xs"><strong>{label}</strong><span className="text-slate-600">{value}</span></div>)}</section></div>
-  </div>;
+
+  const departmentStats = useMemo(() => DIRECTOR_DEPARTMENTS.map(department => {
+    const departmentTasks = tasks.filter(task =>
+      matchesDepartment(department, task.departmentId) ||
+      matchesDepartment(department, task.department) ||
+      matchesDepartment(department, task.departmentName)
+    );
+    return { ...department, ...dailyTaskSummary(departmentTasks, selectedDate) };
+  }), [tasks, selectedDate]);
+
+  const reports = useMemo(() => {
+    const groups = hierarchyReports.map(role => {
+      const people = role.people || [];
+      const submitted = people.filter(person => Boolean(person.report)).length;
+      const pending = people.filter(person => person.status === 'ready' && !person.report);
+      const loading = people.some(person => person.status === 'loading') || role.directoryStatus === 'loading';
+      const error = people.some(person => person.status === 'error') || role.directoryStatus === 'error';
+      return { ...role, people, submitted, pending, loading, error };
+    });
+    const people = groups.flatMap(group => group.people);
+    const submitted = groups.reduce((sum, group) => sum + group.submitted, 0);
+    const pending = groups.flatMap(group => group.pending);
+    const loading = groups.some(group => group.loading);
+    const error = groups.some(group => group.error);
+    const configuredTotal = people.length;
+    const total = submitted + pending.length;
+    return {
+      groups,
+      submitted,
+      pending,
+      loading,
+      error,
+      configuredTotal,
+      total,
+      percent: total ? Math.round((submitted / total) * 100) : 0
+    };
+  }, [hierarchyReports]);
+
+  const todaySummary = dailyTaskSummary(tasks, selectedDate);
+  const overdueCount = tasks.filter(task => {
+    const dueDate = taskDateKey(task);
+    return !isFinished(task) && dueDate && dueDate < selectedDate;
+  }).length;
+  const attentionCount = todaySummary.blocked + overdueCount;
+  const isSelectedToday = selectedDate === getTodayDateString();
+  const dateLabel = new Intl.DateTimeFormat('en-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata'
+  }).format(new Date(`${selectedDate}T12:00:00`));
+  const maxTrend = Math.max(1, ...info.trend.map(point => point.value));
+  const trendPoints = info.trend.map((point, index) =>
+    `${index * 60},${100 - point.value / maxTrend * 78}`
+  ).join(' ');
+  const quality = departmentStats.find(department => department.id === 'quality');
+  const monthlyProgress = data.bookings !== null && !errors.bookings && targetState === 'ready'
+    ? calculateSalesProgress(salesTarget, info.monthlyBooked)
+    : null;
+  const metricValue = (key, value, suffix = '') => {
+    if (errors[key]) return 'Unavailable';
+    if (data[key] === null) return 'Loading…';
+    return `${Number(value).toLocaleString('en-IN')}${suffix}`;
+  };
+  const priorityClass = priority => ({
+    Critical: 'bg-rose-100 text-rose-700',
+    High: 'bg-rose-50 text-rose-700',
+    Medium: 'bg-amber-50 text-amber-700',
+    Low: 'bg-slate-100 text-slate-600'
+  }[priority] || 'bg-slate-100 text-slate-600');
+
+  const reviewReports = () => onNavigate('doo_daily_report');
+  const focusedDepartmentIds = ['sales', 'inventory', 'transport', 'quality', 'service', 'finance'];
+  const focusedDepartments = focusedDepartmentIds
+    .map(id => departmentStats.find(department => department.id === id))
+    .filter(Boolean);
+
+  return (
+    <div className="ops-dashboard space-y-3.5">
+      {Object.values(errors).some(Boolean) && (
+        <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+          Some live business data could not be loaded. Check your connection or access permissions.
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-slate-500">Operations control · performance · execution</p>
+          <h2 className="mt-1 text-lg font-bold text-slate-900">
+            Operations Overview <span className="font-medium text-slate-500">— {isSelectedToday ? 'Today' : dateLabel}</span>
+          </h2>
+        </div>
+        <span className="text-[10px] text-slate-500">Live data · {dateLabel}</span>
+      </div>
+
+      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        <MetricCard
+          icon={DoorOpen}
+          label="Sales (Today)"
+          value={metricValue('bookings', info.booked, ' Doors')}
+          note={`${info.bookingCount} dealer booking${info.bookingCount === 1 ? '' : 's'}`}
+          color="blue"
+          onClick={() => onNavigate('doo_department_sales')}
+        />
+        <MetricCard
+          icon={Truck}
+          label="Dispatch"
+          value={metricValue('events', info.dispatch, ' Doors')}
+          note="Dispatched today"
+          color="green"
+          onClick={() => onNavigate('doo_department_transport')}
+        />
+        <MetricCard
+          icon={BadgeCheck}
+          label="QC Tasks Done"
+          value={`${quality?.complete || 0} / ${quality?.total || 0}`}
+          note="Quality tasks completed today"
+          color="purple"
+          onClick={() => onNavigate('doo_department_quality')}
+        />
+        <MetricCard
+          icon={Store}
+          label="Active Dealers"
+          value={metricValue('dealers', info.activeDealers)}
+          note="Current dealer directory"
+          color="amber"
+          onClick={() => onNavigate('doo_department_sales')}
+        />
+        <MetricCard
+          icon={CheckCircle2}
+          label="Tasks Completed"
+          value={`${todaySummary.complete} / ${todaySummary.total}`}
+          note={`${todaySummary.completionPercent}% of scheduled tasks`}
+          color="blue"
+          onClick={() => onNavigate('doo_tasks')}
+        />
+        <MetricCard
+          icon={AlertTriangle}
+          label="Pending / Attention"
+          value={pendingApprovals.length + attentionCount}
+          note="Approvals, blocked and overdue"
+          color="red"
+          onClick={() => onNavigate(pendingApprovals.length ? 'doo_approvals' : 'doo_followups')}
+        />
+      </section>
+
+      <div className="grid items-stretch gap-3 xl:grid-cols-3">
+        <section className="ops-panel">
+          <SectionHeading title="Daily reports — today" action="View reports" onAction={reviewReports} />
+          <p className="mt-1 text-[10px] text-slate-500">Leadership submissions for {dateLabel}</p>
+          <div className="mt-4 flex items-center gap-4">
+            <ProgressRing
+              value={reports.percent}
+              label={reports.loading && !reports.total ? '…' : `${reports.submitted}/${reports.total}`}
+              detail="submitted"
+              size={78}
+            />
+            <div className="min-w-0 flex-1">
+              <strong className="block text-sm text-slate-800">
+                {reports.loading ? 'Checking submissions…' : `${reports.submitted} submitted`}
+              </strong>
+              <p className="mt-1 text-[11px] text-slate-500">
+                {reports.error
+                  ? 'Some report statuses are unavailable.'
+                  : reports.loading
+                    ? 'Report status is syncing.'
+                    : `${reports.pending.length} waiting for submission`}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1">
+                <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700">{reports.submitted} submitted</span>
+                <span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-semibold text-amber-700">{reports.pending.length} pending</span>
+              </div>
+            </div>
+          </div>
+          <div className="mt-4 space-y-2.5">
+            {reports.groups.map(role => {
+              const known = role.submitted + role.pending.length;
+              const percent = known ? Math.round(role.submitted / known * 100) : 0;
+              const status = role.error
+                ? 'Unavailable'
+                : role.loading
+                  ? 'Loading'
+                  : !role.people.length
+                    ? 'No account'
+                    : `${role.submitted}/${role.people.length}`;
+              return (
+                <div key={role.id} className="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex justify-between gap-2 text-[10px]">
+                      <span className="truncate text-slate-600">{role.label}</span>
+                      <span className="shrink-0 font-semibold text-slate-700">{status}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-blue-600" style={{ width: `${percent}%` }} />
+                    </div>
+                  </div>
+                  <span className="text-right text-[9px] text-slate-400">{percent}%</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="ops-panel">
+          <SectionHeading title="Where reports are pending" action="Daily operations" onAction={reviewReports} />
+          <p className="mt-1 text-[10px] text-slate-500">Follow up with leadership roles that have not submitted.</p>
+          <div className="mt-3 space-y-1">
+            {reports.loading ? (
+              <p className="py-8 text-center text-xs text-slate-500">Loading report submission status…</p>
+            ) : reports.pending.length ? reports.pending.slice(0, 5).map(person => (
+              <div key={person.uid || person.id} className="flex items-center gap-2 border-b border-slate-100 py-2.5">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-50 text-amber-700">
+                  <Clock3 size={14} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <strong className="block truncate text-[10px] text-slate-800">
+                    {person.fullName || person.name || person.role}
+                  </strong>
+                  <span className="block truncate text-[9px] text-slate-500">{person.role}</span>
+                </div>
+                <span className="shrink-0 text-[9px] font-semibold text-amber-700">Not submitted</span>
+              </div>
+            )) : reports.error ? (
+              <p className="py-8 text-center text-xs text-rose-700">Some report statuses could not be checked.</p>
+            ) : (
+              <div className="py-8 text-center">
+                <CheckCircle2 className="mx-auto h-7 w-7 text-emerald-500" />
+                <p className="mt-2 text-xs font-semibold text-slate-700">
+                  {reports.configuredTotal ? 'All available reports are submitted.' : 'No leadership accounts are configured for reports.'}
+                </p>
+              </div>
+            )}
+          </div>
+          {reports.pending.length > 5 && (
+            <p className="mt-2 text-[10px] text-slate-500">And {reports.pending.length - 5} more pending reports.</p>
+          )}
+        </section>
+
+        <section className="ops-panel">
+          <SectionHeading
+            title={`Decisions required (${pendingApprovals.length})`}
+            action="All approvals"
+            onAction={() => onNavigate('doo_approvals')}
+          />
+          <p className="mt-1 text-[10px] text-slate-500">Task submissions waiting for your decision.</p>
+          <div className="mt-3 space-y-2">
+            {pendingApprovals.length ? pendingApprovals.slice(0, 3).map(task => (
+              <article key={task.id} className="rounded-lg border border-slate-200 p-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <strong className="block truncate text-[10px] text-slate-800">{task.title || 'Untitled task'}</strong>
+                    <span className="mt-0.5 block truncate text-[9px] text-slate-500">
+                      {task.departmentName || task.department || 'Operations'} · {task.assignedToName || task.assigneeName || 'Team'}
+                    </span>
+                  </div>
+                  <span className={`shrink-0 rounded px-1.5 py-1 text-[8px] font-bold ${priorityClass(task.priority)}`}>
+                    {task.priority || 'Medium'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onReviewTask?.(task)}
+                  className="mt-2 rounded-md bg-emerald-700 px-2.5 py-1.5 text-[9px] font-bold text-white transition hover:bg-emerald-800"
+                >
+                  Review decision
+                </button>
+              </article>
+            )) : (
+              <div className="py-8 text-center">
+                <ClipboardCheck className="mx-auto h-7 w-7 text-emerald-500" />
+                <p className="mt-2 text-xs font-semibold text-slate-700">No decisions are waiting.</p>
+              </div>
+            )}
+          </div>
+          {pendingApprovals.length > 3 && (
+            <button type="button" onClick={() => onNavigate('doo_approvals')} className="mt-2 text-[10px] font-semibold text-blue-700 hover:underline">
+              View {pendingApprovals.length - 3} more
+            </button>
+          )}
+        </section>
+      </div>
+
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
+        <section className="ops-panel">
+          <div className="grid gap-5 md:grid-cols-2">
+            <div>
+              <h3 className="ops-title">Monthly Sales Progress</h3>
+              <p className="mt-1 text-[10px] text-slate-500">Dealer orders month to date through {dateLabel}</p>
+              <div className="mt-4 flex items-center gap-4">
+                <ProgressRing
+                  value={monthlyProgress?.percentage || 0}
+                  label={monthlyProgress ? `${Math.min(monthlyProgress.percentage, 999)}%` : '—'}
+                  detail="of target"
+                  size={78}
+                  color={monthlyProgress?.met ? '#2FA66A' : '#2282C6'}
+                />
+                <div className="min-w-0 flex-1">
+                  <strong className="block text-base text-slate-900">
+                    {metricValue('bookings', info.monthlyBooked)} / {monthlyProgress?.target?.toLocaleString('en-IN') || '—'} Doors
+                  </strong>
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    {monthlyProgress
+                      ? `${monthlyProgress.remaining.toLocaleString('en-IN')} doors remaining`
+                      : targetState === 'error' || errors.bookings
+                        ? 'Sales target unavailable'
+                        : targetState === 'loading' || data.bookings === null
+                          ? 'Loading sales target and bookings…'
+                          : 'No monthly sales target configured.'}
+                  </p>
+                  {monthlyProgress && (
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full rounded-full ${monthlyProgress.met ? 'bg-emerald-600' : 'bg-blue-600'}`}
+                        style={{ width: `${Math.min(monthlyProgress.percentage, 100)}%` }}
+                      />
+                    </div>
+                  )}
+                  {monthlyProgress && (
+                    <p className="mt-1 text-[9px] text-slate-500">
+                      Target: {monthlyProgress.target.toLocaleString('en-IN')} doors
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="md:border-l md:border-slate-200 md:pl-5">
+              <h3 className="ops-title">Sales Trend <span className="text-[10px] font-normal text-slate-500">(Last 7 Days)</span></h3>
+              {data.bookings === null ? (
+                <p className="py-8 text-center text-xs text-slate-500">Loading sales trend…</p>
+              ) : errors.bookings ? (
+                <p className="py-8 text-center text-xs text-rose-700">Sales trend unavailable.</p>
+              ) : (
+                <>
+                  <svg viewBox="0 0 360 110" className="mt-3 h-[100px] w-full" role="img" aria-label="Dealer doors booked each day for the last seven days">
+                    {[20, 45, 70, 95].map(y => <line key={y} x1="0" y1={y} x2="360" y2={y} stroke="#E9EEF4" />)}
+                    <polyline points={trendPoints} fill="none" stroke="#1880CA" strokeWidth="2.5" />
+                    {info.trend.map((point, index) => (
+                      <circle key={point.date} cx={index * 60} cy={100 - point.value / maxTrend * 78} r="3.5" fill="#1880CA">
+                        <title>{`${point.date}: ${point.value} doors`}</title>
+                      </circle>
+                    ))}
+                  </svg>
+                  <div className="flex justify-between text-[9px] text-slate-500">
+                    {info.trend.map(point => <span key={point.date}>{point.date.slice(5)}</span>)}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section className="ops-panel">
+          <SectionHeading title="Today’s Key Activities" />
+          <div className="mt-2">
+            {info.activities.length ? info.activities.map(({ icon: Icon, ...activity }) => (
+              <div key={activity.id} className="flex items-center gap-2.5 border-b border-slate-100 py-2.5 last:border-0">
+                <span className={`ops-icon ops-${activity.color} h-8 w-8`}>
+                  <Icon size={16} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <strong className="block truncate text-[10px] text-slate-800">{activity.title}</strong>
+                  <span className="mt-0.5 block truncate text-[9px] text-slate-500">{activity.detail}</span>
+                </div>
+                <time className="shrink-0 text-[9px] text-slate-400">
+                  {formatTime(activity.at)}
+                </time>
+              </div>
+            )) : (
+              <p className="py-8 text-center text-xs text-slate-500">
+                {data.bookings === null || data.events === null
+                  ? 'Activity data is loading…'
+                  : 'No recorded bookings or dispatch activity for this date.'}
+              </p>
+            )}
+          </div>
+          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Live
+          </span>
+        </section>
+      </div>
+
+      <section className="ops-panel">
+        <SectionHeading
+          title={<>Department Performance <span className="font-normal text-slate-400">— {isSelectedToday ? 'Today' : dateLabel}</span></>}
+          action="View details"
+          onAction={() => onNavigate('doo_dept_oversight')}
+        />
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {focusedDepartments.map(department => {
+            const isSales = department.id === 'sales';
+            const isTransport = department.id === 'transport';
+            const value = isSales
+              ? metricValue('bookings', info.booked, ' Doors')
+              : isTransport
+                ? metricValue('events', info.dispatch, ' Doors')
+                : `${department.complete} / ${department.total} Tasks`;
+            const note = isSales
+              ? `${info.bookingCount} dealer bookings today`
+              : isTransport
+                ? `${department.complete} of ${department.total} tasks complete`
+                : `${department.blocked} blocked · ${department.inProgress + department.notStarted} open`;
+            const statusColor = department.blocked ? 'text-rose-700' : department.total && department.complete === department.total ? 'text-emerald-700' : 'text-slate-500';
+            const Icon = isSales ? DoorOpen : isTransport ? Truck : department.id === 'inventory' ? Boxes : department.id === 'quality' ? BadgeCheck : department.id === 'service' ? Users : FileCheck2;
+            return (
+              <button
+                key={department.id}
+                type="button"
+                onClick={() => onNavigate(`doo_department_${department.id}`)}
+                className="ops-department min-w-0 text-left transition hover:border-blue-300 hover:bg-white"
+              >
+                <span className={`ops-icon ${isSales ? 'ops-blue' : isTransport ? 'ops-green' : department.id === 'quality' ? 'ops-purple' : 'ops-amber'} h-9 w-9`}>
+                  <Icon size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[10px] font-semibold">{department.name}</span>
+                  <strong className="block truncate text-xs leading-5 text-slate-900">{value}</strong>
+                  <span className={`block truncate text-[9px] ${statusColor}`}>{note}</span>
+                </span>
+                <span className="shrink-0">
+                  {department.total && department.complete === department.total
+                    ? <CheckCircle2 size={16} className="text-emerald-600" />
+                    : <span className="text-[9px] font-bold text-slate-400">{department.completionPercent}%</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(300px,1fr)]">
+        <section className="ops-panel">
+          <SectionHeading title={<>My Tasks <span className="font-normal text-slate-400">— Director Operations</span></>} action="View tasks" onAction={() => onNavigate('doo_tasks')} />
+          <div className="mt-3 flex gap-5 border-b border-slate-200">
+            {['Today', 'This Week', 'Overdue'].map(tab => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setTaskTab(tab)}
+                className={`pb-2 text-[10px] font-semibold ${taskTab === tab ? 'border-b-2 border-blue-600 text-blue-700' : 'text-slate-500'}`}
+              >
+                {tab} {taskTab === tab && `(${info.myTasks.length})`}
+              </button>
+            ))}
+          </div>
+          <div className="mt-1">
+            {info.myTasks.length ? info.myTasks.slice(0, 5).map(task => (
+              <div key={task.id} className="flex items-center gap-2 border-b border-slate-100 py-2.5 text-[10px] last:border-0">
+                <span className={`h-3.5 w-3.5 shrink-0 rounded border ${String(task.status || '').toLowerCase() === 'completed' ? 'border-emerald-600 bg-emerald-600' : 'border-slate-300 bg-white'}`} />
+                <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{task.title || 'Untitled task'}</span>
+                <span className={`rounded px-1.5 py-1 text-[8px] font-bold ${priorityClass(task.priority)}`}>{task.priority || 'Medium'}</span>
+                <span className="hidden shrink-0 text-slate-500 sm:block">
+                  {taskDateKey(task)}{task.deadlineTime ? `, ${task.deadlineTime}` : ''}
+                </span>
+              </div>
+            )) : (
+              <p className="py-7 text-center text-xs text-slate-500">No {taskTab.toLowerCase()} tasks assigned to you.</p>
+            )}
+            {info.myTasks.length > 5 && (
+              <button type="button" onClick={() => onNavigate('doo_tasks')} className="mt-2 text-[10px] font-semibold text-blue-700 hover:underline">
+                View all {info.myTasks.length} tasks
+              </button>
+            )}
+          </div>
+        </section>
+
+        <section className="ops-panel">
+          <div className="flex items-center justify-between gap-2">
+            <SectionHeading title="Monthly KPI Summary" />
+            <span className="shrink-0 text-[9px] text-slate-500">{selectedDate.slice(0, 7)}</span>
+          </div>
+          <div className="mt-2">
+            {[
+              {
+                label: 'Sales (Doors)',
+                value: monthlyProgress
+                  ? `${monthlyProgress.achieved.toLocaleString('en-IN')} / ${monthlyProgress.target.toLocaleString('en-IN')}`
+                  : metricValue('bookings', info.monthlyBooked),
+                percent: monthlyProgress ? Math.min(monthlyProgress.percentage, 100) : null,
+                display: monthlyProgress ? `${monthlyProgress.percentage}%` : ''
+              },
+              {
+                label: 'Dispatch (Doors)',
+                value: metricValue('events', info.monthlyDispatch),
+                percent: null,
+                display: ''
+              },
+              {
+                label: 'Task completion',
+                value: `${todaySummary.complete} / ${todaySummary.total}`,
+                percent: todaySummary.completionPercent,
+                display: `${todaySummary.completionPercent}%`
+              },
+              {
+                label: 'Daily reports',
+                value: `${reports.submitted} / ${reports.total}`,
+                percent: reports.percent,
+                display: `${reports.percent}%`
+              }
+            ].map(item => (
+              <div key={item.label} className="grid grid-cols-[minmax(86px,1fr)_auto_minmax(60px,.8fr)_30px] items-center gap-2 border-b border-slate-100 py-2.5 text-[9px] last:border-0">
+                <strong className="text-slate-700">{item.label}</strong>
+                <span className="whitespace-nowrap text-right text-slate-600">{item.value}</span>
+                <span className="h-1.5 overflow-hidden rounded-full bg-slate-200">
+                  {item.percent !== null && <span className="block h-full rounded-full bg-blue-600" style={{ width: `${Math.min(item.percent, 100)}%` }} />}
+                </span>
+                <span className="text-right font-semibold text-slate-600">{item.display}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
 }

@@ -124,9 +124,11 @@ export default function DirectorOpsAppContainer({
           departmentReports={departmentReports}
           departmentReportsStatus={departmentReportsStatus}
           hierarchyReports={hierarchyReports}
+          pendingApprovals={pendingApprovals}
           tasks={tasks}
           currentUser={currentUser}
           onNavigate={setActivePage}
+          onReviewTask={setApprovalTask}
         />
       )}
 

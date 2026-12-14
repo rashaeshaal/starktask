@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import {
-  LayoutDashboard, FileSpreadsheet, FileCheck2, ClipboardCheck,
+  LayoutDashboard, FileSpreadsheet, FileCheck2, ClipboardCheck, Users,
   Store, Settings2, Landmark, TrendingUp, CheckSquare, PlusCircle, ListTodo,
-  AlertTriangle, Repeat, Bell, Calendar, BarChart3, User, LogOut,
+  AlertTriangle, Repeat, Bell, Calendar, BarChart3, User, LogOut, Truck,
+  Boxes, BadgeCheck, Megaphone,
   ChevronLeft, ChevronRight, Menu, X
 } from 'lucide-react';
 import { getTodayDateString } from '../dateUtils';
@@ -23,8 +24,15 @@ export const DIRECTOR_OPS_NAV = [
   {
     label: 'BUSINESS OVERSIGHT',
     items: [
-      { id: 'doo_departments', label: 'Departments', icon: Settings2 },
-      { id: 'doo_dept_oversight', label: 'Department Performance', icon: TrendingUp }
+      { id: 'doo_department_sales', label: 'Sales & Dealers', icon: Store },
+      { id: 'doo_department_transport', label: 'Orders & Dispatch', icon: Truck },
+      { id: 'doo_department_inventory', label: 'Inventory & Stock', icon: Boxes },
+      { id: 'doo_department_quality', label: 'Quality Control', icon: BadgeCheck },
+      { id: 'doo_department_finance', label: 'Accounts & Finance', icon: Landmark },
+      { id: 'doo_department_marketing', label: 'Marketing & Brand', icon: Megaphone },
+      { id: 'doo_department_hr', label: 'HR & Administration', icon: Users },
+      { id: 'doo_dept_oversight', label: 'Department Performance', icon: TrendingUp },
+      { id: 'doo_departments', label: 'All Departments', icon: Settings2 }
     ]
   },
   {
