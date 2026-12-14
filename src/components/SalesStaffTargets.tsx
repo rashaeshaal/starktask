@@ -6,6 +6,7 @@ import { isConfiguredSalesReport } from '../salesReportingChain';
 
 type Person = { id?: string; uid?: string; authUid?: string; employeeId?: string; fullName?: string; name?: string; role?: string; department?: string; departmentId?: string; reportingManagerId?: string; reportsTo?: string; status?: string; employmentStatus?: string };
 type Manager = Person & { downline?: string[] };
+const EMPTY_PEOPLE: (Person & { targetId: string })[] = [];
 
 export function SalesStaffTargets({ currentUser }: { currentUser: Manager; employees: Person[] }) {
   const [month, setMonth] = useState(getTodayDateString().slice(0, 7));
@@ -17,7 +18,7 @@ export function SalesStaffTargets({ currentUser }: { currentUser: Manager; emplo
   const managerDownlineKey = (currentUser.downline || []).map(String).join('|');
   const managerKey = `${currentUser.id || currentUser.uid || currentUser.employeeId || ''}:${managerDownlineKey}`;
   const [peopleData, setPeopleData] = useState<{ key: string; status: string; people: (Person & { targetId: string })[] }>({ key: '', status: 'loading', people: [] });
-  const people = peopleData.key === managerKey ? peopleData.people : [];
+  const people = peopleData.key === managerKey ? peopleData.people : EMPTY_PEOPLE;
   const peopleState = peopleData.key === managerKey ? peopleData.status : 'loading';
   const targetDocKey = `${personId}:${month}`;
   const [targetData, setTargetData] = useState<{ key: string; status: string }>({ key: '', status: 'idle' });

@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc, onSnapshot, query, where, Timestamp } from 'firebase/firestore';
 import {
-  AlertTriangle, ArrowRight, BadgeCheck, Boxes,
+  ArrowRight, BadgeCheck, Boxes,
   CheckCircle2, ClipboardCheck, Clock3, DoorOpen, FileCheck2, Package,
-  Store, Truck, Users
+  Truck, Users
 } from 'lucide-react';
 import { db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
@@ -29,7 +29,7 @@ const dayOffset = (date, offset) => {
   return result.toISOString().slice(0, 10);
 };
 
-const EMPTY_SOURCE_DATA = { bookings: null, dealers: null, events: null };
+const EMPTY_SOURCE_DATA = { bookings: null, events: null };
 
 const quantity = booking => Number(booking.totalQuantity) ||
   (booking.lines || []).reduce((sum, line) => sum + (Number(line.quantity) || 0), 0);
@@ -37,7 +37,6 @@ const quantity = booking => Number(booking.totalQuantity) ||
 const isFinished = task => ['completed', 'done', 'approved', 'cancelled', 'canceled']
   .includes(String(task.status || '').trim().toLowerCase());
 
-const isActiveDealer = dealer => String(dealer.status || '').trim().toLowerCase() === 'active';
 const formatTime = value => {
   if (!value) return '';
   const date = value?.toDate ? value.toDate() : new Date(value);
@@ -75,34 +74,6 @@ function ProgressRing({ value, label, detail, size = 86, color = '#2FA66A' }) {
         {detail && <span className="mt-1 text-[9px] text-slate-500">{detail}</span>}
       </div>
     </div>
-  );
-}
-
-function MetricCard({ icon: Icon, label, value, note, color, onClick }) {
-  const iconColor = {
-    blue: 'text-blue-700',
-    green: 'text-emerald-700',
-    purple: 'text-purple-700',
-    amber: 'text-amber-700',
-    red: 'text-rose-700'
-  }[color] || 'text-slate-700';
-  const content = (
-    <>
-      <Icon className={`h-7 w-7 shrink-0 ${iconColor}`} strokeWidth={1.7} />
-      <span className="min-w-0">
-        <span className="block text-[11px] font-semibold text-slate-600">{label}</span>
-        <strong className="mt-1 block truncate text-xl leading-tight text-slate-900">{value}</strong>
-        <span className="mt-1 block truncate text-[10px] text-slate-500">{note}</span>
-      </span>
-    </>
-  );
-
-  return onClick ? (
-    <button type="button" onClick={onClick} className={`ops-metric ops-${color} min-h-[82px] text-left transition hover:-translate-y-0.5 hover:shadow-sm`}>
-      {content}
-    </button>
-  ) : (
-    <div className={`ops-metric ops-${color} min-h-[82px]`}>{content}</div>
   );
 }
 
@@ -159,7 +130,6 @@ export default function LiveOperationsDashboard({
     const until = Timestamp.fromDate(new Date(`${dayOffset(selectedDate, 1)}T00:00:00+05:30`));
     const sources = [
       ['bookings', collection(db, 'dealerBookings')],
-      ['dealers', collection(db, 'dealers')],
       ['events', query(collection(db, 'doorEvents'), where('at', '>=', from), where('at', '<', until))]
     ];
     const unsubscribe = sources.map(([key, reference]) => onSnapshot(
@@ -259,7 +229,6 @@ export default function LiveOperationsDashboard({
       monthlyBooked: monthBookings.reduce((sum, booking) => sum + quantity(booking), 0),
       dispatch: dispatched(selectedEvents),
       monthlyDispatch: dispatched(monthEvents),
-      activeDealers: (data.dealers || []).filter(isActiveDealer).length,
       myTasks,
       trend,
       activities
@@ -304,11 +273,6 @@ export default function LiveOperationsDashboard({
   }, [hierarchyReports]);
 
   const todaySummary = dailyTaskSummary(tasks, selectedDate);
-  const overdueCount = tasks.filter(task => {
-    const dueDate = taskDateKey(task);
-    return !isFinished(task) && dueDate && dueDate < selectedDate;
-  }).length;
-  const attentionCount = todaySummary.blocked + overdueCount;
   const isSelectedToday = selectedDate === getTodayDateString();
   const dateLabel = new Intl.DateTimeFormat('en-IN', {
     weekday: 'long',
@@ -321,7 +285,6 @@ export default function LiveOperationsDashboard({
   const trendPoints = info.trend.map((point, index) =>
     `${index * 60},${100 - point.value / maxTrend * 78}`
   ).join(' ');
-  const quality = departmentStats.find(department => department.id === 'quality');
   const monthlyProgress = data.bookings !== null && !errors.bookings && targetState === 'ready'
     ? calculateSalesProgress(salesTarget, info.monthlyBooked)
     : null;
@@ -361,55 +324,45 @@ export default function LiveOperationsDashboard({
         <span className="text-[10px] text-slate-500">Live data · {dateLabel}</span>
       </div>
 
-      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
-        <MetricCard
-          icon={DoorOpen}
-          label="Sales (Today)"
-          value={metricValue('bookings', info.booked, ' Doors')}
-          note={`${info.bookingCount} dealer booking${info.bookingCount === 1 ? '' : 's'}`}
-          color="blue"
-          onClick={() => onNavigate('doo_department_sales')}
-        />
-        <MetricCard
-          icon={Truck}
-          label="Dispatch"
-          value={metricValue('events', info.dispatch, ' Doors')}
-          note="Dispatched today"
-          color="green"
-          onClick={() => onNavigate('doo_department_transport')}
-        />
-        <MetricCard
-          icon={BadgeCheck}
-          label="QC Tasks Done"
-          value={`${quality?.complete || 0} / ${quality?.total || 0}`}
-          note="Quality tasks completed today"
-          color="purple"
-          onClick={() => onNavigate('doo_department_quality')}
-        />
-        <MetricCard
-          icon={Store}
-          label="Active Dealers"
-          value={metricValue('dealers', info.activeDealers)}
-          note="Current dealer directory"
-          color="amber"
-          onClick={() => onNavigate('doo_department_sales')}
-        />
-        <MetricCard
-          icon={CheckCircle2}
-          label="Tasks Completed"
-          value={`${todaySummary.complete} / ${todaySummary.total}`}
-          note={`${todaySummary.completionPercent}% of scheduled tasks`}
-          color="blue"
-          onClick={() => onNavigate('doo_tasks')}
-        />
-        <MetricCard
-          icon={AlertTriangle}
-          label="Pending / Attention"
-          value={pendingApprovals.length + attentionCount}
-          note="Approvals, blocked and overdue"
-          color="red"
-          onClick={() => onNavigate(pendingApprovals.length ? 'doo_approvals' : 'doo_followups')}
-        />
+      <section className="ops-panel">
+        <h3 className="ops-title">Monthly Sales Progress</h3>
+        <p className="mt-1 text-[10px] text-slate-500">Dealer orders month to date through {dateLabel}</p>
+        <div className="mt-4 flex items-center gap-4">
+          <ProgressRing
+            value={monthlyProgress?.percentage || 0}
+            label={monthlyProgress ? `${Math.min(monthlyProgress.percentage, 999)}%` : '—'}
+            detail="of target"
+            size={78}
+            color={monthlyProgress?.met ? '#2FA66A' : '#2282C6'}
+          />
+          <div className="min-w-0 flex-1">
+            <strong className="block text-base text-slate-900">
+              {metricValue('bookings', info.monthlyBooked)} / {monthlyProgress?.target?.toLocaleString('en-IN') || '—'} Doors
+            </strong>
+            <p className="mt-1 text-[10px] text-slate-500">
+              {monthlyProgress
+                ? `${monthlyProgress.remaining.toLocaleString('en-IN')} doors remaining`
+                : targetState === 'error' || errors.bookings
+                  ? 'Sales target unavailable'
+                  : targetState === 'loading' || data.bookings === null
+                    ? 'Loading sales target and bookings…'
+                    : 'No monthly sales target configured.'}
+            </p>
+            {monthlyProgress && (
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className={`h-full rounded-full ${monthlyProgress.met ? 'bg-emerald-600' : 'bg-blue-600'}`}
+                  style={{ width: `${Math.min(monthlyProgress.percentage, 100)}%` }}
+                />
+              </div>
+            )}
+            {monthlyProgress && (
+              <p className="mt-1 text-[9px] text-slate-500">
+                Target: {monthlyProgress.target.toLocaleString('en-IN')} doors
+              </p>
+            )}
+          </div>
+        </div>
       </section>
 
       <div className="grid items-stretch gap-3 xl:grid-cols-3">
@@ -550,48 +503,7 @@ export default function LiveOperationsDashboard({
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
         <section className="ops-panel">
-          <div className="grid gap-5 md:grid-cols-2">
-            <div>
-              <h3 className="ops-title">Monthly Sales Progress</h3>
-              <p className="mt-1 text-[10px] text-slate-500">Dealer orders month to date through {dateLabel}</p>
-              <div className="mt-4 flex items-center gap-4">
-                <ProgressRing
-                  value={monthlyProgress?.percentage || 0}
-                  label={monthlyProgress ? `${Math.min(monthlyProgress.percentage, 999)}%` : '—'}
-                  detail="of target"
-                  size={78}
-                  color={monthlyProgress?.met ? '#2FA66A' : '#2282C6'}
-                />
-                <div className="min-w-0 flex-1">
-                  <strong className="block text-base text-slate-900">
-                    {metricValue('bookings', info.monthlyBooked)} / {monthlyProgress?.target?.toLocaleString('en-IN') || '—'} Doors
-                  </strong>
-                  <p className="mt-1 text-[10px] text-slate-500">
-                    {monthlyProgress
-                      ? `${monthlyProgress.remaining.toLocaleString('en-IN')} doors remaining`
-                      : targetState === 'error' || errors.bookings
-                        ? 'Sales target unavailable'
-                        : targetState === 'loading' || data.bookings === null
-                          ? 'Loading sales target and bookings…'
-                          : 'No monthly sales target configured.'}
-                  </p>
-                  {monthlyProgress && (
-                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className={`h-full rounded-full ${monthlyProgress.met ? 'bg-emerald-600' : 'bg-blue-600'}`}
-                        style={{ width: `${Math.min(monthlyProgress.percentage, 100)}%` }}
-                      />
-                    </div>
-                  )}
-                  {monthlyProgress && (
-                    <p className="mt-1 text-[9px] text-slate-500">
-                      Target: {monthlyProgress.target.toLocaleString('en-IN')} doors
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="md:border-l md:border-slate-200 md:pl-5">
+          <div>
               <h3 className="ops-title">Sales Trend <span className="text-[10px] font-normal text-slate-500">(Last 7 Days)</span></h3>
               {data.bookings === null ? (
                 <p className="py-8 text-center text-xs text-slate-500">Loading sales trend…</p>
@@ -613,7 +525,6 @@ export default function LiveOperationsDashboard({
                   </div>
                 </>
               )}
-            </div>
           </div>
         </section>
 
