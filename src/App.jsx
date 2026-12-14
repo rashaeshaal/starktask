@@ -55,7 +55,6 @@ import TeamPerformanceView from './TeamPerformanceView';
 import ReportsView from './ReportsView';
 import DealersDirectoryView from './DealersDirectoryView';
 import DealerBookingsView from './DealerBookingsView';
-import PwaInstallPrompt from './PwaInstallPrompt';
 import DevRoleSwitcher, { TEST_PERSONAS } from './DevRoleSwitcher';
 import { MySalesTarget, SalesStaffTargets } from './components/SalesStaffTargets';
 import DoorReturnsPage from './components/DoorReturnsPage';
@@ -351,8 +350,8 @@ export default function App() {
       await createFirestoreTask(newTaskData, activeEmployee);
       showToast('Task created and assigned successfully!', 'success');
       // Smooth navigation on submit:
-      // If task is assigned to currentUser or self-work, navigate to My Tasks;
-      // otherwise, navigate to Tasks Directory or My Tasks based on permissions.
+      // If task is assigned to currentUser or self-work, navigate to My Schedule;
+      // otherwise, navigate to Tasks Directory or My Schedule based on permissions.
       const assignedId = String(newTaskData.assignedToId || newTaskData.assignedTo || '');
       const myId = String(activeEmployee?.id || activeEmployee?.uid || activeEmployee?.employeeId || '');
       if (assignedId === myId || newTaskData.isSelfLogged) {
@@ -463,7 +462,50 @@ export default function App() {
     return <LoginScreen />;
   }
 
-  if (normalizeRoleName(activeEmployee?.role) === 'General Manager') {
+  if (
+    normalizeRoleName(activeEmployee?.role) === 'General Manager' ||
+    normalizeRoleName(activeEmployee?.role) === 'Director Operations' ||
+    normalizeRoleName(activeEmployee?.role) === 'Director of Operations (DOO)'
+  ) {
+    return (
+      <>
+        <DirectorOpsAppContainer
+          currentUser={activeEmployee}
+          tasks={tasks}
+          employees={employees}
+          departments={departments}
+          dealers={dealers}
+          dealerBookings={dealerBookings}
+          doorEvents={[]}
+          onSignOut={logout}
+          onOpenAssignModal={() => setIsAssignModalOpen(true)}
+          showToast={showToast}
+        />
+        {isAssignModalOpen && (
+          <TaskAssignmentModal
+            isOpen={isAssignModalOpen}
+            onClose={() => {
+              setIsAssignModalOpen(false);
+              setAssignModalPreset(null);
+            }}
+            employees={employees}
+            departments={departments}
+            currentUser={activeEmployee}
+            teams={teams}
+            teamMembers={teamMembers}
+            preset={assignModalPreset}
+            onTaskCreated={() => {
+              setIsAssignModalOpen(false);
+              setAssignModalPreset(null);
+              showToast('Operational task assigned successfully', 'success');
+            }}
+          />
+        )}
+      </>
+    );
+  }
+
+  if (false) {
     return (
       <>
         <GMAppContainer
@@ -501,10 +543,6 @@ export default function App() {
             }}
           />
         )}
-        <DevRoleSwitcher
-          activeEmployee={activeEmployee}
-          onSwitchRole={(persona) => setDevOverrideUser(persona)}
-        />
       </>
     );
   }
@@ -548,10 +586,6 @@ export default function App() {
             }}
           />
         )}
-        <DevRoleSwitcher
-          activeEmployee={activeEmployee}
-          onSwitchRole={(persona) => setDevOverrideUser(persona)}
-        />
       </>
     );
   }

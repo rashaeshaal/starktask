@@ -1,5 +1,5 @@
 // src/TaskPulseTeamView.jsx
-// Main view for "My Tasks" page in STARK STEEL SalesDoor Enterprise
+// Main view for "My Schedule" page in STARK STEEL SalesDoor Enterprise
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { TASK_STATUSES, TASK_PRIORITIES } from './rbac';
@@ -156,7 +156,7 @@ export default function TaskPulseTeamView({
         // Task Directory: Display all scoped tasks
         return true;
       } else {
-        // My Tasks View
+        // My Schedule View
         const taskAssigneeId = String(task.assignedToId || task.assignedTo || '');
         const taskAssigneeIds = Array.isArray(task.assigneeIds) ? task.assigneeIds.map(String) : [];
         const taskAssigneeName = String(task.assignedToName || '').toLowerCase();

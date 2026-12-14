@@ -119,7 +119,7 @@ export default function MyTasksPage({
     });
     let sourceTasks = Array.from(taskMap.values());
 
-    // Filter by assignee (My Tasks)
+    // Filter by assignee (My Schedule)
     if (initialViewMode === 'my_tasks') {
       sourceTasks = tasks.filter((task) => {
         const taskAssigneeId = String(task.assignedToId || task.assignedTo || '');
@@ -318,7 +318,7 @@ export default function MyTasksPage({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-[#E5E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
           <div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <span>My Tasks</span>
+              <span>My Schedule</span>
               <button
                 type="button"
                 onClick={() => setIsFavorite(!isFavorite)}

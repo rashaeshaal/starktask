@@ -201,14 +201,14 @@ export default function Sidebar({
               {canSeeMyTasks && (
                 <button
                   onClick={() => handleNavClick('my_tasks')}
-                  title={isCollapsed ? 'My Tasks' : ''}
+                  title={isCollapsed ? 'My Schedule' : ''}
                   className={navItemClass(activeTab === 'my_tasks')}
                 >
                   {activePill(activeTab === 'my_tasks')}
                   <ClipboardCheck className={`w-4 h-4 shrink-0 ${activeTab === 'my_tasks' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
                   {!isCollapsed && (
                     <div className="flex-1 flex items-center justify-between text-left">
-                      <span>My Tasks</span>
+                      <span>My Schedule</span>
                       {taskCounts?.myTasks > 0 && (
                         <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-[#0A422B] text-[#C1D5C9] border border-[#35614B]">
                           {taskCounts.myTasks}

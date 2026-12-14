@@ -1,5 +1,5 @@
 // src/TasksHeader.jsx
-// Page header and underline navigation tabs for My Tasks
+// Page header and underline navigation tabs for My Schedule
 
 import React from 'react';
 import { PlusCircle, Send, CheckSquare, Truck, Megaphone, Lock } from 'lucide-react';
@@ -58,7 +58,7 @@ export default function TasksHeader({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">
-            {isAllTasks ? 'Task Directory' : 'My Tasks'}
+            {isAllTasks ? 'Task Directory' : 'My Schedule'}
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             {isAllTasks ? `${todayCount} total operational tasks` : `${pluralize(todayCount, 'task')} today`}

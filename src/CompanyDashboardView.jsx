@@ -539,7 +539,7 @@ export default function CompanyDashboardView({
           </div>
         </div>
 
-        {/* Action shortcuts: Update Daily Order (Sales), My Tasks, Assign Task & Team Performance */}
+        {/* Action shortcuts: Update Daily Order (Sales), My Schedule, Assign Task & Team Performance */}
         <div className="flex items-center gap-2 flex-wrap">
           {(currentUser?.department || '').toLowerCase() === 'sales' && (
             <button
@@ -559,7 +559,7 @@ export default function CompanyDashboardView({
               className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] hover:bg-[#F3F6FA] text-[#172B40] text-xs font-semibold flex items-center gap-1.5 transition bg-white cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-[#087F8C]" />
-              <span>My Tasks</span>
+              <span>My Schedule</span>
             </button>
           )}
 

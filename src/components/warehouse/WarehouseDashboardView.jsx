@@ -111,7 +111,7 @@ export default function WarehouseDashboardView({
   }, [allWarehouseTasks, dateFilter, todayStr]);
 
   // 3. Supervisor-specific KPI Metrics
-  // Requirements: My Tasks Today, Team Tasks Assigned, Team Tasks Completed, Team Tasks In Progress, Pending Sign-Offs, Overdue Tasks, Active Operational Blockers
+  // Requirements: My Schedule Today, Team Tasks Assigned, Team Tasks Completed, Team Tasks In Progress, Pending Sign-Offs, Overdue Tasks, Active Operational Blockers
   const supervisorMetrics = useMemo(() => {
     const myTasksToday = warehouseTasks.filter(t => String(t.assignedToId || t.assignedTo) === myId);
     
@@ -219,7 +219,7 @@ export default function WarehouseDashboardView({
     });
   }, [allWarehouseTasks, teamEmployeeIds]);
 
-  // 6. Supervisor's My Tasks Today
+  // 6. Supervisor's My Schedule Today
   const mySupervisorTasks = useMemo(() => {
     return allWarehouseTasks.filter(t => {
       const aId = String(t.assignedToId || t.assignedTo || '');
@@ -410,7 +410,7 @@ export default function WarehouseDashboardView({
             onClick={() => setActiveTabSection('mytasks')}
             className={`px-3 py-1.5 rounded-lg transition shrink-0 cursor-pointer ${activeTabSection === 'mytasks' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'}`}
           >
-            My Tasks ({mySupervisorTasks.length})
+            My Schedule ({mySupervisorTasks.length})
           </button>
           <button
             onClick={() => setActiveTabSection('blockers')}
@@ -430,7 +430,7 @@ export default function WarehouseDashboardView({
       {/* SUPERVISOR KPI CARDS (Actual database records) - Premium SaaS Design */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
         <DashboardKPICard
-          label="My Tasks"
+          label="My Schedule"
           value={supervisorMetrics.myTasksCount}
           subtext="Assigned SOPs"
           icon={Layers}
@@ -823,7 +823,7 @@ export default function WarehouseDashboardView({
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">My Tasks Today (Supervisor SOP Execution)</h2>
+              <h2 className="text-sm font-bold text-slate-900">My Schedule Today (Supervisor SOP Execution)</h2>
               <p className="text-xs text-slate-500">Floor-level execution: Picking, Staging Bay, QC Handover, and Vehicle Loading</p>
             </div>
             <span className="text-xs font-semibold bg-emerald-50 text-[#14283F] px-2.5 py-1 rounded-lg">

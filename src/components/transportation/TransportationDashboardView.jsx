@@ -24,7 +24,7 @@ import DashboardKPICard from '../common/DashboardKPICard';
  * 5. Driver Performance Overview (HAREESH BABU, AKHIL, SIRAJUDHEEN, ABHAY, GAUTHAM, etc.)
  * 6. Pending Approval Queue (Approving Coordinator & direct escalation sign-offs)
  * 7. Operational Blocker Management (Breakdown, driver unavailable, route mismatch, godown closed)
- * 8. Manager Execution Section: My Tasks Today (`tpl_trans_readiness`)
+ * 8. Manager Execution Section: My Schedule Today (`tpl_trans_readiness`)
  * 9. Daily, Weekly, Monthly Performance & Departure Compliance Reports
  */
 export default function TransportationDashboardView({
@@ -637,7 +637,7 @@ export default function TransportationDashboardView({
             onClick={() => setActiveTabSection('mytasks')}
             className={`px-3 py-1.5 rounded-lg transition shrink-0 cursor-pointer ${activeTabSection === 'mytasks' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'}`}
           >
-            My Tasks ({myManagerTasks.length})
+            My Schedule ({myManagerTasks.length})
           </button>
           <button
             onClick={() => setActiveTabSection('blockers')}
@@ -1211,7 +1211,7 @@ export default function TransportationDashboardView({
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">My Tasks Today (Transport Manager Execution)</h2>
+              <h2 className="text-sm font-bold text-slate-900">My Schedule Today (Transport Manager Execution)</h2>
               <p className="text-xs text-slate-500">Fleet & Driver readiness verification (2:00 PM – 4:00 PM window)</p>
             </div>
             <span className="text-xs font-semibold bg-emerald-50 text-[#14283F] px-2.5 py-1 rounded-lg">

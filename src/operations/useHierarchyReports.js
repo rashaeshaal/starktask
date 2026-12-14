@@ -3,7 +3,7 @@ import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 
 export const HIERARCHY_REPORT_ROLES = [
-  { id:'gm', label:'General Manager', report:'Overall Operations', aliases:['general manager','gm'] },
+  // Direct reporting leaders under DOO/GM (CSO, Operations Manager, CFO)
   { id:'cso', label:'Chief Sales Officer', report:'Sales Performance', aliases:['chief sales officer','cso'] },
   { id:'operations', label:'Operations Manager', report:'Operations Performance', aliases:['operations manager','operations head'] },
   { id:'cfo', label:'Chief Financial Officer', report:'Financial Performance', aliases:['chief financial officer','chief finance officer','cfo'] }

@@ -22,7 +22,7 @@ export const TEST_PERSONAS = [
     role: 'Director Operations',
     department: 'management',
     expectedScope: SCOPES.COMPANY,
-    allowed: ['Dashboard (10 Depts)', 'Team Performance', 'All Tasks', 'Approvals', 'Escalations', 'My Tasks', 'To-Do', 'My Team', 'Employees', 'Dealers', 'Bookings', 'Reports'],
+    allowed: ['Dashboard (10 Depts)', 'Team Performance', 'All Tasks', 'Approvals', 'Escalations', 'My Schedule', 'To-Do', 'My Team', 'Employees', 'Dealers', 'Bookings', 'Reports'],
     forbidden: []
   },
   {
@@ -55,7 +55,7 @@ export const TEST_PERSONAS = [
     role: 'Brand Manager',
     department: 'marketing',
     expectedScope: SCOPES.DEPARTMENT,
-    allowed: ['Dashboard (Marketing Squad)', 'Team Performance (Marketing Only)', 'All Tasks (Requests Tab)', 'Approvals', 'My Tasks', 'To-Do', 'My Team', 'Reports (Marketing)'],
+    allowed: ['Dashboard (Marketing Squad)', 'Team Performance (Marketing Only)', 'All Tasks (Requests Tab)', 'Approvals', 'My Schedule', 'To-Do', 'My Team', 'Reports (Marketing)'],
     forbidden: ['Dealers', 'Bookings', 'Escalations', 'Employees Directory']
   },
   {
@@ -66,7 +66,7 @@ export const TEST_PERSONAS = [
     role: 'Leads Coordinator',
     department: 'marketing',
     expectedScope: SCOPES.DOWNLINE,
-    allowed: ['Dashboard (Squad Table)', 'Team Performance (Under Team)', 'Approvals (Graphic Designer & Photographer)', 'My Tasks', 'To-Do', 'My Team'],
+    allowed: ['Dashboard (Squad Table)', 'Team Performance (Under Team)', 'Approvals (Graphic Designer & Photographer)', 'My Schedule', 'To-Do', 'My Team'],
     forbidden: ['Dealers', 'Bookings', 'Reports', 'Employees Directory', 'Assign to Brand Manager']
   },
   {
@@ -77,7 +77,7 @@ export const TEST_PERSONAS = [
     role: 'Graphic Designer',
     department: 'marketing',
     expectedScope: SCOPES.SELF,
-    allowed: ['Dashboard (Changes Requested / My Tasks)', 'My Tasks', 'To-Do', 'My Team (Read-only)', 'Request from Marketing'],
+    allowed: ['Dashboard (Changes Requested / My Schedule)', 'My Schedule', 'To-Do', 'My Team (Read-only)', 'Request from Marketing'],
     forbidden: ['Assign Button', 'Approvals', 'Team Performance', 'Dealers', 'Bookings']
   },
   {
@@ -88,7 +88,7 @@ export const TEST_PERSONAS = [
     role: 'Photographer',
     department: 'marketing',
     expectedScope: SCOPES.SELF,
-    allowed: ['Dashboard (Changes Requested / My Tasks)', 'My Tasks', 'To-Do', 'My Team (Read-only)', 'Request from Marketing'],
+    allowed: ['Dashboard (Changes Requested / My Schedule)', 'My Schedule', 'To-Do', 'My Team (Read-only)', 'Request from Marketing'],
     forbidden: ['Assign Button', 'Approvals', 'Team Performance', 'Dealers', 'Bookings']
   },
   {
@@ -132,7 +132,7 @@ export const TEST_PERSONAS = [
     role: 'Sales Coordinator',
     department: 'sales',
     expectedScope: SCOPES.SELF,
-    allowed: ['Dashboard (My Tasks Today)', 'My Tasks', 'To-Do', 'My Team (Read-only)', 'Dealers', 'Bookings'],
+    allowed: ['Dashboard (My Schedule Today)', 'My Schedule', 'To-Do', 'My Team (Read-only)', 'Dealers', 'Bookings'],
     forbidden: ['Employees Directory', 'Approvals Queue', 'Escalations', 'Team Performance', 'Reports']
   },
   {
@@ -143,7 +143,7 @@ export const TEST_PERSONAS = [
     role: 'Operations Head',
     department: 'operations',
     expectedScope: SCOPES.DEPARTMENT,
-    allowed: ['Dashboard (All 4 Branches)', 'Assign to Anyone in Operations', 'Team Performance (All Operations)', 'Approvals', 'Escalations', 'My Tasks', 'To-Do', 'My Team', 'Reports'],
+    allowed: ['Dashboard (All 4 Branches)', 'Assign to Anyone in Operations', 'Team Performance (All Operations)', 'Approvals', 'Escalations', 'My Schedule', 'To-Do', 'My Team', 'Reports'],
     forbidden: ['Dealers', 'Bookings', 'Employees Directory', 'Cross-Dept Assignment outside Operations']
   },
   {
@@ -154,7 +154,7 @@ export const TEST_PERSONAS = [
     role: 'Warehouse In-charge',
     department: 'warehouse',
     expectedScope: SCOPES.DOWNLINE,
-    allowed: ['Dashboard (Warehouse Squad)', 'Assign down Warehouse branch', 'From Sales Tab', 'Approvals', 'My Tasks', 'To-Do', 'My Team', 'Request from Branch'],
+    allowed: ['Dashboard (Warehouse Squad)', 'Assign down Warehouse branch', 'From Sales Tab', 'Approvals', 'My Schedule', 'To-Do', 'My Team', 'Request from Branch'],
     forbidden: ['Dealers', 'Bookings', 'Assign to Drivers/Technicians/Storekeeper']
   },
   {
@@ -165,7 +165,7 @@ export const TEST_PERSONAS = [
     role: 'Transport Manager',
     department: 'transportation',
     expectedScope: SCOPES.DOWNLINE,
-    allowed: ['Dashboard (Transport Squad)', 'Assign down Transport branch', 'From Sales Tab', 'Approvals', 'My Tasks', 'To-Do', 'My Team', 'Request from Branch'],
+    allowed: ['Dashboard (Transport Squad)', 'Assign down Transport branch', 'From Sales Tab', 'Approvals', 'My Schedule', 'To-Do', 'My Team', 'Request from Branch'],
     forbidden: ['Dealers', 'Bookings', 'Assign to Loading Staff/Technicians']
   },
   {
@@ -176,7 +176,7 @@ export const TEST_PERSONAS = [
     role: 'Service Manager',
     department: 'service',
     expectedScope: SCOPES.DOWNLINE,
-    allowed: ['Dashboard (Service Squad)', 'Assign down Service branch', 'Approvals', 'My Tasks', 'To-Do', 'My Team', 'Request from Branch'],
+    allowed: ['Dashboard (Service Squad)', 'Assign down Service branch', 'Approvals', 'My Schedule', 'To-Do', 'My Team', 'Request from Branch'],
     forbidden: ['Dealers', 'Bookings', 'Assign to Warehouse/Transport']
   },
   {
@@ -187,7 +187,7 @@ export const TEST_PERSONAS = [
     role: 'Inventory Supervisor',
     department: 'inventory',
     expectedScope: SCOPES.DOWNLINE,
-    allowed: ['Dashboard (Inventory Squad)', 'Assign down Inventory (Storekeeper)', 'Approvals', 'My Tasks', 'To-Do', 'My Team', 'Request from Branch'],
+    allowed: ['Dashboard (Inventory Squad)', 'Assign down Inventory (Storekeeper)', 'Approvals', 'My Schedule', 'To-Do', 'My Team', 'Request from Branch'],
     forbidden: ['Dealers', 'Bookings', 'Assign to Warehouse/Transport']
   },
   {
@@ -198,7 +198,7 @@ export const TEST_PERSONAS = [
     role: 'Loading Staff',
     department: 'warehouse',
     expectedScope: SCOPES.SELF,
-    allowed: ['Frontline Mobile UI (Large Start/Done Buttons)', 'Submit 10MB Photo Proof', 'My Tasks', 'To-Do', 'My Team (Read-only)'],
+    allowed: ['Frontline Mobile UI (Large Start/Done Buttons)', 'Submit 10MB Photo Proof', 'My Schedule', 'To-Do', 'My Team (Read-only)'],
     forbidden: ['Assign Button', 'Approvals', 'Team Performance', 'Dealers', 'Bookings']
   },
   {
@@ -210,7 +210,7 @@ export const TEST_PERSONAS = [
     department: 'transportation',
     employeeId: '115',
     expectedScope: SCOPES.SELF,
-    allowed: ['Frontline Mobile UI (Large Start/Done Buttons)', 'Submit 10MB Photo Proof', 'My Tasks', 'To-Do', 'My Team (Read-only)', 'Door Bookings'],
+    allowed: ['Frontline Mobile UI (Large Start/Done Buttons)', 'Submit 10MB Photo Proof', 'My Schedule', 'To-Do', 'My Team (Read-only)', 'Door Bookings'],
     forbidden: ['Assign Button', 'Approvals', 'Team Performance', 'Dealers']
   },
   {
@@ -221,7 +221,7 @@ export const TEST_PERSONAS = [
     role: 'Technician',
     department: 'service',
     expectedScope: SCOPES.SELF,
-    allowed: ['Frontline Mobile UI (Large Start/Done Buttons)', 'Submit 10MB Photo Proof', 'My Tasks', 'To-Do', 'My Team (Read-only)'],
+    allowed: ['Frontline Mobile UI (Large Start/Done Buttons)', 'Submit 10MB Photo Proof', 'My Schedule', 'To-Do', 'My Team (Read-only)'],
     forbidden: ['Assign Button', 'Approvals', 'Team Performance', 'Dealers', 'Bookings']
   },
   {
@@ -232,7 +232,7 @@ export const TEST_PERSONAS = [
     role: 'Operations Assistant',
     department: 'operations',
     expectedScope: SCOPES.SELF,
-    allowed: ['Dashboard (My Tasks Today)', 'My Tasks', 'To-Do', 'My Team (Read-only)'],
+    allowed: ['Dashboard (My Schedule Today)', 'My Schedule', 'To-Do', 'My Team (Read-only)'],
     forbidden: ['Assign Button', 'Approvals', 'Team Performance', 'Dealers', 'Bookings']
   },
   {
@@ -254,7 +254,7 @@ export const TEST_PERSONAS = [
     role: 'Accountant',
     department: 'finance',
     expectedScope: SCOPES.SELF,
-    allowed: ['Dashboard (Payment Verification Queue & Today)', 'Cleared / Payment Hold Actions', 'Split Subtask for Self', 'My Tasks', 'To-Do', 'My Team (Read-only)'],
+    allowed: ['Dashboard (Payment Verification Queue & Today)', 'Cleared / Payment Hold Actions', 'Split Subtask for Self', 'My Schedule', 'To-Do', 'My Team (Read-only)'],
     forbidden: ['Assign Button', 'Approvals Queue', 'Team Performance', 'Dealers', 'Bookings', 'Reports']
   }
 ];

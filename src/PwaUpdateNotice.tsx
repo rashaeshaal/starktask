@@ -10,6 +10,10 @@ export default function PwaUpdateNotice() {
   const [available, setAvailable] = useState(false);
   useEffect(() => {
     if (!('serviceWorker' in navigator) || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+      ('standalone' in window.navigator && Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone)) ||
+      document.referrer.includes('android-app://');
+    if (!isStandalone) return;
     const current = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src');
     const currentPath = current ? new URL(current, location.origin).pathname : null;
     let active = true;
@@ -41,9 +45,9 @@ export default function PwaUpdateNotice() {
       }}
       className="fixed z-[100] mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-white p-4 text-sm text-slate-800 shadow-lg"
     >
-      <span>A new app version is available. Save your work, then update.</span>
+      <span>A new PWA version is available. Save your work, then update.</span>
       <button type="button" className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white" onClick={() => window.location.reload()}>
-        Update app
+        Update PWA
       </button>
     </div>
   );

@@ -319,8 +319,37 @@ export default function LiveOperationsDashboard({
        
       </div>
 
-      <section className="ops-panel">
-        <h3 className="ops-title">Monthly Sales Progress</h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <section className="ops-panel">
+          <h3 className="ops-title">Today's Sales Report</h3>
+          <p className="mt-1 text-[10px] text-slate-500">Bookings & turnover for {dateLabel}</p>
+          <div className="mt-4 flex items-center gap-4">
+            <ProgressRing
+              value={info.booked > 0 ? 100 : 0}
+              label={String(metricValue('bookings', info.booked))}
+              detail="doors"
+              size={78}
+              color="#0D9488"
+            />
+            <div className="min-w-0 flex-1 space-y-1">
+              <strong className="block text-base text-slate-900">
+                {metricValue('bookings', info.booked)} / {monthlyProgress?.dailyTarget ? monthlyProgress.dailyTarget.toLocaleString('en-IN') : '—'} Doors
+              </strong>
+              <div className="text-xs font-semibold text-[#0D9488]">
+                Turnover: ₹{Array.isArray(data.bookings)
+                  ? data.bookings
+                      .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 10) === selectedDate)
+                      .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
+                      .toLocaleString('en-IN')
+                  : '0'}
+              </div>
+              <p className="text-[10px] text-slate-500">Today total sale / target</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="ops-panel">
+          <h3 className="ops-title">Monthly Sales Progress</h3>
         <p className="mt-1 text-[10px] text-slate-500">Dealer orders month to date through {dateLabel}</p>
         <div className="mt-4 flex items-center gap-4">
           <ProgressRing
@@ -334,6 +363,14 @@ export default function LiveOperationsDashboard({
             <strong className="block text-base text-slate-900">
               {metricValue('bookings', info.monthlyBooked)} / {monthlyProgress?.target?.toLocaleString('en-IN') || '—'} Doors
             </strong>
+            <div className="mt-1 text-xs font-semibold text-[#0D9488]">
+              Turnover: ₹{Array.isArray(data.bookings)
+                ? data.bookings
+                    .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 7) === String(selectedDate || '').slice(0, 7))
+                    .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
+                    .toLocaleString('en-IN')
+                : '0'}
+            </div>
             <p className="mt-1 text-[10px] text-slate-500">
               {monthlyProgress
                 ? `${monthlyProgress.remaining.toLocaleString('en-IN')} doors remaining`
@@ -358,7 +395,53 @@ export default function LiveOperationsDashboard({
             )}
           </div>
         </div>
-      </section>
+        </section>
+
+        <section className="ops-panel">
+          <h3 className="ops-title">Operations Progress</h3>
+          <p className="mt-1 text-[10px] text-slate-500">Task execution for {dateLabel}</p>
+          <div className="mt-4 flex items-center gap-4">
+            <ProgressRing
+              value={todaySummary.completionPercent}
+              label={`${todaySummary.completionPercent}%`}
+              detail="done"
+              size={78}
+              color="#805AD5"
+            />
+            <div className="min-w-0 flex-1 space-y-1 text-xs">
+              <strong className="block text-base text-slate-900">
+                {todaySummary.complete} / {todaySummary.total} Tasks
+              </strong>
+              <p className="text-[10px] text-slate-500">
+                {todaySummary.open} open · {todaySummary.blocked} blocked
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="ops-panel">
+          <h3 className="ops-title">Accounts & Financial Outstanding</h3>
+          <p className="mt-1 text-[10px] text-slate-500">Payment verification & holds</p>
+          <div className="mt-4 space-y-2 text-xs">
+            <div className="flex items-center justify-between rounded-lg bg-teal-50/70 px-3 py-2 border border-teal-100">
+              <span className="font-medium text-slate-700">Pending Token Verification</span>
+              <strong className="text-[#0D9488]">
+                {Array.isArray(data.bookings)
+                  ? data.bookings.filter((b) => String(b.paymentStatus || b.status || '').toLowerCase().includes('pending')).length
+                  : '—'}
+              </strong>
+            </div>
+            <div className="flex items-center justify-between rounded-lg bg-rose-50/70 px-3 py-2 border border-rose-100">
+              <span className="font-medium text-slate-700">Payment Hold Orders</span>
+              <strong className="text-rose-700">
+                {Array.isArray(data.bookings)
+                  ? data.bookings.filter((b) => String(b.paymentStatus || b.accountsClearance || b.status || '').toLowerCase().includes('hold')).length
+                  : '—'}
+              </strong>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <div className="grid items-stretch gap-3 xl:grid-cols-3">
         <section className="ops-panel">
@@ -415,84 +498,6 @@ export default function LiveOperationsDashboard({
               );
             })}
           </div>
-        </section>
-
-        <section className="ops-panel">
-          <SectionHeading title="Where reports are pending" action="Daily operations" onAction={reviewReports} />
-          <p className="mt-1 text-[10px] text-slate-500">Follow up with leadership roles that have not submitted.</p>
-          <div className="mt-3 space-y-1">
-            {reports.loading ? (
-              <p className="py-8 text-center text-xs text-slate-500">Loading report submission status…</p>
-            ) : reports.pending.length ? reports.pending.slice(0, 5).map(person => (
-              <div key={person.uid || person.id} className="flex items-center gap-2 border-b border-slate-100 py-2.5">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-50 text-amber-700">
-                  <Clock3 size={14} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <strong className="block truncate text-[10px] text-slate-800">
-                    {person.fullName || person.name || person.role}
-                  </strong>
-                  <span className="block truncate text-[9px] text-slate-500">{person.role}</span>
-                </div>
-                <span className="shrink-0 text-[9px] font-semibold text-amber-700">Not submitted</span>
-              </div>
-            )) : reports.error ? (
-              <p className="py-8 text-center text-xs text-rose-700">Some report statuses could not be checked.</p>
-            ) : (
-              <div className="py-8 text-center">
-                <CheckCircle2 className="mx-auto h-7 w-7 text-emerald-500" />
-                <p className="mt-2 text-xs font-semibold text-slate-700">
-                  {reports.configuredTotal ? 'All available reports are submitted.' : 'No leadership accounts are configured for reports.'}
-                </p>
-              </div>
-            )}
-          </div>
-          {reports.pending.length > 5 && (
-            <p className="mt-2 text-[10px] text-slate-500">And {reports.pending.length - 5} more pending reports.</p>
-          )}
-        </section>
-
-        <section className="ops-panel">
-          <SectionHeading
-            title={`Decisions required (${pendingApprovals.length})`}
-            action="All approvals"
-            onAction={() => onNavigate('doo_approvals')}
-          />
-          <p className="mt-1 text-[10px] text-slate-500">Task submissions waiting for your decision.</p>
-          <div className="mt-3 space-y-2">
-            {pendingApprovals.length ? pendingApprovals.slice(0, 3).map(task => (
-              <article key={task.id} className="rounded-lg border border-slate-200 p-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <strong className="block truncate text-[10px] text-slate-800">{task.title || 'Untitled task'}</strong>
-                    <span className="mt-0.5 block truncate text-[9px] text-slate-500">
-                      {task.departmentName || task.department || 'Operations'} · {task.assignedToName || task.assigneeName || 'Team'}
-                    </span>
-                  </div>
-                  <span className={`shrink-0 rounded px-1.5 py-1 text-[8px] font-bold ${priorityClass(task.priority)}`}>
-                    {task.priority || 'Medium'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onReviewTask?.(task)}
-                  className="mt-2 rounded-md bg-emerald-700 px-2.5 py-1.5 text-[9px] font-bold text-white transition hover:bg-emerald-800"
-                >
-                  Review decision
-                </button>
-              </article>
-            )) : (
-              <div className="py-8 text-center">
-                <ClipboardCheck className="mx-auto h-7 w-7 text-emerald-500" />
-                <p className="mt-2 text-xs font-semibold text-slate-700">No decisions are waiting.</p>
-              </div>
-            )}
-          </div>
-          {pendingApprovals.length > 3 && (
-            <button type="button" onClick={() => onNavigate('doo_approvals')} className="mt-2 text-[10px] font-semibold text-blue-700 hover:underline">
-              View {pendingApprovals.length - 3} more
-            </button>
-          )}
         </section>
       </div>
 
@@ -603,7 +608,7 @@ export default function LiveOperationsDashboard({
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(300px,1fr)]">
         <section className="ops-panel">
-          <SectionHeading title={<>My Tasks <span className="font-normal text-slate-400">— Director Operations</span></>} action="View tasks" onAction={() => onNavigate('doo_tasks')} />
+          <SectionHeading title={<>My Schedule <span className="font-normal text-slate-400">— Director Operations</span></>} action="View tasks" onAction={() => onNavigate('doo_tasks')} />
           <div className="mt-3 flex gap-5 border-b border-slate-200">
             {['Today', 'This Week', 'Overdue'].map(tab => (
               <button

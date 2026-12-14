@@ -1,5 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { Download, Monitor, CheckCircle2, X, Smartphone } from 'lucide-react';
+import { Download, X } from 'lucide-react';
+
+function isRunningAsInstalledApp() {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true ||
+    document.referrer.includes('android-app://');
+}
+
+function hasSavedInstallState() {
+  try {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('salesdoor_pwa_installed') === 'true';
+  } catch (error) {
+    console.warn('Could not read PWA installation state:', error);
+    return false;
+  }
+}
 
 /**
  * PwaInstallPrompt:
@@ -10,49 +27,31 @@ import { Download, Monitor, CheckCircle2, X, Smartphone } from 'lucide-react';
  */
 export default function PwaInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
-  const [isInstallable, setIsInstallable] = useState(false);
-  const [isInstalled, setIsInstalled] = useState(false);
+  const [isInstalled, setIsInstalled] = useState(() => isRunningAsInstalledApp() || hasSavedInstallState());
   const [isDismissed, setIsDismissed] = useState(false);
 
   useEffect(() => {
-    // Check if already installed / running in standalone window
-    const checkIsInstalled = () => {
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
-                           window.navigator.standalone === true ||
-                           document.referrer.includes('android-app://');
-      if (isStandalone) {
-        setIsInstalled(true);
-        return true;
-      }
-      return false;
-    };
+    const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
 
-    if (checkIsInstalled()) {
-      return;
-    }
+    if (!window.isSecureContext || isLocalHost) return;
 
-    // Listen for install prompt event
     const handleBeforeInstallPrompt = (e) => {
       e.preventDefault();
       setDeferredPrompt(e);
-      setIsInstallable(true);
     };
 
-    // Listen for successful install event
     const handleAppInstalled = () => {
       setIsInstalled(true);
-      setIsInstallable(false);
       setDeferredPrompt(null);
-      localStorage.setItem('salesdoor_pwa_installed', 'true');
+      try {
+        localStorage.setItem('salesdoor_pwa_installed', 'true');
+      } catch (error) {
+        console.warn('Could not save PWA installation state:', error);
+      }
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
-
-    // Check localStorage flag
-    if (localStorage.getItem('salesdoor_pwa_installed') === 'true') {
-      setIsInstalled(true);
-    }
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -62,72 +61,70 @@ export default function PwaInstallPrompt() {
 
   const handleInstallClick = async () => {
     if (!deferredPrompt) {
-      // In case browser doesn't support deferred prompt (e.g. iOS Safari), show tip
-      alert("To install on iOS / Safari: Tap the Share button in your browser and select 'Add to Home Screen'.");
+      const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      alert(isAppleMobile
+        ? "To install: tap Share in your browser, then choose 'Add to Home Screen'."
+        : "To install: open your browser menu and choose 'Install app' or 'Add to Home Screen'.");
       return;
     }
 
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') {
-      setIsInstalled(true);
-      setIsInstallable(false);
-      localStorage.setItem('salesdoor_pwa_installed', 'true');
-    }
+    const prompt = deferredPrompt;
     setDeferredPrompt(null);
+    try {
+      await prompt.prompt();
+      const { outcome } = await prompt.userChoice;
+      if (outcome === 'accepted') {
+        setIsInstalled(true);
+        try {
+          localStorage.setItem('salesdoor_pwa_installed', 'true');
+        } catch (error) {
+          console.warn('Could not save PWA installation state:', error);
+        }
+      }
+    } catch (error) {
+      console.error('PWA installation prompt failed:', error);
+      alert('The app could not be installed. Please use your browser menu to install it.');
+    }
   };
 
-  // If already installed, or user dismissed, or not installable, don't show anything
-  if (isInstalled || isDismissed) {
-    return null;
-  }
+  const isLocalHost = typeof window === 'undefined' ||
+    ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+  if (isLocalHost || !window.isSecureContext || isInstalled || isDismissed) return null;
 
-  // Render header button / banner
   return (
-    <>
-      {/* 1. Header Action Button (Desktop & Tablet) */}
-      {isInstallable && (
-        <button
-          onClick={handleInstallClick}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#14283F] border border-emerald-300 text-xs font-bold transition shadow-2xs active:scale-95 shrink-0"
-          title="Install SalesDoor App on this device"
-        >
-          <Download className="w-3.5 h-3.5 text-emerald-800" />
-          <span className="hidden md:inline">Install App</span>
-        </button>
-      )}
-
-      {/* 2. Floating Bottom Notification on Mobile/Desktop if prompt available */}
-      {isInstallable && (
-        <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 max-w-sm w-[calc(100%-2rem)] bg-[#14283F] text-white p-3.5 rounded-2xl shadow-2xl border border-emerald-500/30 flex items-center justify-between gap-3 animate-in slide-in-from-bottom-5 duration-300">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-emerald-400 text-[#14283F] flex items-center justify-center font-bold shrink-0">
-              <Download className="w-5 h-5" />
-            </div>
-            <div className="truncate">
-              <div className="text-xs font-bold text-white truncate">Install SalesDoor ERP</div>
-              <div className="text-[10px] text-emerald-200/80 truncate">Fast desktop & mobile app access</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              onClick={handleInstallClick}
-              className="px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#14283F] font-bold text-xs shadow-xs transition"
-            >
-              Install
-            </button>
-            <button
-              onClick={() => setIsDismissed(true)}
-              className="p-1.5 text-white/60 hover:text-white rounded-lg transition"
-              title="Dismiss"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+    <div
+      style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}
+      className="fixed right-4 z-[110] flex w-[calc(100%-2rem)] max-w-sm items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-[#14283F] p-3.5 text-white shadow-2xl animate-in slide-in-from-bottom-5 duration-300"
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-400 text-[#14283F]">
+          <Download className="h-5 w-5" />
         </div>
-      )}
-    </>
+        <div className="min-w-0">
+          <div className="truncate text-xs font-bold">Install SalesDoor ERP</div>
+          <div className="truncate text-[10px] text-emerald-200/80">Fast desktop and mobile app access</div>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={handleInstallClick}
+          className="rounded-xl bg-emerald-400 px-3 py-1.5 text-xs font-bold text-[#14283F] shadow-xs transition hover:bg-emerald-300"
+        >
+          Install
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsDismissed(true)}
+          className="rounded-lg p-1.5 text-white/60 transition hover:text-white"
+          title="Dismiss"
+          aria-label="Dismiss install prompt"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
   );
 }
 
