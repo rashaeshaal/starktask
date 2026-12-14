@@ -183,8 +183,16 @@ export default function TodoView({ currentUser, showPageTitle = true }) {
 
     // Create next occurrence if completing a recurring to-do
     if (nextStatus === 'done' && todo.recurrence && todo.recurrence !== 'none') {
-      const days = todo.recurrence === 'daily' ? 1 : 7;
-      const nextDate = addDaysToIso(todo.dueDate || todayStr, days);
+      let nextDate;
+      if (todo.recurrence === 'monthly' || todo.recurrence === 'yearly') {
+        const d = new Date(`${todo.dueDate || todayStr}T00:00:00`);
+        if (todo.recurrence === 'monthly') d.setMonth(d.getMonth() + 1);
+        if (todo.recurrence === 'yearly') d.setFullYear(d.getFullYear() + 1);
+        nextDate = d.toISOString().slice(0, 10);
+      } else {
+        const days = todo.recurrence === 'daily' ? 1 : 7;
+        nextDate = addDaysToIso(todo.dueDate || todayStr, days);
+      }
       await addTodo({
         title: todo.title,
         note: todo.note || '',
@@ -564,6 +572,8 @@ export default function TodoView({ currentUser, showPageTitle = true }) {
               <option value="none">No repeat</option>
               <option value="daily">Daily</option>
               <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
             </select>
           </div>
         )}

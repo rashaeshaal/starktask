@@ -108,6 +108,8 @@ export default function TodoReminderView({
   const [activeTab, setActiveTab] = useState('today'); // 'today' | 'upcoming' | 'overdue' | 'starred' | 'completed' | 'all'
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('all');
   const [selectedCalendarDate, setSelectedCalendarDate] = useState(todayStr);
+  const [selectedPlanMonth, setSelectedPlanMonth] = useState(todayStr.slice(0, 7));
+  const [yearPlanAnchor, setYearPlanAnchor] = useState(`${todayStr.slice(0, 7)}-01`);
   const [searchQuery, setSearchQuery] = useState('');
 
   // Quick Add State (Inline modern creation)
@@ -335,6 +337,7 @@ export default function TodoReminderView({
       if (item.recurrence === 'daily') nextDue.setDate(nextDue.getDate() + 1);
       if (item.recurrence === 'weekly') nextDue.setDate(nextDue.getDate() + 7);
       if (item.recurrence === 'monthly') nextDue.setMonth(nextDue.getMonth() + 1);
+      if (item.recurrence === 'yearly') nextDue.setFullYear(nextDue.getFullYear() + 1);
 
       const nextDueStr = nextDue.toISOString().split('T')[0];
       const recurringClone = {
@@ -423,15 +426,20 @@ export default function TodoReminderView({
 
   // Tab counts
   const tabCounts = useMemo(() => {
+    const anchor = new Date(`${yearPlanAnchor}T00:00:00`);
+    const end = new Date(anchor);
+    end.setFullYear(end.getFullYear() + 1);
+    const endStr = end.toISOString().slice(0, 10);
     return {
       today: todos.filter(t => t.dueDate === todayStr && !t.completed).length,
       upcoming: todos.filter(t => t.dueDate > todayStr && !t.completed).length,
       overdue: todos.filter(t => t.dueDate < todayStr && !t.completed).length,
       starred: todos.filter(t => t.starred && !t.completed).length,
       completed: todos.filter(t => t.completed).length,
+      year: todos.filter(t => t.dueDate >= yearPlanAnchor && t.dueDate < endStr).length,
       all: todos.length
     };
-  }, [todos, todayStr]);
+  }, [todos, todayStr, yearPlanAnchor]);
 
   // Filtered & Sorted To-Dos
   const filteredTodos = useMemo(() => {
@@ -466,6 +474,9 @@ export default function TodoReminderView({
       if (activeTab === 'completed') {
         return t.completed;
       }
+      if (activeTab === 'year') {
+        return (t.dueDate || '').slice(0, 7) === selectedPlanMonth;
+      }
       if (activeTab === 'date') {
         return t.dueDate === selectedCalendarDate;
       }
@@ -486,7 +497,7 @@ export default function TodoReminderView({
       // Time of day
       return (a.dueTime || '').localeCompare(b.dueTime || '');
     });
-  }, [todos, activeTab, selectedCategoryFilter, selectedCalendarDate, searchQuery, todayStr]);
+  }, [todos, activeTab, selectedCategoryFilter, selectedCalendarDate, selectedPlanMonth, searchQuery, todayStr]);
 
   // Horizontal Interactive Calendar Strip Days (-3 to +10 days around selected date)
   const calendarStripDays = useMemo(() => {
@@ -512,6 +523,33 @@ export default function TodoReminderView({
     }
     return days;
   }, [selectedCalendarDate, todos, todayStr]);
+
+  // 12-month planning horizon
+  const yearPlanMonths = useMemo(() => {
+    const anchor = new Date(`${yearPlanAnchor}T00:00:00`);
+    return Array.from({ length: 12 }, (_, index) => {
+      const d = new Date(anchor);
+      d.setMonth(d.getMonth() + index);
+      const monthKey = d.toISOString().slice(0, 7);
+      const items = todos.filter(t => (t.dueDate || '').slice(0, 7) === monthKey);
+      return {
+        monthKey,
+        label: d.toLocaleDateString('en-US', { month: 'short' }),
+        year: d.getFullYear(),
+        total: items.length,
+        pending: items.filter(t => !t.completed).length,
+        completed: items.filter(t => t.completed).length
+      };
+    });
+  }, [todos, yearPlanAnchor]);
+
+  const handleShiftYearPlan = (months) => {
+    const d = new Date(`${yearPlanAnchor}T00:00:00`);
+    d.setMonth(d.getMonth() + months);
+    const nextAnchor = d.toISOString().slice(0, 10);
+    setYearPlanAnchor(nextAnchor);
+    setSelectedPlanMonth(nextAnchor.slice(0, 7));
+  };
 
   const handlePrevDay = () => {
     const d = new Date(selectedCalendarDate || todayStr);
@@ -803,6 +841,7 @@ export default function TodoReminderView({
                   <option value="daily">Daily</option>
                   <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
+                  <option value="yearly">Yearly</option>
                 </select>
               </div>
 
@@ -902,6 +941,73 @@ export default function TodoReminderView({
         </div>
       </div>
 
+      {/* 12-Month 1-Year Planning Overview */}
+      {activeTab === 'year' && (
+        <div className="bg-white p-3.5 rounded-2xl border border-[#E5EAF0] shadow-2xs space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-xs font-bold text-[#172B4D]">12-Month Plan</h3>
+              <p className="text-[10px] text-[#64748B] mt-0.5">
+                Showing {yearPlanMonths[0]?.label} {yearPlanMonths[0]?.year} to {yearPlanMonths[11]?.label} {yearPlanMonths[11]?.year}
+              </p>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleShiftYearPlan(-12)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 transition cursor-pointer"
+                title="Previous 12 months"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setYearPlanAnchor(`${todayStr.slice(0, 7)}-01`);
+                  setSelectedPlanMonth(todayStr.slice(0, 7));
+                }}
+                className="px-2 py-1.5 rounded-lg text-[10px] font-semibold text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => handleShiftYearPlan(12)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 transition cursor-pointer"
+                title="Next 12 months"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
+            {yearPlanMonths.map((month) => (
+              <button
+                type="button"
+                key={month.monthKey}
+                onClick={() => setSelectedPlanMonth(month.monthKey)}
+                className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                  selectedPlanMonth === month.monthKey
+                    ? 'bg-[#14283F] border-[#14283F] text-white shadow-sm'
+                    : 'bg-slate-50/60 border-[#E5EAF0] text-[#172B4D] hover:bg-white'
+                }`}
+              >
+                <div className={`text-[10px] font-bold ${selectedPlanMonth === month.monthKey ? 'text-emerald-300' : 'text-slate-500'}`}>
+                  {month.label} {month.year}
+                </div>
+                <div className="mt-1 flex items-end justify-between">
+                  <span className="text-lg font-bold font-mono">{month.pending}</span>
+                  <span className={`text-[9px] ${selectedPlanMonth === month.monthKey ? 'text-white/70' : 'text-slate-400'}`}>
+                    pending
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 6 & 9. VIEW NAVIGATION (SEGMENTED TABS) & CATEGORY FILTERS */}
       <div className="space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#E5EAF0] pb-2">
@@ -911,6 +1017,7 @@ export default function TodoReminderView({
               { id: 'today', label: 'Today', count: tabCounts.today },
               { id: 'upcoming', label: 'Upcoming', count: tabCounts.upcoming },
               { id: 'overdue', label: 'Overdue', count: tabCounts.overdue },
+              { id: 'year', label: '1-Year Plan', count: tabCounts.year },
               { id: 'starred', label: 'Starred', count: tabCounts.starred },
               { id: 'completed', label: 'Completed', count: tabCounts.completed },
               { id: 'all', label: 'All Items', count: tabCounts.all }
@@ -1361,6 +1468,21 @@ export default function TodoReminderView({
                     className="w-full bg-slate-50 border border-[#E5EAF0] rounded-xl px-2.5 py-2 text-xs"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#64748B] mb-1">Recurrence</label>
+                <select
+                  value={editingTodo.recurrence || 'none'}
+                  onChange={(e) => setEditingTodo({ ...editingTodo, recurrence: e.target.value })}
+                  className="w-full bg-slate-50 border border-[#E5EAF0] rounded-xl px-2.5 py-2 text-xs"
+                >
+                  <option value="none">None (One-time)</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                  <option value="yearly">Yearly</option>
+                </select>
               </div>
 
               <div>
