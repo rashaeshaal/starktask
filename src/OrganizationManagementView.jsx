@@ -71,6 +71,7 @@ export default function OrganizationManagementView({
   const [orgSettings, setOrgSettings] = useState({});
   const [selectedAccountsAssigneeId, setSelectedAccountsAssigneeId] = useState('');
   const [selectedQcAssigneeId, setSelectedQcAssigneeId] = useState('');
+  const [selectedTnQcAssigneeId, setSelectedTnQcAssigneeId] = useState('');
   const [selectedTransportAssigneeId, setSelectedTransportAssigneeId] = useState('');
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
@@ -101,6 +102,9 @@ export default function OrganizationManagementView({
       if (settings?.accountsAssigneeId) setSelectedAccountsAssigneeId(settings.accountsAssigneeId);
       if (settings?.qcAssigneeId || settings?.warehouseAssigneeId) {
         setSelectedQcAssigneeId(settings.qcAssigneeId || settings.warehouseAssigneeId);
+      }
+      if (settings?.qcTnAssigneeId) {
+        setSelectedTnQcAssigneeId(settings.qcTnAssigneeId);
       }
       if (settings?.transportAssigneeId) setSelectedTransportAssigneeId(settings.transportAssigneeId);
     });
@@ -154,6 +158,7 @@ export default function OrganizationManagementView({
     try {
       const accEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedAccountsAssigneeId);
       const qcEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedQcAssigneeId);
+      const tnQcEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedTnQcAssigneeId);
       const trEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedTransportAssigneeId);
 
       const updates = {};
@@ -164,6 +169,10 @@ export default function OrganizationManagementView({
       if (selectedQcAssigneeId) {
         updates.qcAssigneeId = selectedQcAssigneeId;
         updates.qcAssigneeName = qcEmp ? (qcEmp.fullName || qcEmp.name) : 'QC In-charge';
+      }
+      if (selectedTnQcAssigneeId) {
+        updates.qcTnAssigneeId = selectedTnQcAssigneeId;
+        updates.qcTnAssigneeName = tnQcEmp ? (tnQcEmp.fullName || tnQcEmp.name) : 'QC In-charge';
       }
       if (selectedTransportAssigneeId) {
         updates.transportAssigneeId = selectedTransportAssigneeId;
@@ -923,8 +932,8 @@ export default function OrganizationManagementView({
                         Tamil Nadu — QC In-charge / Supervisor
                       </label>
                       <select
-                        value={selectedQcAssigneeId}
-                        onChange={(e) => setSelectedQcAssigneeId(e.target.value)}
+                        value={selectedTnQcAssigneeId}
+                        onChange={(e) => setSelectedTnQcAssigneeId(e.target.value)}
                         className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#14283F]"
                       >
                         <option value="">-- Auto Select QC Lead --</option>

@@ -380,35 +380,43 @@ export default function LiveOperationsDashboard({
           </div>
           <p className="mt-1 text-[10px] text-slate-500">Bookings & turnover for {dateLabel}</p>
           <div className="mt-4 flex items-center gap-4">
-            <ProgressRing
-              value={dailyProgress?.percentage || 0}
-              label={String(metricValue('bookings', info.booked))}
-              detail={dailySalesTarget ? `${dailyProgress?.percentage || 0}% of target` : 'doors'}
-              size={78}
-              color="#0D9488"
-            />
-            <div className="min-w-0 flex-1 space-y-1">
-              <strong className="block text-base text-slate-900">
-                {metricValue('bookings', info.booked)} / {dailySalesTarget?.toLocaleString('en-IN') || '—'} Doors
-              </strong>
-              <div className="text-xs font-semibold text-[#0D9488]">
-                Turnover: ₹{Array.isArray(data.bookings)
-                  ? data.bookings
-                      .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 10) === selectedDate)
-                      .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
-                      .toLocaleString('en-IN')
-                  : '0'}
-              </div>
-              <p className="text-[10px] text-slate-500">
-                {dailyTargetState.status === 'loading'
-                  ? 'Loading daily target…'
-                  : dailyTargetState.status === 'error'
-                    ? 'Daily target unavailable'
-                    : dailySalesTarget
-                      ? 'Booked doors / daily target'
-                      : 'No daily target configured'}
-              </p>
-            </div>
+            {(() => {
+              const todayDayBookings = Array.isArray(data.bookings)
+                ? data.bookings.filter(b => dateKey(b.bookingDate || b.bookedAt || b.createdAt || b.date) === selectedDate)
+                : [];
+              const todayBooked = todayDayBookings.reduce((sum, b) => sum + quantity(b), 0);
+              const todayDispatched = todayDayBookings
+                .filter(b => ['dispatched', 'delivered', 'completed'].includes(String(b.status || '').trim().toLowerCase()))
+                .reduce((sum, b) => sum + quantity(b), 0);
+              const dispatchPct = todayBooked > 0 ? Math.min(100, Math.round((todayDispatched / todayBooked) * 100)) : 0;
+              return (
+                <>
+                  <ProgressRing
+                    value={dispatchPct}
+                    label={String(todayBooked)}
+                    detail="booked"
+                    size={78}
+                    color="#0D9488"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <strong className="block text-base text-slate-900">
+                      {todayDispatched} / {todayBooked} Doors
+                    </strong>
+                    <div className="text-xs font-semibold text-[#0D9488]">
+                      Turnover: ₹{Array.isArray(data.bookings)
+                        ? data.bookings
+                            .filter((b) => dateKey(b.createdAt || b.bookingDate || b.date) === selectedDate)
+                            .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
+                            .toLocaleString('en-IN')
+                        : '0'}
+                    </div>
+                    <p className="text-[10px] text-slate-500">
+                      Dispatched / booked doors ({dispatchPct}%)
+                    </p>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </section>
 

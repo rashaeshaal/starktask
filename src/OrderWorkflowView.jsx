@@ -225,7 +225,7 @@ export default function OrderWorkflowView({
   const [declineBooking, setDeclineBooking] = useState(null);
   const [paymentReview, setPaymentReview] = useState(null);
   const [mapRoute, setMapRoute] = useState(null);
-  const [routeActionBusy, setRouteActionBusy] = useState(false);
+  const [routeActionBusy, setRouteActionBusy] = useState('');
   const isAccounts = stage === 'accounts';
   const isQc = stage === 'qc';
   const [routes, setRoutes] = useState([]);
@@ -246,6 +246,10 @@ export default function OrderWorkflowView({
     if (!name || routes.includes(name)) return;
     await setDoc(doc(db, 'organizationSettings', 'transportRoutes'), { routes: [...routes, name] }, { merge: true });
     setNewRouteName('');
+  };
+
+  const handleDeleteRoute = async (routeName) => {
+    await setDoc(doc(db, 'organizationSettings', 'transportRoutes'), { routes: routes.filter((r) => r !== routeName) }, { merge: true });
   };
 
   const handleAssignRoute = async (bookingId, routeName, beforeId = null) => {
@@ -444,7 +448,7 @@ export default function OrderWorkflowView({
                 </div>
                 {isAccounts && state !== 'cleared' ? (
                   <button type="button" onClick={() => setPaymentReview({ booking, task })} className="shrink-0 rounded-lg bg-[#0877C9] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0663A8]">Verify payment</button>
-                ) : task ? (
+                ) : !isQc && task ? (
                   !isAccounts && !isQc && ['waiting_accounts', 'waiting_qc', 'hold'].includes(state) ? null : (
                   <button
                     type="button"
@@ -553,7 +557,7 @@ export default function OrderWorkflowView({
                     </div>
                   ))}
                 </div>
-                {routeCol !== 'Unassigned' && colOrders.length > 0 && <div><button type="button" disabled={routeActionBusy || unverifiedCount > 0} onClick={async () => { setPaymentError(''); setRouteActionBusy(true); try { await prepareRoute(routeCol, colOrders); setStatusFilter('route_reports'); } catch (error) { console.error(error); setPaymentError(error.message || 'Could not prepare the route.'); } finally { setRouteActionBusy(false); } }} className="w-full rounded-lg bg-[#16A36A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#15803d] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">{routeActionBusy ? 'Preparing...' : 'Route done'}</button>{unverifiedCount > 0 && <p className="mt-2 text-xs text-rose-700">Accounts must verify {unverifiedCount} {unverifiedCount === 1 ? 'order' : 'orders'} before this route can be completed.</p>}</div>}
+                {routeCol !== 'Unassigned' && colOrders.length > 0 && <div><button type="button" disabled={routeActionBusy === routeCol || unverifiedCount > 0} onClick={async () => { setPaymentError(''); setRouteActionBusy(routeCol); try { await prepareRoute(routeCol, colOrders); setStatusFilter('route_reports'); } catch (error) { console.error(error); setPaymentError(error.message || 'Could not prepare the route.'); } finally { setRouteActionBusy(''); } }} className="w-full rounded-lg bg-[#16A36A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#15803d] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">{routeActionBusy === routeCol ? 'Preparing...' : 'Route done'}</button>{unverifiedCount > 0 && <p className="mt-2 text-xs text-rose-700">Accounts must verify {unverifiedCount} {unverifiedCount === 1 ? 'order' : 'orders'} before this route can be completed.</p>}</div>}
               </div>
             );
           })}
@@ -579,7 +583,17 @@ export default function OrderWorkflowView({
             </form>
             <div className="flex flex-wrap gap-2">
               {routes.map((r) => (
-                <span key={r} className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{r}</span>
+                <span key={r} className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                  {r}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRoute(r)}
+                    aria-label={`Delete ${r}`}
+                    className="rounded-full p-0.5 text-blue-500 hover:bg-blue-200 hover:text-blue-900 cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
               ))}
             </div>
           </div>

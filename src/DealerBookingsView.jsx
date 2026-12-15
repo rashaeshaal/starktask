@@ -258,7 +258,16 @@ export default function DealerBookingsView({
       }
 
       return true;
-    }).sort((a, b) => (a.requiredBy || '').localeCompare(b.requiredBy || ''));
+    }).sort((a, b) => {
+      const toMs = item => {
+        const v = item.bookedAt || item.createdAt || item.bookingDate;
+        if (!v) return 0;
+        if (v.toDate) return v.toDate().getTime();
+        const t = new Date(v).getTime();
+        return Number.isNaN(t) ? 0 : t;
+      };
+      return toMs(b) - toMs(a);
+    });
   }, [scopedBookings, activeTab, selectedDealerFilter, searchQuery, todayStr]);
 
   // Door line handlers
@@ -351,7 +360,7 @@ export default function DealerBookingsView({
           hand: line.hand || 'LH',
           category: line.category || 'Standard'
         })),
-        assignedTo: dealerObj.assignedStaff || currentUser.fullName || currentUser.name,
+        assignedTo: currentUser.fullName || currentUser.name,
         assignedToId: currentUser.id || currentUser.uid
       }, currentUser);
 
@@ -556,7 +565,6 @@ export default function DealerBookingsView({
                   <th className="py-3 px-4">Dealer Showroom</th>
                   <th className="py-3 px-4">Doors & Models</th>
                   <th className="py-3 px-4">Required-By Date</th>
-                  <th className="py-3 px-4">Assigned Salesperson</th>
                   <th className="py-3 px-4 text-center">Status Flow</th>
                   <th className="py-3 px-4 text-right">Chain Details</th>
                 </tr>
@@ -597,11 +605,6 @@ export default function DealerBookingsView({
                           </span>
                         </div>
                         <span className="text-[10px] text-slate-400">Booked: {booking.bookingDate || booking.bookedAt?.slice(0, 10)}</span>
-                      </td>
-
-                      {/* Assigned staff */}
-                      <td className="py-3 px-4">
-                        <span className="font-medium text-slate-800">{booking.assignedTo || 'Sales Desk'}</span>
                       </td>
 
                       {/* Status Flow */}

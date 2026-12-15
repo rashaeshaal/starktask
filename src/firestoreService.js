@@ -953,7 +953,11 @@ export async function createDealerBookingWithChain(bookingData, user) {
         dynamicAccountsId = s.accountsAssigneeId;
         dynamicAccountsName = s.accountsAssigneeName || 'Accounts Manager';
       }
-      if (s.qcAssigneeId || s.warehouseAssigneeId) {
+      const isTamilNadu = String(bookingData.region || '').toLowerCase().includes('tamil');
+      if (isTamilNadu && s.qcTnAssigneeId) {
+        dynamicQcId = s.qcTnAssigneeId;
+        dynamicQcName = s.qcTnAssigneeName || 'QC In-charge';
+      } else if (s.qcAssigneeId || s.warehouseAssigneeId) {
         dynamicQcId = s.qcAssigneeId || s.warehouseAssigneeId;
         dynamicQcName = s.qcAssigneeName || s.warehouseAssigneeName || 'QC In-charge';
       }
