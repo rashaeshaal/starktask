@@ -16,6 +16,7 @@ import GMTaskOversightView from '../gm/GMTaskOversightView';
 import TodoView from '../TodoView';
 import TodoReminderView from '../TodoReminderView';
 import TeamTodoView from './TeamTodoView';
+import DailySalesStaffProgressView from './DailySalesStaffProgressView';
 import ApprovalsInbox from './ApprovalsInbox';
 import SupervisorApprovalModal from '../SupervisorApprovalModal';
 import { canApproveTask } from '../permissions';
@@ -204,7 +205,7 @@ export default function DirectorOpsAppContainer({
       {activePage === 'doo_assign_task' && <TaskAssignmentModal embedded isOpen currentUser={currentUser} tasks={tasks} employees={employees} departments={departments} teams={teams} teamMembers={teamMembers} onTaskCreated={onCreateTask} onClose={() => setActivePage('doo_tasks')} />}
       <TaskCreateModal
         isOpen={isCreateTaskOpen}
-        departments={departments}
+        currentUser={currentUser}
         initialPreset={createTaskPreset}
         onClose={() => {
           setIsCreateTaskOpen(false);
@@ -216,6 +217,9 @@ export default function DirectorOpsAppContainer({
       {activePage === 'doo_todo' && <TodoView currentUser={currentUser} showPageTitle={false} />}
       {activePage === 'doo_approvals' && <ApprovalsInbox tasks={pendingApprovals} onReview={setApprovalTask} />}
       {approvalTask && <SupervisorApprovalModal isOpen onClose={() => setApprovalTask(null)} task={approvalTask} currentUser={currentUser} allEmployees={employees} onApprovalDecided={async task => { await updateFirestoreTask(task.id, task, currentUser); showToast?.('Decision saved', 'success'); }} />}
+      {activePage === 'doo_daily_sales_details' && (
+        <DailySalesStaffProgressView selectedDate={selectedDate} onBack={() => setActivePage('doo_dashboard')} />
+      )}
       {activePage === 'doo_team_todo' && <TeamTodoView tasks={tasks} employees={employees} selectedDate={selectedDate} currentUser={currentUser} />}
 
       {activePage === 'doo_issues_decisions' && (

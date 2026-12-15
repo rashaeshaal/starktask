@@ -24,6 +24,34 @@ service cloud.firestore {
       return getUserData().get('role', '') in ['Accounts Manager', 'Accounts Executive', 'Finance Manager', 'CFO', 'Chief Finance Officer', 'Chief Financial Officer'];
     }
 
+    function isAccountsUser() {
+      let department = getUserData().get('department', getUserData().get('departmentId', ''));
+      let role = getUserData().get('role', '');
+      return department in ['finance', 'Finance', 'accounts', 'Accounts'] ||
+        role in ['Accounts Manager', 'Accounts Executive', 'Accountant', 'Junior Accountant', 'Finance Manager', 'CFO', 'Chief Finance Officer', 'Chief Financial Officer'];
+    }
+
+    function isWarehouseUser() {
+      let department = getUserData().get('department', getUserData().get('departmentId', ''));
+      let role = getUserData().get('role', '');
+      return department in ['warehouse', 'Warehouse'] ||
+        role in ['Warehouse In-charge', 'Warehouse Supervisor', 'Warehouse Executive'];
+    }
+
+    function isQualityControlUser() {
+      let department = getUserData().get('department', getUserData().get('departmentId', ''));
+      let role = getUserData().get('role', '');
+      return department in ['qc', 'QC', 'quality', 'Quality', 'quality control', 'Quality Control', 'quality_control'] ||
+        role in ['QC Supervisor', 'QC In-charge', 'QC Manager', 'Quality Inspector', 'Quality Control Manager'];
+    }
+
+    function isTransportUser() {
+      let department = getUserData().get('department', getUserData().get('departmentId', ''));
+      let role = getUserData().get('role', '');
+      return department in ['transport', 'Transport', 'transportation', 'Transportation', 'logistics', 'Logistics'] ||
+        role in ['Transport Manager', 'Transport Coordinator', 'Transport Supervisor', 'Transportation Manager', 'Transportation Coordinator', 'Logistics Manager', 'Logistics Coordinator'];
+    }
+
     function sameDepartment(data) {
       let dept = getUserData().get('department', getUserData().get('departmentId', ''));
       return dept != '' && (data.get('department', '') == dept || data.get('departmentId', '') == dept);
@@ -101,8 +129,14 @@ service cloud.firestore {
         role == 'Brand Manager' ||
         role == 'Service Manager' ||
         role == 'Transport Manager' ||
+        role == 'Transport Coordinator' ||
         role == 'Warehouse In-charge' ||
-        role == 'Inventory Supervisor'
+        role == 'Inventory Supervisor' ||
+        role == 'QC Supervisor' ||
+        role == 'QC In-charge' ||
+        role == 'QC Manager' ||
+        role == 'Quality Inspector' ||
+        role == 'Quality Control Manager'
       );
     }
 
@@ -281,6 +315,8 @@ service cloud.firestore {
         (isCSO() && resource.data.get('departmentId', resource.data.get('department', '')) in ['sales', 'marketing', 'expansion']) ||
         (isOperationsHead() && resource.data.get('departmentId', resource.data.get('department', '')) in ['operations', 'warehouse', 'transportation', 'service', 'inventory', 'qc', 'purchase', 'hr_admin']) ||
         (isAccountsManager() && resource.data.get('departmentId', resource.data.get('department', '')) in ['finance', 'accounts']) ||
+        (isQualityControlUser() && resource.data.get('departmentId', resource.data.get('department', '')) == 'qc') ||
+        (isTransportUser() && resource.data.get('departmentId', resource.data.get('department', '')) in ['qc', 'transportation']) ||
         resource.data.get('assignedToId', '') == request.auth.uid ||
         resource.data.get('createdById', '') == request.auth.uid ||
         resource.data.get('assignedById', '') == request.auth.uid ||
@@ -393,6 +429,17 @@ service cloud.firestore {
       allow write: if isAuthenticated() && isCompanyScope();
     }
 
+    match /dispatchRoutes/{routeId} {
+      allow read: if isAuthenticated() && (isTransportUser() || isQualityControlUser() || isAccountsUser() || isCompanyHead());
+      allow create: if isAuthenticated() && isTransportUser() && request.resource.data.state == 'prepared';
+      allow update: if isAuthenticated() && (
+        (isTransportUser() && resource.data.state == 'prepared' && request.resource.data.state == 'driver_assigned' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'driverName', 'vehicleNumber', 'driverAssignedAt'])) ||
+        (isQualityControlUser() && resource.data.state == 'driver_assigned' && request.resource.data.state == 'loaded' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'loadedAt'])) ||
+        (isAccountsUser() && (getUserData().get('employeeId', '') == '178' || request.auth.token.get('email', '') == 'muhammed.nihas@starkdoors.com') && resource.data.state == 'loaded' && request.resource.data.state == 'dispatched' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'dispatchedAt']))
+      );
+      allow delete: if false;
+    }
+
     // --- DEALERS & DEALER BOOKINGS ---
     match /dealers/{dealerId} {
       allow read: if isAuthenticated() && (isSalesLeadership() || resource.data.get('assignedToId', '') == request.auth.uid);
@@ -400,7 +447,7 @@ service cloud.firestore {
     }
 
     match /dealerBookings/{bookingId} {
-      allow read: if isAuthenticated() && (isSalesLeadership() || getUserData().get('department', '') == 'warehouse' || resource.data.get('assignedToId', '') == request.auth.uid || resource.data.get('assignedDriverId', '') == request.auth.uid);
+      allow read: if isAuthenticated() && (isSalesLeadership() || isAccountsUser() || isWarehouseUser() || isQualityControlUser() || isTransportUser() || resource.data.get('assignedToId', '') == request.auth.uid || resource.data.get('assignedDriverId', '') == request.auth.uid);
       allow create: if isAuthenticated();
       allow update: if isAuthenticated();
       allow delete: if isAuthenticated() && isCompanyScope();

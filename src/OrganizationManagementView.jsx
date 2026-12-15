@@ -70,7 +70,7 @@ export default function OrganizationManagementView({
   // Dynamic Order Chain Settings State
   const [orgSettings, setOrgSettings] = useState({});
   const [selectedAccountsAssigneeId, setSelectedAccountsAssigneeId] = useState('');
-  const [selectedWarehouseAssigneeId, setSelectedWarehouseAssigneeId] = useState('');
+  const [selectedQcAssigneeId, setSelectedQcAssigneeId] = useState('');
   const [selectedTransportAssigneeId, setSelectedTransportAssigneeId] = useState('');
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
@@ -99,7 +99,9 @@ export default function OrganizationManagementView({
     const unsub = subscribeToOrgSettings((settings) => {
       setOrgSettings(settings || {});
       if (settings?.accountsAssigneeId) setSelectedAccountsAssigneeId(settings.accountsAssigneeId);
-      if (settings?.warehouseAssigneeId) setSelectedWarehouseAssigneeId(settings.warehouseAssigneeId);
+      if (settings?.qcAssigneeId || settings?.warehouseAssigneeId) {
+        setSelectedQcAssigneeId(settings.qcAssigneeId || settings.warehouseAssigneeId);
+      }
       if (settings?.transportAssigneeId) setSelectedTransportAssigneeId(settings.transportAssigneeId);
     });
     return () => unsub();
@@ -130,11 +132,11 @@ export default function OrganizationManagementView({
     });
   }, [employees]);
 
-  const warehouseStaff = useMemo(() => {
+  const qcStaff = useMemo(() => {
     return employees.filter(e => {
       const d = (e.department || e.departmentId || '').toLowerCase();
       const r = (e.role || e.designation || '').toLowerCase();
-      return (d === 'warehouse' || r.includes('warehouse'));
+      return d.includes('qc') || d.includes('quality') || r.includes('qc') || r.includes('quality');
     });
   }, [employees]);
 
@@ -142,7 +144,7 @@ export default function OrganizationManagementView({
     return employees.filter(e => {
       const d = (e.department || e.departmentId || '').toLowerCase();
       const r = (e.role || e.designation || '').toLowerCase();
-      return (d === 'transportation' || d === 'transport' || r.includes('transport') || r.includes('driver'));
+      return r.includes('transport manager') || r.includes('transport coordinator');
     });
   }, [employees]);
 
@@ -151,7 +153,7 @@ export default function OrganizationManagementView({
     setIsSavingSettings(true);
     try {
       const accEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedAccountsAssigneeId);
-      const whEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedWarehouseAssigneeId);
+      const qcEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedQcAssigneeId);
       const trEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedTransportAssigneeId);
 
       const updates = {};
@@ -159,9 +161,9 @@ export default function OrganizationManagementView({
         updates.accountsAssigneeId = selectedAccountsAssigneeId;
         updates.accountsAssigneeName = accEmp ? (accEmp.fullName || accEmp.name) : 'Accounts Manager';
       }
-      if (selectedWarehouseAssigneeId) {
-        updates.warehouseAssigneeId = selectedWarehouseAssigneeId;
-        updates.warehouseAssigneeName = whEmp ? (whEmp.fullName || whEmp.name) : 'Warehouse In-charge';
+      if (selectedQcAssigneeId) {
+        updates.qcAssigneeId = selectedQcAssigneeId;
+        updates.qcAssigneeName = qcEmp ? (qcEmp.fullName || qcEmp.name) : 'QC In-charge';
       }
       if (selectedTransportAssigneeId) {
         updates.transportAssigneeId = selectedTransportAssigneeId;
@@ -169,7 +171,7 @@ export default function OrganizationManagementView({
       }
 
       await updateOrgSettings(updates, currentUser);
-      showToast('Order chain dispatch routing settings updated successfully!', 'success');
+      showToast('Order chain routing settings updated successfully!', 'success');
     } catch (err) {
       console.error('Failed to update routing settings:', err);
       showToast('Failed to save settings: ' + err.message, 'error');
@@ -838,7 +840,7 @@ export default function OrganizationManagementView({
                 Dealer Order & Dispatch Chain Routing
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Configure which personnel automatically receive linked workflow tasks when a salesperson books dealer orders.
+                Configure Accounts, QC, and Transport assignees. All three receive tasks when Sales books an order.
               </p>
             </div>
           </div>
@@ -882,38 +884,60 @@ export default function OrganizationManagementView({
                   </div>
                 </div>
 
-                {/* 2. Warehouse Staging & Loading Stage */}
+                {/* 2. Quality Inspection Stage */}
                 <div className="p-4 rounded-xl border border-slate-100 bg-slate-50 space-y-3">
                   <div className="flex items-center gap-2">
                     <span className="w-6 h-6 rounded-full bg-slate-700 text-white flex items-center justify-center font-bold text-xs">
                       2
                     </span>
                     <h3 className="font-bold text-slate-900 text-xs">
-                      Warehouse Desk (Stage 3: Picking & Staging)
+                      QC Desk (Stage 3: Quality Inspection)
                     </h3>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Receives door model picking, QC handover and dispatch staging instructions once payment is approved.
+                    Receives the order at booking time for quality inspection, in parallel with Accounts verification. Transport waits for both sign-offs before dispatch.
                   </p>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                      Warehouse In-charge / Supervisor
-                    </label>
-                    <select
-                      value={selectedWarehouseAssigneeId}
-                      onChange={(e) => setSelectedWarehouseAssigneeId(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#14283F]"
-                    >
-                      <option value="">-- Auto Select Department Head --</option>
-                      {warehouseStaff.map(emp => {
-                        const eid = emp.id || emp.uid || emp.employeeId;
-                        return (
-                          <option key={eid} value={eid}>
-                            {emp.fullName || emp.name} ({emp.role || emp.designation} · ID: {emp.employeeId || emp.id})
-                          </option>
-                        );
-                      })}
-                    </select>
+                  <div className="space-y-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Kerala — QC In-charge / Supervisor
+                      </label>
+                      <select
+                        value={selectedQcAssigneeId}
+                        onChange={(e) => setSelectedQcAssigneeId(e.target.value)}
+                        className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#14283F]"
+                      >
+                        <option value="">-- Auto Select QC Lead --</option>
+                        {qcStaff.map(emp => {
+                          const eid = emp.id || emp.uid || emp.employeeId;
+                          return (
+                            <option key={eid} value={eid}>
+                              {emp.fullName || emp.name} ({emp.role || emp.designation} · ID: {emp.employeeId || emp.id})
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Tamil Nadu — QC In-charge / Supervisor
+                      </label>
+                      <select
+                        value={selectedQcAssigneeId}
+                        onChange={(e) => setSelectedQcAssigneeId(e.target.value)}
+                        className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#14283F]"
+                      >
+                        <option value="">-- Auto Select QC Lead --</option>
+                        {qcStaff.map(emp => {
+                          const eid = emp.id || emp.uid || emp.employeeId;
+                          return (
+                            <option key={eid} value={eid}>
+                              {emp.fullName || emp.name} ({emp.role || emp.designation} · ID: {emp.employeeId || emp.id})
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
                   </div>
                 </div>
 
@@ -928,7 +952,7 @@ export default function OrganizationManagementView({
                     </h3>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Receives the gate pass, trip sheet, route delivery plan and final customer POD sign-off task.
+                    Receives the transport task at booking time; dispatch stays locked until Accounts clears payment and QC signs off.
                   </p>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">

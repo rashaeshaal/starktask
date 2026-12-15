@@ -5,7 +5,17 @@ import {
   ChevronLeft, ChevronRight, X, LogOut, Package, Briefcase, Plus
 } from 'lucide-react';
 import { useAuth } from './AuthContext';
-import { getScope, canAccess, SCOPES, PAGES, normalizeRoleName } from './permissions';
+import {
+  getScope,
+  canAccess,
+  SCOPES,
+  PAGES,
+  normalizeRoleName,
+  isAccountsUser,
+  isWarehouseUser,
+  isQualityControlUser,
+  isTransportUser
+} from './permissions';
 import { canAccessSales } from './salesPermissions';
 
 /**
@@ -60,6 +70,10 @@ export default function Sidebar({
   const canSeeDealers = canAccess(currentUser, PAGES.DEALERS);
   const canSeeBookings = canAccess(currentUser, PAGES.BOOKINGS);
   const canSeeReports = canAccess(currentUser, PAGES.REPORTS);
+  const accountsUser = isAccountsUser(currentUser);
+  const warehouseUser = isWarehouseUser(currentUser);
+  const qualityControlUser = isQualityControlUser(currentUser);
+  const transportUser = isTransportUser(currentUser);
 
   const getInitials = (name) => {
     if (!name) return 'SS';
@@ -287,12 +301,12 @@ export default function Sidebar({
             </div>
           </div>
 
-          {/* GROUP 3: SALES NETWORK (Where authorized) */}
+          {/* GROUP 3: SALES NETWORK / FINANCE ORDERS (Where authorized) */}
           {(canSeeMySales || canSeeReturns || canSeeBookings || (showSalesModule && canSeeDealers)) && (
             <div>
               {!isCollapsed && (
                 <p className="px-3 text-[10px] font-semibold text-[#C1D5C9]/70 uppercase tracking-wider mb-1.5">
-                  Sales Network
+                  {accountsUser ? 'Finance' : qualityControlUser ? 'Quality Control' : transportUser ? 'Transport' : warehouseUser ? 'Warehouse' : 'Sales Network'}
                 </p>
               )}
               <div className="space-y-0.5">
@@ -324,12 +338,12 @@ export default function Sidebar({
                 {canSeeBookings && (
                   <button
                     onClick={() => handleNavClick('bookings')}
-                    title={isCollapsed ? 'Door Orders' : ''}
+                    title={isCollapsed ? (accountsUser || qualityControlUser || transportUser ? 'Orders' : 'Door Orders') : ''}
                     className={navItemClass(activeTab === 'bookings')}
                   >
                     {activePill(activeTab === 'bookings')}
                     <Package className={`w-4 h-4 shrink-0 ${activeTab === 'bookings' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
-                    {!isCollapsed && <span>Door Bookings</span>}
+                    {!isCollapsed && <span>{accountsUser || qualityControlUser || transportUser ? 'Orders' : 'Door Bookings'}</span>}
                   </button>
                 )}
               </div>

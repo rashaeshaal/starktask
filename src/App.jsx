@@ -26,9 +26,19 @@ import {
   updateFirestoreTask, 
   subscribeToNotifications,
   subscribeToDealers,
-  subscribeToDealerBookings
+  subscribeToDealerBookings,
+  subscribeToOrderWorkflowTasks
 } from './firestoreService';
-import { getScope, canAccess, SCOPES, PAGES, normalizeRoleName } from './permissions';
+import {
+  getScope,
+  canAccess,
+  SCOPES,
+  PAGES,
+  normalizeRoleName,
+  isAccountsUser,
+  isQualityControlUser,
+  isTransportUser
+} from './permissions';
 import { canAccessSales } from './salesPermissions';
 import { db } from './firebase';
 import { 
@@ -55,6 +65,7 @@ import TeamPerformanceView from './TeamPerformanceView';
 import ReportsView from './ReportsView';
 import DealersDirectoryView from './DealersDirectoryView';
 import DealerBookingsView from './DealerBookingsView';
+import OrderWorkflowView from './OrderWorkflowView';
 import DevRoleSwitcher, { TEST_PERSONAS } from './DevRoleSwitcher';
 import { MySalesTarget, SalesStaffTargets } from './components/SalesStaffTargets';
 import DoorReturnsPage from './components/DoorReturnsPage';
@@ -84,6 +95,7 @@ export default function App() {
   const [teams, setTeams] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [departmentOrderTasks, setDepartmentOrderTasks] = useState([]);
   const [notifications, setNotifications] = useState([]);
 
   // Live Dealers & Bookings
@@ -127,6 +139,11 @@ export default function App() {
     role: 'Employee',
     department: 'operations'
   };
+  const workflowTasks = useMemo(() => {
+    const byId = new Map();
+    [...tasks, ...departmentOrderTasks].forEach(task => byId.set(task.id, task));
+    return Array.from(byId.values());
+  }, [tasks, departmentOrderTasks]);
 
   const userScope = getScope(activeEmployee);
   const isSales = canAccessSales(activeEmployee);
@@ -161,7 +178,7 @@ export default function App() {
 
   // 1. Master Data Listeners
   useEffect(() => {
-    setEmployees([]); setTeams([]); setTeamMembers([]); setDealers([]); setDealerBookings([]); setTasks([]); setNotifications([]);
+    setEmployees([]); setTeams([]); setTeamMembers([]); setDealers([]); setDealerBookings([]); setTasks([]); setDepartmentOrderTasks([]); setNotifications([]);
     if (!currentUser?.uid || !userProfile) return undefined;
     const unsubDepts = subscribeToDepartments(setDepartments);
     const unsubDes = subscribeToDesignations(setDesignations);
@@ -200,9 +217,14 @@ export default function App() {
 
     // Use current activeEmployee identifier as stable trigger to prevent re-attaching listeners
     const unsubTasks = subscribeToTasks(userProfile, setTasks, employees);
-    const unsubNotifs = subscribeToNotifications(currentUser.uid, setNotifications);
+    const unsubOrderTasks = subscribeToOrderWorkflowTasks(setDepartmentOrderTasks, userProfile);
+    const unsubNotifs = subscribeToNotifications(
+      [currentUser.uid, activeEmployee?.id, activeEmployee?.employeeId].filter(Boolean),
+      setNotifications
+    );
 
     return () => {
+      unsubOrderTasks && unsubOrderTasks();
       unsubTasks && unsubTasks();
       unsubNotifs && unsubNotifs();
     };
@@ -699,18 +721,28 @@ export default function App() {
 
             {/* VIEW 2: Dealer Bookings (Daily Order Management) */}
             {activeTab === 'bookings' && canAccess(activeEmployee, PAGES.BOOKINGS) && (
-              <DealerBookingsView
-                currentUser={activeEmployee}
-                bookings={dealerBookings}
-                dealers={dealers}
-                employees={employees}
-                tasks={tasks}
-                onOpenAssignOrderModal={(preset) => {
-                  setAssignModalPreset(preset);
-                  setIsAssignModalOpen(true);
-                }}
-                onOpenTaskDetails={(task) => setSelectedTaskForExec(task)}
-              />
+              isAccountsUser(activeEmployee) || isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) ? (
+                <OrderWorkflowView
+                  currentUser={activeEmployee}
+                  bookings={dealerBookings}
+                  tasks={workflowTasks}
+                  stage={isAccountsUser(activeEmployee) ? 'accounts' : isQualityControlUser(activeEmployee) ? 'qc' : 'transportation'}
+                  onOpenTaskDetails={(task) => setSelectedTaskForExec(task)}
+                />
+              ) : (
+                <DealerBookingsView
+                  currentUser={activeEmployee}
+                  bookings={dealerBookings}
+                  dealers={dealers}
+                  employees={employees}
+                  tasks={workflowTasks}
+                  onOpenAssignOrderModal={(preset) => {
+                    setAssignModalPreset(preset);
+                    setIsAssignModalOpen(true);
+                  }}
+                  onOpenTaskDetails={(task) => setSelectedTaskForExec(task)}
+                />
+              )
             )}
 
             {/* VIEW 2.5: Dedicated Dealers Directory View */}
@@ -1244,7 +1276,7 @@ export default function App() {
           task={selectedTaskForExec}
           currentUser={activeEmployee}
           allEmployees={employees}
-          allTasks={tasks}
+          allTasks={workflowTasks}
           bookings={dealerBookings}
           onTaskUpdated={handleTaskUpdated}
         />

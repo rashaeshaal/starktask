@@ -1,8 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { 
   initializeFirestore, 
-  persistentLocalCache, 
-  persistentMultipleTabManager 
+  memoryLocalCache 
 } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 import { getStorage } from "firebase/storage";
@@ -23,11 +22,9 @@ export const firebaseConfig = {
 // Initialize Firebase App
 const app = initializeApp(firebaseConfig);
 
-// Initialize Cloud Firestore with persistent multi-tab cache to cut billable reads drastically
+// Initialize Cloud Firestore with in-memory cache to avoid localStorage QuotaExceededError
 export const db = initializeFirestore(app, {
-  localCache: persistentLocalCache({
-    tabManager: persistentMultipleTabManager()
-  })
+  localCache: memoryLocalCache()
 });
 export const auth = getAuth(app);
 export const storage = getStorage(app);

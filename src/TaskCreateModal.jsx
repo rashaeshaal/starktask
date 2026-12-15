@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { TASK_PRIORITIES } from './rbac';
 import { getTodayDateString } from './dateUtils';
@@ -6,31 +6,26 @@ import { getTodayDateString } from './dateUtils';
 export default function TaskCreateModal({
   isOpen,
   onClose,
-  departments = [],
+  currentUser,
   initialPreset = null,
   onSave
 }) {
-  const defaultDepartment = useMemo(
-    () => departments.find((department) => department.id === 'operations')?.id || departments[0]?.id || 'operations',
-    [departments]
-  );
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [departmentId, setDepartmentId] = useState(defaultDepartment);
   const [priority, setPriority] = useState(TASK_PRIORITIES.MEDIUM);
-  const [deadlineDate, setDeadlineDate] = useState(getTodayDateString());
+  const [startDate, setStartDate] = useState(getTodayDateString());
+  const [dueDate, setDueDate] = useState(getTodayDateString());
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (isOpen && departments.length && !departments.some((department) => department.id === departmentId)) {
-      setDepartmentId(defaultDepartment);
+    if (isOpen) {
+      const presetDate = initialPreset?.dueDate || getTodayDateString();
+      setStartDate(initialPreset?.startDate || presetDate);
+      setDueDate(presetDate);
+      setError('');
     }
-  }, [isOpen, departments, departmentId, defaultDepartment]);
-
-  useEffect(() => {
-    if (isOpen) setDeadlineDate(initialPreset?.dueDate || getTodayDateString());
-  }, [isOpen, initialPreset?.dueDate]);
+  }, [isOpen, initialPreset?.startDate, initialPreset?.dueDate]);
 
   if (!isOpen) return null;
 
@@ -38,6 +33,14 @@ export default function TaskCreateModal({
     event.preventDefault();
     if (!title.trim()) {
       setError('Enter a task title.');
+      return;
+    }
+    if (!startDate || !dueDate) {
+      setError('Choose both a start date and a due date.');
+      return;
+    }
+    if (dueDate < startDate) {
+      setError('Due date cannot be earlier than the start date.');
       return;
     }
     if (!onSave) {
@@ -48,19 +51,23 @@ export default function TaskCreateModal({
     setError('');
     setIsSaving(true);
     try {
-      const departmentName = departments.find((department) => department.id === departmentId)?.name || departmentId;
+      const departmentId = currentUser?.departmentId || currentUser?.department || 'operations';
+      const departmentName = currentUser?.department || currentUser?.departmentName || 'Operations';
       await onSave({
         title: title.trim(),
         description: description.trim(),
-        department: departmentId,
+        department: currentUser?.department || departmentId,
         departmentId,
         departmentName,
         priority,
         status: 'Pending',
         progressPercentage: 0,
-        deadlineDate,
+        startDate,
+        taskDate: startDate,
+        date: startDate,
+        deadlineDate: dueDate,
+        dueDate,
         deadlineTime: '18:00',
-        taskDate: deadlineDate,
         assignedToId: null,
         assignedTo: null,
         assigneeIds: [],
@@ -68,7 +75,8 @@ export default function TaskCreateModal({
       });
       setTitle('');
       setDescription('');
-      setDeadlineDate(getTodayDateString());
+      setStartDate(getTodayDateString());
+      setDueDate(getTodayDateString());
       onClose?.();
     } catch (saveError) {
       console.error('Failed to create task:', saveError);
@@ -122,20 +130,6 @@ export default function TaskCreateModal({
 
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-slate-700">Department</span>
-            <select
-              value={departmentId}
-              onChange={(event) => setDepartmentId(event.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              {departments.map((department) => (
-                <option key={department.id} value={department.id}>{department.name}</option>
-              ))}
-              {!departments.length && <option value="operations">Operations</option>}
-            </select>
-          </label>
-
-          <label className="block space-y-1.5">
             <span className="text-xs font-semibold text-slate-700">Priority</span>
             <select
               value={priority}
@@ -147,11 +141,21 @@ export default function TaskCreateModal({
           </label>
 
           <label className="block space-y-1.5">
+            <span className="text-xs font-semibold text-slate-700">Start date</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+
+          <label className="block space-y-1.5">
             <span className="text-xs font-semibold text-slate-700">Due date</span>
             <input
               type="date"
-              value={deadlineDate}
-              onChange={(event) => setDeadlineDate(event.target.value)}
+              value={dueDate}
+              onChange={(event) => setDueDate(event.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </label>

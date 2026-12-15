@@ -9,7 +9,15 @@ import { getTodayDateString, isDailyWorkLogLocked } from './dateUtils';
 import { STARK_DEALER_DIRECTORY } from './dealerDirectory';
 import { ENTERPRISE_EMPLOYEE_DIRECTORY } from './employeeDirectory';
 
-import { getScope, getVisibleUserIds, SCOPES } from './permissions';
+import {
+  getScope,
+  getVisibleUserIds,
+  SCOPES,
+  isAccountsUser,
+  isWarehouseUser,
+  isQualityControlUser,
+  isTransportUser
+} from './permissions';
 
 /**
  * PRODUCTION FIRESTORE COLLECTIONS
@@ -447,11 +455,12 @@ export function subscribeToTasks(currentUser, callback, allEmployees = []) {
  * 7. Subscribe to User Notifications
  */
 export function subscribeToNotifications(userId, callback) {
-  if (!userId) return () => {};
+  const ids = Array.isArray(userId) ? [...new Set(userId.filter(Boolean).map(String))] : (userId ? [String(userId)] : []);
+  if (ids.length === 0) return () => {};
   // Query by recipientId only without orderBy to avoid requiring a composite index
   const q = query(
     collection(db, NOTIFS_COL),
-    where('recipientId', '==', userId)
+    ids.length === 1 ? where('recipientId', '==', ids[0]) : where('recipientId', 'in', ids.slice(0, 10))
   );
   return onSnapshot(q, (snapshot) => {
     const list = [];
@@ -515,7 +524,8 @@ export function subscribeToDealers(callback, user) {
  */
 export function subscribeToDealerBookings(callback, user) {
   if (!user) { callback([]); return () => {}; }
-  const all = hasCompanyReadScope(user) || ['chief sales officer', 'cso'].includes(String(user.role || '').trim().toLowerCase()) || String(user.department || user.departmentId || '').trim().toLowerCase() === 'warehouse';
+  const all = hasCompanyReadScope(user) || ['chief sales officer', 'cso'].includes(String(user.role || '').trim().toLowerCase()) ||
+    isWarehouseUser(user) || isAccountsUser(user) || isQualityControlUser(user) || isTransportUser(user);
   const uid = user.authUid || user.uid || user.id;
   if (!all && !uid) { callback([]); return () => {}; }
   const q = all ? query(collection(db, DEALER_BOOKINGS_COL)) : query(collection(db, DEALER_BOOKINGS_COL), where('assignedToId', '==', uid));
@@ -524,6 +534,26 @@ export function subscribeToDealerBookings(callback, user) {
     snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
     callback(list);
   }, (err) => { console.error('Dealer bookings sync error:', err); callback([]); });
+}
+
+export function subscribeToOrderWorkflowTasks(callback, user) {
+  if (!user || (!isQualityControlUser(user) && !isTransportUser(user))) {
+    callback([]);
+    return () => {};
+  }
+
+  const departmentIds = isTransportUser(user) ? ['qc', 'transportation'] : ['qc'];
+  const q = departmentIds.length === 1
+    ? query(collection(db, TASKS_COL), where('departmentId', '==', departmentIds[0]))
+    : query(collection(db, TASKS_COL), where('departmentId', 'in', departmentIds));
+  return onSnapshot(q, (snapshot) => {
+    const list = [];
+    snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
+    callback(list);
+  }, (err) => {
+    console.error('Order workflow tasks sync error:', err);
+    callback([]);
+  });
 }
 
 /**
@@ -664,9 +694,13 @@ export async function updateFirestoreTask(taskId, updateData, user) {
                     (existingData.title && existingData.title.toLowerCase().includes('payment')) ||
                     (updateData.title && updateData.title.toLowerCase().includes('payment')));
 
-  const isWarehouseTaskItem = (existingData.department === 'warehouse' || updateData.department === 'warehouse' ||
-                              existingData.departmentId === 'warehouse' || updateData.departmentId === 'warehouse' ||
-                              (existingData.title && existingData.title.toLowerCase().includes('warehouse picking')));
+  const isQcTaskItem = (existingData.department || updateData.department || existingData.departmentId || updateData.departmentId || '').toLowerCase() === 'qc' ||
+    existingData.taskType === 'Quality Inspection' || updateData.taskType === 'Quality Inspection' ||
+    (existingData.title && existingData.title.toLowerCase().includes('qc inspection')) ||
+    (updateData.title && updateData.title.toLowerCase().includes('qc inspection'));
+  const isLegacyWarehouseTaskItem = (existingData.department === 'warehouse' || updateData.department === 'warehouse' ||
+    existingData.departmentId === 'warehouse' || updateData.departmentId === 'warehouse' ||
+    (existingData.title && existingData.title.toLowerCase().includes('warehouse picking')));
 
   const isTransportTaskItem = (existingData.department === 'transportation' || updateData.department === 'transportation' ||
                               existingData.departmentId === 'transportation' || updateData.departmentId === 'transportation' ||
@@ -689,10 +723,18 @@ export async function updateFirestoreTask(taskId, updateData, user) {
             newBookingStatus = 'Payment Hold';
             noteText = updateData.holdReason ? `Payment placed on hold: ${updateData.holdReason}` : 'Payment placed on hold by Accounts.';
           }
-        } else if (isWarehouseTaskItem && (updateData.status === 'Completed' || existingData.status === 'Completed')) {
-          if (bData.status === 'Accounts Cleared' || bData.status === 'Booked') {
-            newBookingStatus = 'Picked';
-            noteText = 'Warehouse door picking and packing completed & signed off.';
+        } else if (
+          (isQcTaskItem || isLegacyWarehouseTaskItem) &&
+          (updateData.status === 'Completed' || existingData.status === 'Completed')
+        ) {
+          const paymentIsCleared = bData.paymentStatus === 'Cleared' ||
+            bData.accountsClearance === 'Cleared' ||
+            bData.status === 'Accounts Cleared';
+          if (paymentIsCleared) {
+            newBookingStatus = isQcTaskItem ? 'QC Cleared' : 'Picked';
+            noteText = isQcTaskItem
+              ? 'Quality inspection completed and signed off.'
+              : 'Warehouse door picking and packing completed & signed off.';
           }
         } else if (isTransportTaskItem) {
           if (updateData.status === 'Completed' || existingData.status === 'Completed') {
@@ -846,7 +888,7 @@ export async function uploadTaskAttachment(file, taskId = 'general') {
 
 /**
  * Creates a Dealer Booking and its linked automated task chain
- * Chain: (1) Verify payment token (Accounts) -> (2) Pick doors (Warehouse) -> (3) Load and dispatch (Transport)
+ * Flow: Sales booking -> Accounts, QC, and Transport tasks in parallel; dispatch waits for Accounts and QC.
  */
 export async function createDealerBookingWithChain(bookingData, user) {
   const timestamp = new Date().toISOString();
@@ -873,6 +915,10 @@ export async function createDealerBookingWithChain(bookingData, user) {
     bookedAt: timestamp,
     bookingDate,
     deliveryAddress: bookingData.deliveryAddress || '',
+    customerName: bookingData.customerName || '',
+    siteAddressDetail: bookingData.siteAddressDetail || '',
+    sitePhone: bookingData.sitePhone || '',
+    sitePincode: bookingData.sitePincode || '',
     notes: bookingData.notes || '',
     paymentSlipUrl: bookingData.paymentSlipUrl || null,
     status: initialStatus,
@@ -894,8 +940,8 @@ export async function createDealerBookingWithChain(bookingData, user) {
   // Retrieve dynamic assignee configuration or find active head dynamically from employees
   let dynamicAccountsId = null;
   let dynamicAccountsName = 'Accounts Manager';
-  let dynamicWarehouseId = null;
-  let dynamicWarehouseName = 'Warehouse In-charge';
+  let dynamicQcId = null;
+  let dynamicQcName = 'QC In-charge';
   let dynamicTransportId = null;
   let dynamicTransportName = 'Transport Manager';
 
@@ -907,9 +953,9 @@ export async function createDealerBookingWithChain(bookingData, user) {
         dynamicAccountsId = s.accountsAssigneeId;
         dynamicAccountsName = s.accountsAssigneeName || 'Accounts Manager';
       }
-      if (s.warehouseAssigneeId) {
-        dynamicWarehouseId = s.warehouseAssigneeId;
-        dynamicWarehouseName = s.warehouseAssigneeName || 'Warehouse In-charge';
+      if (s.qcAssigneeId || s.warehouseAssigneeId) {
+        dynamicQcId = s.qcAssigneeId || s.warehouseAssigneeId;
+        dynamicQcName = s.qcAssigneeName || s.warehouseAssigneeName || 'QC In-charge';
       }
       if (s.transportAssigneeId) {
         dynamicTransportId = s.transportAssigneeId;
@@ -918,7 +964,7 @@ export async function createDealerBookingWithChain(bookingData, user) {
     }
 
     // Dynamic resolution if not explicitly set in org settings
-    if (!dynamicAccountsId || !dynamicWarehouseId || !dynamicTransportId) {
+    if (!dynamicAccountsId || !dynamicQcId || !dynamicTransportId) {
       const employeesSnap = await getDocs(collection(db, EMPLOYEES_COL));
       let allEmps = employeesSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       if (allEmps.length === 0) {
@@ -937,15 +983,15 @@ export async function createDealerBookingWithChain(bookingData, user) {
         }
       }
 
-      if (!dynamicWarehouseId) {
-        const whLead = allEmps.find(e => {
+      if (!dynamicQcId) {
+        const qcLead = allEmps.find(e => {
           const d = (e.department || e.departmentId || '').toLowerCase();
           const r = (e.role || e.designation || '').toLowerCase();
-          return (d === 'warehouse' || r.includes('warehouse')) && (r.includes('charge') || r.includes('supervisor') || r.includes('manager') || r.includes('executive'));
+          return d.includes('qc') || d.includes('quality') || r.includes('qc') || r.includes('quality');
         });
-        if (whLead) {
-          dynamicWarehouseId = whLead.id || whLead.uid || whLead.employeeId;
-          dynamicWarehouseName = whLead.fullName || whLead.name || 'Warehouse In-charge';
+        if (qcLead) {
+          dynamicQcId = qcLead.id || qcLead.uid || qcLead.employeeId;
+          dynamicQcName = qcLead.fullName || qcLead.name || 'QC In-charge';
         }
       }
 
@@ -965,102 +1011,125 @@ export async function createDealerBookingWithChain(bookingData, user) {
     console.info('Using default order chain configuration:', confErr.message);
   }
 
-  // Linked Task 1: Verify Payment Token (Finance Department)
-  const task1Id = await createFirestoreTask({
-    title: `Verify payment token - ${bookingData.dealerName}`,
-    description: `Verify advance payment token/credit clearance for dealer booking #${bookingData.bookingCode || bookingId.slice(-6).toUpperCase()}. Salesperson: ${user.fullName || user.name}. Required-by date: ${bookingData.requiredBy}.`,
-    taskType: 'Payment verification',
-    taskCategory: 'Payment verification',
-    reference: bookingData.bookingCode || bookingId.slice(-6).toUpperCase(),
-    partyName: bookingData.dealerName,
-    department: 'finance',
-    departmentId: 'finance',
-    assignedTo: dynamicAccountsId,
-    assignedToId: dynamicAccountsId,
-    assigneeIds: dynamicAccountsId ? [dynamicAccountsId] : [],
-    assignedToName: dynamicAccountsName,
-    priority: isAfter11AM ? 'High' : 'Medium',
-    taskDate: bookingDate,
-    date: bookingDate,
-    deadlineDate: bookingData.requiredBy,
-    requiredBy: bookingData.requiredBy,
-    isLinkedSalesWork: true,
-    salespersonName: user.fullName || user.name,
-    salespersonId: user.id || user.uid,
-    sourceBookingId: bookingId,
-    bookingId,
-    attachments: bookingData.paymentSlipUrl ? [{
-      name: 'Payment Slip',
-      url: bookingData.paymentSlipUrl,
-      type: 'image/jpeg',
-      uploadedAt: timestamp
-    }] : [],
-    paymentSlipUrl: bookingData.paymentSlipUrl || null
-  }, user);
+  // All three departments receive their linked task when Sales books the order.
+  const [accountsTaskId, qcTaskId, transportTaskId] = await Promise.all([
+    createFirestoreTask({
+      title: `Verify payment token - ${bookingData.dealerName}`,
+      description: `Verify advance payment token/credit clearance for dealer booking #${bookingData.bookingCode || bookingId.slice(-6).toUpperCase()}. Salesperson: ${user.fullName || user.name}. Required-by date: ${bookingData.requiredBy}.`,
+      taskType: 'Payment verification',
+      taskCategory: 'Payment verification',
+      reference: bookingData.bookingCode || bookingId.slice(-6).toUpperCase(),
+      partyName: bookingData.dealerName,
+      department: 'finance',
+      departmentId: 'finance',
+      assignedTo: dynamicAccountsId,
+      assignedToId: dynamicAccountsId,
+      assigneeIds: dynamicAccountsId ? [dynamicAccountsId] : [],
+      assignedToName: dynamicAccountsName,
+      priority: isAfter11AM ? 'High' : 'Medium',
+      taskDate: bookingDate,
+      date: bookingDate,
+      deadlineDate: bookingData.requiredBy,
+      requiredBy: bookingData.requiredBy,
+      isLinkedSalesWork: true,
+      salespersonName: user.fullName || user.name,
+      salespersonId: user.id || user.uid,
+      sourceBookingId: bookingId,
+      bookingId,
+      attachments: bookingData.paymentSlipUrl ? [{
+        name: 'Payment Slip',
+        url: bookingData.paymentSlipUrl,
+        type: 'image/jpeg',
+        uploadedAt: timestamp
+      }] : [],
+      paymentSlipUrl: bookingData.paymentSlipUrl || null
+    }, user),
 
-  // Linked Task 2: Warehouse Picking (Warehouse Squad)
-  const task2Id = await createFirestoreTask({
-    title: `[Warehouse Picking] ${bookingData.dealerName} - ${totalQuantity} Doors`,
-    description: `Pick & quality pack doors for required-by date: ${bookingData.requiredBy}. Lines: ${(bookingData.lines || []).map(l => `${l.quantity}x ${l.model} (${l.finish || ''})`).join(', ')}`,
-    department: 'warehouse',
-    departmentId: 'warehouse',
-    assignedTo: dynamicWarehouseId,
-    assignedToId: dynamicWarehouseId,
-    assigneeIds: dynamicWarehouseId ? [dynamicWarehouseId] : [],
-    assignedToName: dynamicWarehouseName,
-    priority: 'Medium',
-    taskDate: bookingDate,
-    date: bookingDate,
-    deadlineDate: bookingData.requiredBy,
-    requiredBy: bookingData.requiredBy,
-    isLinkedSalesWork: true,
-    bookingId,
-    parentTaskId: task1Id,
-    dealerName: bookingData.dealerName,
-    quantity: totalQuantity,
-    taskCategory: 'stark_door_order'
-  }, user);
+    createFirestoreTask({
+      title: `[QC Inspection] ${bookingData.dealerName} - ${totalQuantity} Doors`,
+      description: `Complete quality inspection for the dealer order before dispatch. Verify each model, size, finish, lock type, and total quantity. Lines: ${(bookingData.lines || []).map(l => `${l.quantity}x ${l.model} (${l.finish || ''})`).join(', ')}`,
+      taskType: 'Quality Inspection',
+      department: 'qc',
+      departmentId: 'qc',
+      assignedTo: dynamicQcId,
+      assignedToId: dynamicQcId,
+      assigneeIds: dynamicQcId ? [dynamicQcId] : [],
+      assignedToName: dynamicQcName,
+      priority: 'Medium',
+      taskDate: bookingDate,
+      date: bookingDate,
+      deadlineDate: bookingData.requiredBy,
+      requiredBy: bookingData.requiredBy,
+      isLinkedSalesWork: true,
+      bookingId,
+      dealerName: bookingData.dealerName,
+      quantity: totalQuantity,
+      taskCategory: 'stark_door_order'
+    }, user),
 
-  // Linked Task 3: Loading & Dispatch (Transportation Squad)
-  const task3Id = await createFirestoreTask({
-    title: `[Dispatch Route] ${bookingData.dealerName} - ${totalQuantity} Doors`,
-    description: `Loading and dispatch delivery to ${bookingData.deliveryAddress} by required date: ${bookingData.requiredBy}.`,
-    department: 'transportation',
-    departmentId: 'transportation',
-    assignedTo: dynamicTransportId,
-    assignedToId: dynamicTransportId,
-    assigneeIds: dynamicTransportId ? [dynamicTransportId] : [],
-    assignedToName: dynamicTransportName,
-    priority: 'Medium',
-    taskDate: bookingDate,
-    date: bookingDate,
-    deadlineDate: bookingData.requiredBy,
-    requiredBy: bookingData.requiredBy,
-    isLinkedSalesWork: true,
-    bookingId,
-    parentTaskId: task2Id,
-    dealerName: bookingData.dealerName,
-    quantity: totalQuantity,
-    taskCategory: 'stark_door_order'
-  }, user);
+    createFirestoreTask({
+      title: `[Dispatch Route] ${bookingData.dealerName} - ${totalQuantity} Doors`,
+      description: `Prepare loading and dispatch delivery to ${bookingData.deliveryAddress} by required date: ${bookingData.requiredBy}. Dispatch is released after Accounts clearance and QC sign-off.`,
+      taskType: 'Dispatch Route',
+      department: 'transportation',
+      departmentId: 'transportation',
+      assignedTo: dynamicTransportId,
+      assignedToId: dynamicTransportId,
+      assigneeIds: dynamicTransportId ? [dynamicTransportId] : [],
+      assignedToName: dynamicTransportName,
+      priority: 'Medium',
+      taskDate: bookingDate,
+      date: bookingDate,
+      deadlineDate: bookingData.requiredBy,
+      requiredBy: bookingData.requiredBy,
+      isLinkedSalesWork: true,
+      bookingId,
+      dealerName: bookingData.dealerName,
+      quantity: totalQuantity,
+      taskCategory: 'stark_door_order'
+    }, user)
+  ]);
 
   // Update booking with linked task IDs
   await updateDoc(bookingRef, {
-    linkedTaskIds: [task1Id, task2Id, task3Id]
+    linkedTaskIds: [accountsTaskId, qcTaskId, transportTaskId]
   });
 
-  // Notify Accounts Assignee of new payment verification requirement
+  const notifications = [];
   if (dynamicAccountsId) {
-    await createNotification({
+    notifications.push(createNotification({
       recipientId: dynamicAccountsId,
       title: 'New Payment Verification Required',
       message: `New door booking for ${bookingData.dealerName} (${totalQuantity} doors) created by ${user.fullName || user.name}. Advance verification required.`,
       type: 'warning',
       linkTab: 'bookings',
       linkId: bookingId
-    });
+    }));
   }
 
+  if (dynamicQcId) {
+    notifications.push(createNotification({
+      recipientId: dynamicQcId,
+      title: 'New QC Inspection Required',
+      message: `New door booking for ${bookingData.dealerName} (${totalQuantity} doors) is ready for inspection while Accounts verifies payment.`,
+      type: 'info',
+      linkTab: 'bookings',
+      linkId: bookingId
+    }));
+  }
+
+  if (dynamicTransportId) {
+    notifications.push(createNotification({
+      recipientId: dynamicTransportId,
+      title: 'New Dispatch Order Received',
+      message: `New door booking for ${bookingData.dealerName} (${totalQuantity} doors) is ready for transport planning. Dispatch will unlock after Accounts clearance and QC sign-off.`,
+      type: 'info',
+      linkTab: 'bookings',
+      linkId: bookingId
+    }));
+  }
+
+  await Promise.all(notifications);
   return bookingId;
 }
 

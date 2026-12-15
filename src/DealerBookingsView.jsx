@@ -146,6 +146,7 @@ export default function DealerBookingsView({
   const [bookingDate, setBookingDate] = useState(todayStr);
   const [requiredByDate, setRequiredByDate] = useState(() => getDateOffset(3));
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [customerName, setCustomerName] = useState('');
   const [siteAddressDetail, setSiteAddressDetail] = useState('');
   const [sitePhone, setSitePhone] = useState('');
   const [sitePincode, setSitePincode] = useState('');
@@ -340,8 +341,16 @@ export default function DealerBookingsView({
         bookingDate,
         requiredBy: requiredByDate,
         deliveryAddress: deliveryAddress.trim() || dealerObj.address || dealerObj.region,
+        customerName: customerName.trim(),
+        siteAddressDetail: siteAddressDetail.trim(),
+        sitePhone: sitePhone.trim(),
+        sitePincode: sitePincode.trim(),
         notes: notes.trim(),
-        lines: doorLines,
+        lines: doorLines.map((line) => ({
+          ...line,
+          hand: line.hand || 'LH',
+          category: line.category || 'Standard'
+        })),
         assignedTo: dealerObj.assignedStaff || currentUser.fullName || currentUser.name,
         assignedToId: currentUser.id || currentUser.uid
       }, currentUser);
@@ -352,6 +361,10 @@ export default function DealerBookingsView({
       setDoorLines([{ id: 1, model: firstModel, size: defaultVar, lockType: STARK_LOCK_TYPES[0], finish: STARK_FINISHES[0], quantity: 1 }]);
       setNotes('');
       setDeliveryAddress('');
+      setCustomerName('');
+      setSiteAddressDetail('');
+      setSitePhone('');
+      setSitePincode('');
       setActiveTab('all');
     } catch (err) {
       console.error('Failed to create booking:', err);
@@ -914,6 +927,16 @@ export default function DealerBookingsView({
                 );
               })()}
 
+              <div>
+                <p className="font-bold text-slate-800 mb-2">Customer & Delivery Details</p>
+                <dl className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+                  <div><dt className="text-[11px] text-slate-500">Customer name</dt><dd className="mt-1 break-words font-semibold text-slate-900">{selectedBooking.customerName || 'Not recorded'}</dd></div>
+                  <div><dt className="text-[11px] text-slate-500">Phone number</dt><dd className="mt-1 break-words font-semibold text-slate-900">{selectedBooking.sitePhone || 'Not recorded'}</dd></div>
+                  <div><dt className="text-[11px] text-slate-500">Customer address</dt><dd className="mt-1 whitespace-pre-wrap break-words font-semibold text-slate-900">{selectedBooking.siteAddressDetail || 'Not recorded'}</dd></div>
+                  <div><dt className="text-[11px] text-slate-500">PIN code</dt><dd className="mt-1 font-semibold text-slate-900">{selectedBooking.sitePincode || 'Not recorded'}</dd></div>
+                </dl>
+              </div>
+
               {/* Doors List */}
               <div>
                 <p className="font-bold text-slate-800 mb-2">Booked Door Models & Specifications</p>
@@ -922,7 +945,8 @@ export default function DealerBookingsView({
                     <div key={i} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
                       <div>
                         <p className="font-semibold text-slate-900">{l.model}</p>
-                        <p className="text-[11px] text-slate-500">Size & Spec: {l.size || l.sizeVariant} {' \u00B7 '} Lock: {l.lockType} {' \u00B7 '} Finish: {l.finish}</p>
+                        <p className="text-[11px] text-slate-500">Size & Spec: {l.size || l.sizeVariant || 'Not recorded'} {' \u00B7 '} Hand: {l.hand || 'Not recorded'} {' \u00B7 '} Category: {l.category || 'Not recorded'}</p>
+                        {(l.lockType || l.finish) && <p className="text-[11px] text-slate-500">{l.lockType && `Lock: ${l.lockType}`}{l.lockType && l.finish && ' · '}{l.finish && `Finish: ${l.finish}`}</p>}
                       </div>
                       <span className="text-sm font-bold text-[#14283F] px-2 py-0.5 bg-white rounded-lg border border-slate-200">
                         {l.quantity} Qty
@@ -1163,20 +1187,18 @@ export default function DealerBookingsView({
                 })}
               </div>
 
-              {/* Delivery Address */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Site Delivery Address / Route Landmark</label>
-                <textarea
-                  rows="2"
-                  placeholder="Leave empty to use dealer showroom address..."
-                  value={deliveryAddress}
-                  onChange={(e) => setDeliveryAddress(e.target.value)}
-                  className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50"
-                />
-              </div>
-
-              {/* Address, Phone Number, Pincode */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Customer Name, Address, Phone Number, Pincode */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Customer Name</label>
+                  <input
+                    type="text"
+                    placeholder="Customer full name..."
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50"
+                  />
+                </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Address</label>
                   <input

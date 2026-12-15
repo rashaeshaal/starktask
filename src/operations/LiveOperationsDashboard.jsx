@@ -113,6 +113,7 @@ export default function LiveOperationsDashboard({
   useEffect(() => {
     let targetUnsubs = [];
     const totalsByUser = {};
+    const dailyTotalsByUser = {};
     const usersQuery = query(collection(db, 'users'), where('department', '==', 'sales'));
     const unsubUsers = onSnapshot(
       usersQuery,
@@ -125,26 +126,42 @@ export default function LiveOperationsDashboard({
         }
         const recompute = () => {
           const total = Object.values(totalsByUser).reduce((sum, v) => sum + v, 0);
+          const dailyTotal = Object.values(dailyTotalsByUser).reduce((sum, v) => sum + v, 0);
           setTargetStateData({
             month: targetMonth,
             target: total > 0 ? total : null,
-            dailyTarget: total > 0 ? total : null,
+            dailyTarget: dailyTotal > 0 ? dailyTotal : null,
             status: 'ready'
           });
         };
-        targetUnsubs = usersSnap.docs.map(uDoc =>
-          onSnapshot(
-            doc(db, 'users', uDoc.id, 'salesTargets', targetMonth),
-            snap => {
-              totalsByUser[uDoc.id] = snap.exists() ? (Number(snap.data()?.targetDoors) || 0) : 0;
-              recompute();
-            },
-            () => {
-              totalsByUser[uDoc.id] = 0;
-              recompute();
-            }
-          )
-        );
+        usersSnap.docs.forEach(uDoc => {
+          targetUnsubs.push(
+            onSnapshot(
+              doc(db, 'users', uDoc.id, 'salesTargets', targetMonth),
+              snap => {
+                totalsByUser[uDoc.id] = snap.exists() ? (Number(snap.data()?.targetDoors) || 0) : 0;
+                recompute();
+              },
+              () => {
+                totalsByUser[uDoc.id] = 0;
+                recompute();
+              }
+            )
+          );
+          targetUnsubs.push(
+            onSnapshot(
+              doc(db, 'users', uDoc.id, 'dailySales', selectedDate),
+              snap => {
+                dailyTotalsByUser[uDoc.id] = snap.exists() ? (Number(snap.data()?.targetDoors) || 0) : 0;
+                recompute();
+              },
+              () => {
+                dailyTotalsByUser[uDoc.id] = 0;
+                recompute();
+              }
+            )
+          );
+        });
       },
       () => setTargetStateData({ month: targetMonth, target: null, dailyTarget: null, status: 'error' })
     );
@@ -152,7 +169,7 @@ export default function LiveOperationsDashboard({
       unsubUsers();
       targetUnsubs.forEach(fn => fn());
     };
-  }, [targetMonth]);
+  }, [targetMonth, selectedDate]);
 
   useEffect(() => {
     let active = true;
@@ -353,8 +370,14 @@ export default function LiveOperationsDashboard({
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <section className="ops-panel">
-          <h3 className="ops-title">Today's Sales Report</h3>
+        <section
+          onClick={() => onNavigate('doo_daily_sales_details')}
+          className="ops-panel cursor-pointer hover:border-blue-300 transition"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="ops-title">Today's Sales Report</h3>
+            <span className="text-[11px] font-semibold text-[#2878E5]">View details →</span>
+          </div>
           <p className="mt-1 text-[10px] text-slate-500">Bookings & turnover for {dateLabel}</p>
           <div className="mt-4 flex items-center gap-4">
             <ProgressRing

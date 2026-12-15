@@ -192,8 +192,9 @@ export function MySalesTarget() {
   const targetKey = `${uid || ''}:${month}`;
   const [targetData, setTargetData] = useState<{ key: string; status: string; target?: number }>({ key: '', status: 'loading' });
   const dailyKey = `${uid || ''}:${today}`;
-  const [dailyData, setDailyData] = useState<{ key: string; status: string; doors?: number }>({ key: '', status: 'loading' });
+  const [dailyData, setDailyData] = useState<{ key: string; status: string; doors?: number; targetDoors?: number }>({ key: '', status: 'loading' });
   const [dailyDraft, setDailyDraft] = useState('');
+  const [dailyTargetDraft, setDailyTargetDraft] = useState('');
   const [savingDaily, setSavingDaily] = useState(false);
   const [dailyMessage, setDailyMessage] = useState('');
   useEffect(() => {
@@ -207,9 +208,11 @@ export function MySalesTarget() {
   useEffect(() => {
     if (!uid) return undefined;
     return onSnapshot(doc(db, 'users', uid, 'dailySales', today), snapshot => {
-      const doors = snapshot.exists() ? Number(snapshot.data().doors) : undefined;
-      setDailyData({ key: dailyKey, status: snapshot.exists() ? 'ready' : 'empty', doors });
+      const doors = snapshot.exists() && snapshot.data().doors != null ? Number(snapshot.data().doors) : undefined;
+      const targetDoors = snapshot.exists() && snapshot.data().targetDoors != null ? Number(snapshot.data().targetDoors) : undefined;
+      setDailyData({ key: dailyKey, status: snapshot.exists() ? 'ready' : 'empty', doors, targetDoors });
       setDailyDraft(doors === undefined ? '' : String(doors));
+      setDailyTargetDraft(targetDoors === undefined ? '' : String(targetDoors));
     }, () => setDailyData({ key: dailyKey, status: 'error' }));
   }, [uid, today, dailyKey]);
   const targetState = targetData.key === targetKey ? targetData.status : 'loading';
@@ -217,9 +220,10 @@ export function MySalesTarget() {
 
   async function saveDailySales(event: FormEvent) {
     event.preventDefault();
-    const doors = Number(dailyDraft);
-    if (!uid || !Number.isSafeInteger(doors) || doors < 0) {
-      setDailyMessage('Enter a whole number of doors sold, including 0 if there were no sales.');
+    const doors = dailyDraft === '' ? 0 : Number(dailyDraft);
+    const targetDoors = dailyTargetDraft === '' ? 0 : Number(dailyTargetDraft);
+    if (!uid || !Number.isSafeInteger(doors) || doors < 0 || !Number.isSafeInteger(targetDoors) || targetDoors < 0) {
+      setDailyMessage('Enter whole numbers for today’s target and doors done.');
       return;
     }
     setSavingDaily(true);
@@ -228,11 +232,12 @@ export function MySalesTarget() {
       await setDoc(doc(db, 'users', uid, 'dailySales', today), {
         userId: uid,
         reportDate: today,
+        targetDoors,
         doors,
         updatedBy: uid,
         updatedAt: serverTimestamp()
-      });
-      setDailyMessage('Today’s sales count saved.');
+      }, { merge: true });
+      setDailyMessage('Today’s plan & sales count saved.');
     } catch {
       setDailyMessage('Could not save today’s sales count. Check your access and connection.');
     } finally {
@@ -250,11 +255,12 @@ export function MySalesTarget() {
     </div>
     <form onSubmit={saveDailySales} className="mt-4 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
       <div className="mr-auto">
-        <h3 className="text-sm font-bold text-slate-800">Today&apos;s sales · {today}</h3>
-        <p className="mt-1 text-xs text-slate-500">{dailyState === 'loading' ? 'Loading your update…' : dailyState === 'error' ? 'Your daily sales update is unavailable.' : dailyState === 'empty' ? 'No count entered yet.' : `Saved count: ${dailyData.doors} doors`}</p>
+        <h3 className="text-sm font-bold text-slate-800">Today&apos;s plan &amp; sales · {today}</h3>
+        <p className="mt-1 text-xs text-slate-500">{dailyState === 'loading' ? 'Loading your update…' : dailyState === 'error' ? 'Your daily sales update is unavailable.' : dailyState === 'empty' ? 'Set your morning target and update evening doors done.' : `Target: ${dailyData.targetDoors ?? 0} doors · Done: ${dailyData.doors ?? 0} doors`}</p>
       </div>
-      <label className="text-xs font-semibold">Doors sold today<input className="task-form-input" type="number" min="0" step="1" required disabled={dailyState === 'loading' || dailyState === 'error'} value={dailyDraft} onChange={event => setDailyDraft(event.target.value)}/></label>
-      <button type="submit" className="rounded-lg bg-blue-700 px-4 py-3 text-xs font-bold text-white disabled:opacity-50" disabled={savingDaily || dailyState === 'loading' || dailyState === 'error'}>{savingDaily ? 'Saving…' : 'Update today'}</button>
+      <label className="text-xs font-semibold">Morning target ({targetState === 'ready' ? `of ${targetData.target} monthly` : 'doors'})<input className="task-form-input" type="number" min="0" step="1" max={targetState === 'ready' ? targetData.target : undefined} disabled={dailyState === 'loading' || dailyState === 'error'} value={dailyTargetDraft} onChange={event => setDailyTargetDraft(event.target.value)}/></label>
+      <label className="text-xs font-semibold">Evening done (doors)<input className="task-form-input" type="number" min="0" step="1" disabled={dailyState === 'loading' || dailyState === 'error'} value={dailyDraft} onChange={event => setDailyDraft(event.target.value)}/></label>
+      <button type="submit" className="rounded-lg bg-blue-700 px-4 py-3 text-xs font-bold text-white disabled:opacity-50" disabled={savingDaily || dailyState === 'loading' || dailyState === 'error'}>{savingDaily ? 'Saving…' : 'Save today'}</button>
     </form>
     {dailyMessage && <p role="status" className="mt-3 text-xs text-slate-600">{dailyMessage}</p>}
   </section>;

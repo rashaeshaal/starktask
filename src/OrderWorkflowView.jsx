@@ -1,0 +1,591 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { db } from './firebase';
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, GripVertical, Map, Search, ShieldAlert, X } from 'lucide-react';
+import DispatchRoutes, { prepareRoute } from './DispatchRoutes';
+import { isPaymentVerified } from './paymentStatus';
+
+const sortRouteOrders = (orders) => [...orders].sort((a, b) => (Number.isFinite(a.routeOrder) ? a.routeOrder : Number.MAX_SAFE_INTEGER) - (Number.isFinite(b.routeOrder) ? b.routeOrder : Number.MAX_SAFE_INTEGER));
+
+function RouteMapDialog({ route, bookings, onClose }) {
+  const dialogRef = useRef(null);
+  const [stops, setStops] = useState(() => [...new Set(bookings.map((booking) => String(booking.sitePincode || '').trim()).filter((pin) => /^\d{6}$/.test(pin)))]);
+  const dragPin = useRef(null);
+  const moveStop = (from, to) => {
+    if (from < 0 || to < 0 || from >= stops.length || to >= stops.length || from === to) return;
+    setStops((current) => {
+      const next = [...current];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
+  };
+  const missing = bookings.filter((booking) => !/^\d{6}$/.test(String(booking.sitePincode || '').trim())).length;
+  const mapped = stops.slice(0, 10);
+  const places = mapped.map((pin) => `${pin}, India`);
+  const mapUrl = places.length === 1
+    ? `https://maps.google.com/maps?q=${encodeURIComponent(places[0])}&output=embed`
+    : places.length > 1
+      ? `https://maps.google.com/maps?saddr=${encodeURIComponent(places[0])}&daddr=${encodeURIComponent(places.slice(1).join(' to:'))}&output=embed`
+      : '';
+  const directionsUrl = places.length === 1
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(places[0])}`
+    : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(places[0] || '')}&destination=${encodeURIComponent(places[places.length - 1] || '')}${places.length > 2 ? `&waypoints=${encodeURIComponent(places.slice(1, -1).join('|'))}` : ''}&travelmode=driving`;
+  useEffect(() => { dialogRef.current?.showModal(); }, []);
+  return <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); onClose(); }} aria-labelledby="route-map-title" className="m-auto w-[calc(100%-2rem)] max-w-4xl rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/55">
+    <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5"><div><h2 id="route-map-title" className="text-lg font-bold text-slate-900">{route} route map</h2><p className="mt-1 text-xs text-slate-500">{mapped.length} PIN {mapped.length === 1 ? 'stop' : 'stops'} shown in order. Locations are approximate to the PIN area.</p></div><button type="button" onClick={onClose} aria-label="Close map" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button></div>
+    <div className="max-h-[75vh] overflow-y-auto p-5">{mapUrl ? <><iframe key={mapUrl} title={`${route} route map`} src={mapUrl} className="h-72 w-full rounded-xl border border-slate-200 sm:h-96" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /><p className="mt-4 text-xs text-slate-500">Drag stops to reorder, or use the arrow buttons. The map reloads for the new order.</p><div className="mt-2 flex flex-wrap gap-2">{mapped.map((pin, index) => <div key={pin} draggable onDragStart={(event) => { dragPin.current = pin; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', pin); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); moveStop(stops.indexOf(dragPin.current), index); dragPin.current = null; }} onDragEnd={() => { dragPin.current = null; }} className="flex cursor-grab items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-xs font-semibold text-blue-900 active:cursor-grabbing"><GripVertical className="h-4 w-4 text-blue-400" aria-hidden="true" /><span>{index + 1}. {pin}</span><button type="button" disabled={index === 0} onClick={() => moveStop(index, index - 1)} aria-label={`Move ${pin} earlier`} className="rounded p-1 hover:bg-blue-100 disabled:opacity-30"><ArrowLeft className="h-3 w-3" /></button><button type="button" disabled={index === mapped.length - 1} onClick={() => moveStop(index, index + 1)} aria-label={`Move ${pin} later`} className="rounded p-1 hover:bg-blue-100 disabled:opacity-30"><ArrowRight className="h-3 w-3" /></button></div>)}</div><a href={directionsUrl} target="_blank" rel="noreferrer" className="mt-4 inline-block rounded-lg bg-[#0877C9] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0663A8]">Open in Google Maps</a></> : <p className="rounded-xl bg-slate-50 p-6 text-sm text-slate-600">No valid PIN codes are saved for orders on this route yet.</p>}{missing > 0 && <p className="mt-3 text-xs text-amber-700">{missing} {missing === 1 ? 'order has' : 'orders have'} no valid PIN and cannot be mapped.</p>}{stops.length > mapped.length && <p className="mt-2 text-xs text-amber-700">Only the first {mapped.length} unique PIN codes are shown.</p>}</div>
+  </dialog>;
+}
+
+function PaymentReviewDialog({ booking, task, onClose }) {
+  const dialogRef = useRef(null);
+  const [step, setStep] = useState('review');
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { dialogRef.current?.showModal(); }, []);
+
+  const save = async (decline) => {
+    setSaving(true);
+    setError('');
+    const now = new Date().toISOString();
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'dealerBookings', booking.id), decline ? {
+      status: 'Payment Hold', paymentStatus: 'Payment Hold', accountsClearance: 'Payment Hold',
+      accountsCleared: false, holdReason: reason.trim(), heldAt: now
+    } : {
+      status: 'Accounts Cleared', paymentStatus: 'Cleared', accountsClearance: 'Cleared',
+      accountsCleared: true, holdReason: null, paymentVerifiedAt: now
+    });
+    if (task?.id) batch.update(doc(db, 'tasks', task.id), decline ? {
+      status: 'Blocked', paymentStatus: 'Payment Hold', accountsClearance: 'Payment Hold',
+      holdReason: reason.trim(), heldAt: now, lastUpdated: now
+    } : {
+      status: 'Completed', paymentStatus: 'Cleared', accountsClearance: 'Cleared',
+      progressPercentage: 100, holdReason: null, clearedAt: now, lastUpdated: now
+    });
+    try { await batch.commit(); onClose(); }
+    catch (err) { console.error('Failed to update payment:', err); setError('Could not save the payment decision. Please try again.'); setSaving(false); }
+  };
+
+  return (
+    <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }} aria-labelledby="payment-review-title" className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55">
+      <div className="p-6 sm:p-7">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex gap-4"><div className={`rounded-xl p-3 ${step === 'review' ? 'bg-blue-50 text-blue-600' : 'bg-rose-50 text-rose-600'}`}>{step === 'review' ? <CheckCircle2 className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />}</div><div><h2 id="payment-review-title" className="text-lg font-bold">{step === 'review' ? 'Review payment' : step === 'reason' ? 'Decline payment' : 'Confirm decline'}</h2><p className="mt-1 text-sm leading-5 text-slate-500">{step === 'review' ? 'Review this order and choose a payment decision.' : step === 'reason' ? 'Explain why this payment cannot be verified.' : 'Are you sure you want to decline this payment? The order will be placed on hold.'}</p></div></div>
+          <button type="button" disabled={saving} onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Order</p><p className="mt-1 text-sm font-semibold">{booking.dealerName || 'Dealer order'}</p><p className="mt-0.5 text-xs text-slate-500">#{String(booking.bookingCode || booking.id).slice(-8)} · {Number(booking.totalQuantity || 0)} doors</p><p className="mt-1 text-xs text-slate-500">{(booking.lines || []).map((line) => `${line.quantity || 1} × ${line.model || 'Door'}`).join(', ')}</p></div>
+        {step === 'reason' && <div><label htmlFor="payment-decline-reason" className="mt-6 block text-sm font-semibold text-slate-700">Reason for declining <span className="text-rose-600">*</span></label><textarea id="payment-decline-reason" autoFocus value={reason} onChange={(event) => { setReason(event.target.value); setError(''); }} rows={4} maxLength={1000} placeholder="Enter the reason for declining payment..." aria-invalid={!!error} className="mt-2 block w-full resize-y rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" /></div>}
+        {step === 'confirm' && <div className="mt-5 rounded-xl bg-rose-50 px-4 py-3"><p className="text-xs font-semibold text-rose-700">Reason</p><p className="mt-1 whitespace-pre-wrap break-words text-sm text-rose-900">{reason.trim()}</p></div>}
+        {error && <p role="alert" className="mt-3 text-xs text-rose-700">{error}</p>}
+      </div>
+      <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50 px-6 py-4 sm:px-7">
+        <button type="button" disabled={saving} onClick={() => { if (step === 'review') onClose(); else { setStep(step === 'confirm' ? 'reason' : 'review'); setError(''); } }} className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{step === 'review' ? 'Cancel' : 'Back'}</button>
+        {step === 'review' && <><button type="button" disabled={saving} onClick={() => setStep('reason')} className="rounded-lg border border-rose-200 bg-rose-50 px-5 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100">Decline</button><button type="button" disabled={saving} onClick={() => save(false)} className="rounded-lg bg-[#0877C9] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0663A8] disabled:opacity-50">{saving ? 'Saving...' : 'Verify payment'}</button></>}
+        {step === 'reason' && <button type="button" onClick={() => { if (!reason.trim()) setError('Please enter a reason for declining payment.'); else { setError(''); setStep('confirm'); } }} className="rounded-lg bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-700">Continue</button>}
+        {step === 'confirm' && <button type="button" disabled={saving} onClick={() => save(true)} className="rounded-lg bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">{saving ? 'Saving...' : 'Yes, decline payment'}</button>}
+      </div>
+    </dialog>
+  );
+}
+
+function DeclineOrderDialog({ booking, onClose }) {
+  const dialogRef = useRef(null);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => { dialogRef.current?.showModal(); }, []);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!reason.trim()) { setError('Please enter a reason for declining this order.'); return; }
+    setSaving(true);
+    setError('');
+    try {
+      await updateDoc(doc(db, 'dealerBookings', booking.id), {
+        qcStage: 'declined', qcStatus: 'Declined', status: 'QC Declined',
+        qcDeclineReason: reason.trim(), qcDeclinedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error('Failed to decline order:', err);
+      setError('Could not decline this order. Please try again.');
+      setSaving(false);
+      return;
+    }
+    const salesRecipientId = booking.assignedToId || booking.bookedBy;
+    if (salesRecipientId) {
+      try {
+        await addDoc(collection(db, 'notifications'), {
+          recipientId: salesRecipientId, title: `QC Declined: ${booking.dealerName || 'Order'}`,
+          message: `Order ${booking.id.slice(-6).toUpperCase()} declined by QC. Reason: ${reason.trim()}`,
+          type: 'qc_declined', read: false, createdAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.error('Failed to notify Sales:', err);
+        onClose('Order declined, but Sales could not be notified. Please inform them directly.');
+        return;
+      }
+    }
+    onClose();
+  };
+
+  return (
+    <dialog ref={dialogRef} onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
+      aria-labelledby="decline-title" aria-describedby="decline-description"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/55">
+      <form onSubmit={submit}>
+        <div className="p-6 sm:p-7">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="rounded-xl bg-rose-50 p-3 text-rose-600"><ShieldAlert className="h-5 w-5" /></div>
+              <div><h2 id="decline-title" className="text-lg font-bold">Decline order</h2><p id="decline-description" className="mt-1 text-sm leading-5 text-slate-500">Tell Sales why this order cannot proceed through QC.</p></div>
+            </div>
+            <button type="button" onClick={() => onClose()} disabled={saving} aria-label="Close" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"><X className="h-5 w-5" /></button>
+          </div>
+          <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Order</p>
+            <p className="mt-1 text-sm font-semibold text-slate-900">{booking.dealerName || 'Dealer order'}</p>
+            <p className="mt-0.5 text-xs text-slate-500">#{String(booking.bookingCode || booking.id).slice(-8)}</p>
+          </div>
+          <label htmlFor="decline-reason" className="mt-6 block text-sm font-semibold text-slate-700">Reason for declining <span className="text-rose-600">*</span></label>
+          <textarea id="decline-reason" autoFocus value={reason} onChange={(event) => { setReason(event.target.value); setError(''); }} rows={4} maxLength={1000} placeholder="Describe the issue so Sales can take the next step..." aria-invalid={!!error} aria-describedby={error ? 'decline-error' : undefined} className="mt-2 block w-full resize-y rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+          {error && <p id="decline-error" role="alert" className="mt-2 text-xs text-rose-700">{error}</p>}
+        </div>
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50 px-6 py-4 sm:flex-row sm:justify-end sm:px-7">
+          <button type="button" onClick={() => onClose()} disabled={saving} className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">Cancel</button>
+          <button type="submit" disabled={saving} className="rounded-lg bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">{saving ? 'Declining...' : 'Decline order'}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+const getPaymentState = (booking) => {
+  const paymentStatus = String(booking.paymentStatus || '').toLowerCase();
+  const clearance = String(booking.accountsClearance || '').toLowerCase();
+  const bookingStatus = String(booking.status || '').toLowerCase();
+  if (paymentStatus.includes('hold') || clearance.includes('hold') || bookingStatus === 'payment hold') return 'hold';
+  if (
+    ['cleared', 'verified'].includes(paymentStatus) || clearance === 'cleared' || booking.accountsCleared === true ||
+    ['accounts cleared', 'loading', 'dispatched', 'delivered', 'completed'].includes(bookingStatus)
+  ) return 'cleared';
+  return 'pending';
+};
+
+const getStageTask = (booking, tasks, stage) => tasks.find((task) => {
+  const isLinked = task.sourceBookingId === booking.id ||
+    task.bookingId === booking.id ||
+    booking.linkedTaskIds?.includes(task.id);
+  if (!isLinked) return false;
+  const department = String(task.department || task.departmentId || '').toLowerCase();
+  if (stage === 'qc') return department === 'qc' || task.taskType === 'Quality Inspection';
+  if (stage === 'transportation') return department === 'transportation' || task.taskType === 'Dispatch Route';
+  return task.taskType === 'Payment verification';
+});
+
+const formatDate = (value) => String(value || '').slice(0, 10) || '—';
+
+const isTaskComplete = (task) => task?.status === 'Completed' || task?.approvalStatus === 'approved';
+
+const getTaskState = (task) => {
+  const status = String(task?.status || '').toLowerCase();
+  if (['completed', 'done', 'approved'].includes(status) || task?.approvalStatus === 'approved') return 'completed';
+  if (['in progress', 'in_progress', 'accepted', 'pending review', 'waiting for sign-off'].includes(status)) return 'in_progress';
+  return 'pending';
+};
+
+const getWorkflowState = (booking, task, stage, tasks) => {
+  const paymentState = getPaymentState(booking);
+  if (stage === 'accounts') return paymentState;
+  if (paymentState === 'hold') return 'hold';
+  if (stage === 'qc') {
+    if (booking.qcStage === 'completed' || booking.qcCompleted) return 'completed';
+    if (['accepted', 'picked', 'qc_done', 'packed'].includes(booking.qcStage)) return 'in_progress';
+  }
+  if (stage === 'qc') return getTaskState(task);
+  if (paymentState !== 'cleared') return 'waiting_accounts';
+  const qcTask = getStageTask(booking, tasks, 'qc');
+  if (!isTaskComplete(qcTask)) return 'waiting_qc';
+  return getTaskState(task);
+};
+
+export default function OrderWorkflowView({
+  bookings = [],
+  tasks = [],
+  currentUser,
+  onOpenTaskDetails,
+  stage = 'accounts'
+}) {
+  const [statusFilter, setStatusFilter] = useState(stage === 'transportation' ? 'all' : 'pending');
+  const [search, setSearch] = useState('');
+  const [paymentError, setPaymentError] = useState('');
+  const [declineBooking, setDeclineBooking] = useState(null);
+  const [paymentReview, setPaymentReview] = useState(null);
+  const [mapRoute, setMapRoute] = useState(null);
+  const [routeActionBusy, setRouteActionBusy] = useState(false);
+  const isAccounts = stage === 'accounts';
+  const isQc = stage === 'qc';
+  const [routes, setRoutes] = useState([]);
+  const [isRouteModalOpen, setIsRouteModalOpen] = useState(false);
+  const [newRouteName, setNewRouteName] = useState('');
+
+  useEffect(() => {
+    if (isAccounts || isQc) return undefined;
+    return onSnapshot(doc(db, 'organizationSettings', 'transportRoutes'), (snap) => {
+      const list = snap.exists() && Array.isArray(snap.data()?.routes) ? snap.data().routes : [];
+      setRoutes(list);
+    });
+  }, [isAccounts, isQc]);
+
+  const handleAddRoute = async (e) => {
+    e.preventDefault();
+    const name = newRouteName.trim();
+    if (!name || routes.includes(name)) return;
+    await setDoc(doc(db, 'organizationSettings', 'transportRoutes'), { routes: [...routes, name] }, { merge: true });
+    setNewRouteName('');
+  };
+
+  const handleAssignRoute = async (bookingId, routeName, beforeId = null) => {
+    const booking = bookings.find((item) => item.id === bookingId);
+    if (!booking || bookingId === beforeId) return;
+    if (booking.routeDispatchId) { setPaymentError('This order is already part of a prepared route.'); return; }
+    if (beforeId && bookings.find((item) => item.id === beforeId)?.routeDispatchId) { setPaymentError('Prepared route orders cannot be rearranged.'); return; }
+    const targetOrders = sortRouteOrders(bookings.filter((item) => !item.routeDispatchId && (item.routeName || '') === routeName && item.id !== bookingId));
+    const position = beforeId ? targetOrders.findIndex((item) => item.id === beforeId) : -1;
+    targetOrders.splice(position < 0 ? targetOrders.length : position, 0, booking);
+    const batch = writeBatch(db);
+    targetOrders.forEach((item, index) => batch.update(doc(db, 'dealerBookings', item.id), { routeName, routeOrder: index }));
+    try { await batch.commit(); }
+    catch (error) { console.error('Failed to reorder route:', error); setPaymentError('Could not save the route order. Please try again.'); }
+  };
+  const isTransport = stage === 'transportation';
+  const pageTitle = isAccounts ? 'Accounts Orders' : isQc ? 'QC Orders' : 'Transport Orders';
+
+  useEffect(() => {
+    setStatusFilter(stage === 'transportation' ? 'all' : 'pending');
+  }, [stage]);
+
+  const counts = useMemo(() => bookings.reduce((result, booking) => {
+    const task = getStageTask(booking, tasks, stage);
+    const state = getWorkflowState(booking, task, stage, tasks);
+    result[state] = (result[state] || 0) + 1;
+    return result;
+  }, {}), [bookings, tasks, stage]);
+
+  const filteredBookings = useMemo(() => bookings
+    .filter((booking) => {
+      const state = getWorkflowState(booking, getStageTask(booking, tasks, stage), stage, tasks);
+      if (!['all', 'by_route'].includes(statusFilter) && state !== statusFilter) return false;
+      if (!search.trim()) return true;
+      const query = search.trim().toLowerCase();
+      const bookingCode = String(booking.bookingCode || booking.id || '').toLowerCase();
+      return bookingCode.includes(query) ||
+        String(booking.dealerName || '').toLowerCase().includes(query) ||
+        (booking.lines || []).some((line) => String(line.model || '').toLowerCase().includes(query));
+    })
+    .sort((a, b) => String(b.bookedAt || b.bookingDate || '').localeCompare(String(a.bookedAt || a.bookingDate || ''))),
+  [bookings, search, statusFilter, stage, tasks]);
+
+  return (
+    <div className="space-y-5">
+      {declineBooking && <DeclineOrderDialog booking={declineBooking} onClose={(message) => { setDeclineBooking(null); if (message) setPaymentError(message); }} />}
+      {paymentReview && <PaymentReviewDialog {...paymentReview} onClose={() => setPaymentReview(null)} />}
+      {mapRoute && <RouteMapDialog route={mapRoute} bookings={sortRouteOrders(bookings.filter((booking) => booking.routeName === mapRoute))} onClose={() => setMapRoute(null)} />}
+      <header>
+        <h1 className="text-xl font-bold text-slate-900">{pageTitle}</h1>
+        <p className="mt-1 text-xs text-slate-500">
+          {isAccounts
+            ? 'Dealer orders routed from Sales for payment verification.'
+            : isQc
+              ? 'New dealer orders appear here as soon as Sales books them, in parallel with Accounts verification.'
+              : 'Transport receives each order at booking time; dispatch unlocks after payment clearance and QC sign-off.'}
+        </p>
+      </header>
+
+      {!isAccounts && !isQc && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+            <span className="font-semibold text-slate-800">Routes:</span>
+            {routes.length === 0 ? <span className="text-slate-400">No routes added yet</span> : routes.map((r) => (
+              <span key={r} className="rounded-full bg-blue-50 px-2.5 py-0.5 font-semibold text-blue-700">{r}</span>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsRouteModalOpen(true)}
+            className="rounded-lg bg-[#071D35] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B2A4A] cursor-pointer"
+          >
+            Route Setting
+          </button>
+        </div>
+      )}
+
+      {paymentError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{paymentError}</p>}
+
+      {(isQc || isAccounts || isTransport) && <div className="flex gap-2"><button type="button" onClick={() => setStatusFilter(stage === 'transportation' ? 'all' : 'pending')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${statusFilter !== 'route_reports' ? 'bg-[#14283F] text-white' : 'bg-white text-slate-700'}`}>Orders</button><button type="button" onClick={() => setStatusFilter('route_reports')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${statusFilter === 'route_reports' ? 'bg-[#14283F] text-white' : 'bg-white text-slate-700'}`}>Route reports</button></div>}
+
+      {statusFilter === 'route_reports' ? <DispatchRoutes stage={stage} currentUser={currentUser} /> : <>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">Orders received</p>
+          <strong className="mt-1 block text-xl text-slate-900">{bookings.length}</strong>
+        </div>
+        <div className="rounded-xl border border-amber-200 bg-white p-4">
+          <p className="text-xs text-slate-500">{isAccounts ? 'Awaiting verification' : isQc ? 'Queued for inspection' : 'Waiting for Accounts'}</p>
+          <strong className="mt-1 block text-xl text-amber-700">{isTransport ? counts.waiting_accounts || 0 : counts.pending || 0}</strong>
+        </div>
+        <div className="rounded-xl border border-rose-200 bg-white p-4">
+          <p className="text-xs text-slate-500">{isTransport ? 'Waiting for QC' : isQc ? 'Payment hold' : 'On hold'}</p>
+          <strong className="mt-1 block text-xl text-rose-700">{isTransport ? counts.waiting_qc || 0 : counts.hold || 0}</strong>
+        </div>
+        <div className="rounded-xl border border-emerald-200 bg-white p-4">
+          <p className="text-xs text-slate-500">{isAccounts ? 'Cleared' : isQc ? 'In progress / completed' : 'Ready / active / completed'}</p>
+          <strong className="mt-1 block text-xl text-emerald-700">
+            {isAccounts
+              ? counts.cleared || 0
+              : isQc
+                ? (counts.in_progress || 0) + (counts.completed || 0)
+                : (counts.pending || 0) + (counts.in_progress || 0) + (counts.completed || 0)}
+          </strong>
+        </div>
+      </div>
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-1 overflow-x-auto">
+            {(isAccounts
+              ? [['pending', 'Pending'], ['hold', 'On hold'], ['cleared', 'Cleared'], ['all', 'All orders']]
+              : isQc
+                ? [['pending', 'Queued'], ['in_progress', 'In progress'], ['hold', 'Payment hold'], ['completed', 'Completed'], ['all', 'All orders']]
+                : [['waiting_accounts', 'Waiting for Accounts'], ['waiting_qc', 'Waiting for QC'], ['pending', 'Ready'], ['in_progress', 'In progress'], ['hold', 'On hold'], ['completed', 'Completed'], ['by_route', 'By Route'], ['all', 'All orders']]
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setStatusFilter(value)}
+                className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${
+                  statusFilter === value ? 'bg-[#14283F] text-white' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="relative block sm:w-64">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search dealer, order, model"
+              className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-xs"
+            />
+          </label>
+        </div>
+
+        {statusFilter !== 'by_route' && <div className="divide-y divide-slate-100">
+          {filteredBookings.length ? filteredBookings.map((booking) => {
+            const task = getStageTask(booking, tasks, stage);
+            const state = getWorkflowState(booking, task, stage, tasks);
+            const icon = ['cleared', 'completed'].includes(state)
+              ? <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              : state === 'hold'
+                ? <ShieldAlert className="h-4 w-4 text-rose-600" />
+                : <Clock3 className="h-4 w-4 text-amber-600" />;
+            const stateLabel = isAccounts
+              ? ({ pending: 'Pending verification', hold: 'On hold', cleared: 'Cleared' }[state])
+              : isQc
+                ? ({ pending: 'Queued for QC', in_progress: 'QC in progress', completed: 'QC completed', hold: 'Payment hold' }[state])
+                : ({
+                  waiting_accounts: 'Waiting for Accounts',
+                  waiting_qc: 'Waiting for QC',
+                  pending: 'Ready for dispatch',
+                  in_progress: 'Dispatch in progress',
+                  completed: 'Dispatch completed',
+                  hold: 'Payment hold'
+                }[state]);
+
+            return (
+              <article key={booking.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-semibold text-slate-900">{booking.dealerName || 'Dealer order'}</h2>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-700">
+                      {icon}{stateLabel}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Order {String(booking.bookingCode || booking.id || '').slice(-8)} · Booked {formatDate(booking.bookingDate || booking.bookedAt)}
+                    {' · '}{Number(booking.totalQuantity || 0)} doors · Due {formatDate(booking.requiredBy)}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-600">
+                    {(booking.lines || []).map((line) => [
+                      `${line.quantity || 1} × ${line.model || 'Door'}`,
+                      line.hand,
+                      line.size,
+                      line.category
+                    ].filter(Boolean).join(' · ')).join(' | ') || 'Order details unavailable'}
+                  </p>
+                  {(booking.customerName || booking.siteAddressDetail || booking.deliveryAddress || booking.sitePhone || booking.sitePincode) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                      {booking.customerName && <span className="font-semibold text-slate-800">Customer: {booking.customerName}</span>}
+                      {(booking.siteAddressDetail || booking.deliveryAddress) && <span>{booking.siteAddressDetail || booking.deliveryAddress}</span>}
+                      {booking.sitePhone && <span>Ph: {booking.sitePhone}</span>}
+                      {booking.sitePincode && (
+                        <span className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-bold text-amber-900">
+                          PIN: {booking.sitePincode}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {isAccounts && state !== 'cleared' ? (
+                  <button type="button" onClick={() => setPaymentReview({ booking, task })} className="shrink-0 rounded-lg bg-[#0877C9] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0663A8]">Verify payment</button>
+                ) : task ? (
+                  !isAccounts && !isQc && ['waiting_accounts', 'waiting_qc', 'hold'].includes(state) ? null : (
+                  <button
+                    type="button"
+                    onClick={() => onOpenTaskDetails?.(task)}
+                    className="shrink-0 rounded-lg bg-[#14283F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D3854]"
+                  >
+                    {isAccounts
+                      ? state === 'cleared' ? 'View verification' : 'Verify payment'
+                      : isQc
+                        ? state === 'completed' ? 'View QC task' : 'Open QC task'
+                        : 'Open dispatch task'}
+                  </button>
+                  )
+                ) : isQc ? (() => {
+                  const stage = booking.qcStage || '';
+                  const steps = [
+                    { key: '', next: 'accepted', label: 'Accept', patch: { qcStage: 'accepted', qcStatus: 'In Progress', status: 'QC Accepted' }, cls: 'bg-[#2878E5] hover:bg-[#1e64c8]' },
+                    { key: 'accepted', next: 'picked', label: 'Pick', patch: { qcStage: 'picked', qcStatus: 'In Progress', status: 'Picked' }, cls: 'bg-[#805AD5] hover:bg-[#6b46c1]' },
+                    { key: 'picked', next: 'qc_done', label: 'QC', patch: { qcStage: 'qc_done', qcStatus: 'In Progress', status: 'QC Passed' }, cls: 'bg-[#0D9488] hover:bg-[#0f766e]' },
+                    { key: 'qc_done', next: 'packed', label: 'Packed', patch: { qcStage: 'packed', qcStatus: 'In Progress', status: 'Packed' }, cls: 'bg-[#EA8A27] hover:bg-[#d97706]' },
+                    { key: 'packed', next: 'completed', label: 'Handle Accessories Done', patch: { qcStage: 'completed', qcStatus: 'Completed', qcCompleted: true, status: 'Ready for Dispatch' }, cls: 'bg-[#16A36A] hover:bg-[#15803d]' },
+                  ];
+                  const currentStep = steps.find(s => s.key === stage);
+                  if (!currentStep) {
+                    return <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">Completed</span>;
+                  }
+                  return (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await updateDoc(doc(db, 'dealerBookings', booking.id), currentStep.patch);
+                        }}
+                        className={`rounded-lg px-4 py-2 text-xs font-semibold text-white cursor-pointer ${currentStep.cls}`}
+                      >
+                        {currentStep.label}
+                      </button>
+                      {stage === '' && (
+                        <button
+                          type="button"
+                          onClick={() => setDeclineBooking(booking)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        >
+                          Decline
+                        </button>
+                      )}
+                    </div>
+                  );
+                })() : (
+                  <span className="shrink-0 text-[11px] font-medium text-amber-700">
+                    {isAccounts ? 'Cleared' : 'Transport task not linked'}
+                  </span>
+                )}
+              </article>
+            );
+          }) : (
+            <p className="p-8 text-center text-xs text-slate-500">
+              {bookings.length ? 'No orders match these filters.' : 'No booked orders are available yet.'}
+            </p>
+          )}
+        </div>}
+      </section>
+
+      {!isAccounts && !isQc && statusFilter === 'by_route' && (
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {['Unassigned', ...routes].map((routeCol) => {
+            const colOrders = sortRouteOrders(bookings.filter((b) => !b.routeDispatchId && (routeCol === 'Unassigned' ? !b.routeName : b.routeName === routeCol)));
+            const unverifiedCount = colOrders.filter((booking) => !isPaymentVerified(booking)).length;
+            return (
+              <div
+                key={routeCol}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  const id = e.dataTransfer.getData('text/plain');
+                  if (id) handleAssignRoute(id, routeCol === 'Unassigned' ? '' : routeCol);
+                }}
+                className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <h3 className="text-sm font-bold text-slate-900">{routeCol}</h3>
+                  <div className="flex items-center gap-2">{routeCol !== 'Unassigned' && <button type="button" onClick={() => setMapRoute(routeCol)} aria-label={`View ${routeCol} route map`} title="View route map" className="rounded-lg bg-blue-50 p-2 text-blue-700 hover:bg-blue-100"><Map className="h-4 w-4" /></button>}<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{colOrders.length}</span></div>
+                </div>
+                <div className="space-y-2 min-h-24">
+                  {colOrders.length === 0 ? (
+                    <p className="py-6 text-center text-[11px] text-slate-400">Drag orders here</p>
+                  ) : colOrders.map((b) => (
+                    <div
+                      key={b.id}
+                      draggable
+                      onDragStart={(e) => e.dataTransfer.setData('text/plain', b.id)}
+                      onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                      onDrop={(e) => { e.preventDefault(); e.stopPropagation(); const id = e.dataTransfer.getData('text/plain'); if (id) handleAssignRoute(id, routeCol === 'Unassigned' ? '' : routeCol, b.id); }}
+                      className={`cursor-grab rounded-xl border p-3 text-xs ${isPaymentVerified(b) ? 'border-slate-200 bg-slate-50 hover:border-blue-300' : 'border-rose-300 bg-rose-50 hover:border-rose-400'}`}
+                    >
+                      <div className="flex items-center gap-2 font-bold text-slate-900"><GripVertical className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />{b.dealerName}</div>
+                      {!isPaymentVerified(b) && <p className="mt-2 font-semibold text-rose-700">Payment not verified by Accounts</p>}
+                      <p className="mt-1 text-[11px] text-slate-600">{(b.lines || []).map((line) => `${line.quantity || 1} × ${line.model || 'Door'}`).join(', ') || 'Product details unavailable'}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                        <span>{Number(b.totalQuantity || 0)} doors</span>
+                        {b.sitePincode ? (
+                          <span className="rounded-md border border-blue-200 bg-blue-100 px-2 py-1 font-bold tracking-wide text-blue-900">PIN {b.sitePincode}</span>
+                        ) : (
+                          <span className="rounded-md bg-slate-200 px-2 py-1 font-medium text-slate-600">No PIN</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {routeCol !== 'Unassigned' && colOrders.length > 0 && <div><button type="button" disabled={routeActionBusy || unverifiedCount > 0} onClick={async () => { setPaymentError(''); setRouteActionBusy(true); try { await prepareRoute(routeCol, colOrders); setStatusFilter('route_reports'); } catch (error) { console.error(error); setPaymentError(error.message || 'Could not prepare the route.'); } finally { setRouteActionBusy(false); } }} className="w-full rounded-lg bg-[#16A36A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#15803d] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">{routeActionBusy ? 'Preparing...' : 'Route done'}</button>{unverifiedCount > 0 && <p className="mt-2 text-xs text-rose-700">Accounts must verify {unverifiedCount} {unverifiedCount === 1 ? 'order' : 'orders'} before this route can be completed.</p>}</div>}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {isRouteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Route Setting</h3>
+              <button type="button" onClick={() => setIsRouteModalOpen(false)} className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">Close</button>
+            </div>
+            <form onSubmit={handleAddRoute} className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Add route place (e.g. Palakkad)"
+                value={newRouteName}
+                onChange={(e) => setNewRouteName(e.target.value)}
+                className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <button type="submit" className="rounded-xl bg-[#071D35] px-4 py-2 text-xs font-semibold text-white cursor-pointer">Add</button>
+            </form>
+            <div className="flex flex-wrap gap-2">
+              {routes.map((r) => (
+                <span key={r} className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{r}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      </>}
+    </div>
+  );
+}

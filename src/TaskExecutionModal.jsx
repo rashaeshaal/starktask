@@ -31,7 +31,7 @@ export default function TaskExecutionModal({ isOpen, onClose, task, currentUser,
   // Operations checks
   const isDriverRole = ['Driver', 'Delivery Partner'].includes(userRole);
   const isFrontline = isDriverRole || ['Loading Staff', 'Technician', 'Service Technician', 'Storekeeper'].includes(userRole);
-  const isOperationsTask = task.department === 'operations' || task.department === 'warehouse' || 
+  const isOperationsTask = task.department === 'operations' || task.department === 'warehouse' || task.department === 'qc' ||
                            task.department === 'transportation' || task.department === 'service' || 
                            task.department === 'inventory' || Boolean(task.photos) || Boolean(task.location);
 

@@ -21,7 +21,7 @@ export const PAYMENT_STATES = {
 export const ORDER_WORKFLOW_STEPS = [
   { id: 'step_1_booked', step: 1, name: 'Sales Booking', role: 'Sales', key: 'booked' },
   { id: 'step_2_accounts', step: 2, name: 'Accounts Verification', role: 'Accounts', key: 'accounts' },
-  { id: 'step_3_warehouse', step: 3, name: 'Warehouse Picking & Staging', role: 'Warehouse', key: 'warehouse' },
+  { id: 'step_3_qc', step: 3, name: 'Quality Inspection', role: 'QC', key: 'qc' },
   { id: 'step_4_dispatch', step: 4, name: 'Dispatch Clearance & Departure', role: 'Transportation', key: 'dispatch' },
   { id: 'step_5_delivered', step: 5, name: 'Dealer Delivery & POD Sign-Off', role: 'Delivery', key: 'delivered' }
 ];
@@ -31,8 +31,8 @@ export const ORDER_WORKFLOW_STEPS = [
  * 
  * Hierarchy of Prerequisites:
  * 1. Accounts Verification: Always executable upon booking creation.
- * 2. Warehouse Picking/Staging: Requires Accounts to have CLEARED payment (not on hold, not pending).
- * 3. Transportation Dispatch: Requires Accounts CLEARED AND Warehouse picking/staging completed & approved.
+ * 2. Quality inspection: Starts in parallel with Accounts verification after booking.
+ * 3. Transportation Dispatch: Requires Accounts CLEARED AND QC inspection completed & approved.
  * 4. Final Delivery: Requires Dispatch confirmed.
  * 5. Final Completion: Requires signed POD evidence uploaded and reviewed/approved.
  */
@@ -60,11 +60,23 @@ export function checkOrderTaskDependency(task, allTasks = [], booking = null) {
     return { isLocked: false }; // Never locked, must be accessible by Accounts
   }
 
-  // 2. WAREHOUSE TASKS (Picking, packing, QC)
-  // Warehouse runs in parallel with Accounts after Sales Coordinator verification.
-  const isWarehouse = (task.department || task.departmentId || '').toLowerCase() === 'warehouse' ||
-                      (task.title && task.title.toLowerCase().includes('warehouse picking'));
-  if (isWarehouse) {
+  // 2. QC tasks start with Accounts after booking, but a payment hold blocks inspection.
+  const taskDepartment = (task.department || task.departmentId || '').toLowerCase();
+  const isQcTask = taskDepartment === 'qc' ||
+    task.taskType === 'Quality Inspection' ||
+    (task.title && task.title.toLowerCase().includes('qc inspection'));
+  const isLegacyWarehouseTask = taskDepartment === 'warehouse' ||
+    (task.title && task.title.toLowerCase().includes('warehouse picking'));
+  if (isQcTask || isLegacyWarehouseTask) {
+    if (isHold) {
+      return {
+        isLocked: true,
+        reason: `Order is on Payment Hold. ${isQcTask ? 'QC inspection' : 'Warehouse work'} is paused until Accounts clears payment.`,
+        prerequisiteDept: 'Accounts',
+        prerequisiteName: 'Advance Payment Clearance',
+        prerequisiteStatus: 'Payment Hold'
+      };
+    }
     return { isLocked: false };
   }
 
@@ -82,8 +94,8 @@ export function checkOrderTaskDependency(task, allTasks = [], booking = null) {
       };
     }
     const isPaymentCleared = booking?.paymentStatus === 'Cleared' || 
+                            booking?.accountsClearance === 'Cleared' ||
                             bookingStatus === BOOKING_STAGES.ACCOUNTS_CLEARED ||
-                            bookingStatus === BOOKING_STAGES.PICKED ||
                             bookingStatus === BOOKING_STAGES.LOADING ||
                             bookingStatus === BOOKING_STAGES.DISPATCHED ||
                             bookingStatus === BOOKING_STAGES.DELIVERED;
@@ -97,31 +109,24 @@ export function checkOrderTaskDependency(task, allTasks = [], booking = null) {
       };
     }
 
-    // Must verify Warehouse Picking predecessor is completed & approved
+    // Transport receives its task at booking but cannot dispatch before QC sign-off.
     const bookingId = task.sourceBookingId || task.bookingId;
-    const warehousePredecessor = allTasks.find(t => 
+    const qcPredecessor = allTasks.find(t =>
       (t.sourceBookingId === bookingId || t.bookingId === bookingId) &&
-      (t.department === 'warehouse' || t.departmentId === 'warehouse')
+      ((t.department || t.departmentId || '').toLowerCase() === 'qc' || t.taskType === 'Quality Inspection')
+    ) || allTasks.find(t =>
+      (t.sourceBookingId === bookingId || t.bookingId === bookingId) &&
+      ((t.department || t.departmentId || '').toLowerCase() === 'warehouse' ||
+        (t.title && t.title.toLowerCase().includes('warehouse picking')))
     );
 
-    if (warehousePredecessor) {
-      const isWhDone = warehousePredecessor.status === 'Completed' || warehousePredecessor.approvalStatus === 'approved';
-      if (!isWhDone) {
-        return {
-          isLocked: true,
-          reason: 'Dispatch clearance requires Warehouse picking & staging completion.',
-          prerequisiteDept: 'Warehouse',
-          prerequisiteName: 'Door Picking & Staging',
-          prerequisiteStatus: warehousePredecessor.status || 'In Progress'
-        };
-      }
-    } else if (bookingStatus === BOOKING_STAGES.BOOKED) {
+    if (!qcPredecessor || (qcPredecessor.status !== 'Completed' && qcPredecessor.approvalStatus !== 'approved')) {
       return {
         isLocked: true,
-        reason: 'Dispatch clearance is waiting for Warehouse preparation.',
-        prerequisiteDept: 'Warehouse',
-        prerequisiteName: 'Door Picking & Staging',
-        prerequisiteStatus: 'Pending'
+        reason: 'Dispatch is waiting for QC inspection to be completed.',
+        prerequisiteDept: 'QC',
+        prerequisiteName: 'Quality Inspection',
+        prerequisiteStatus: qcPredecessor?.status || 'Pending'
       };
     }
 
@@ -141,17 +146,26 @@ export function deriveBookingTimeline(booking, allTasks = []) {
   const linkedTasks = allTasks.filter(t => t.sourceBookingId === bId || t.bookingId === bId);
 
   const payTask = linkedTasks.find(t => t.taskType === 'Payment verification' || (t.title && t.title.toLowerCase().includes('payment')));
-  const whTask = linkedTasks.find(t => (t.department === 'warehouse' || t.departmentId === 'warehouse'));
+  const qcTask = linkedTasks.find(t =>
+    (t.department || t.departmentId || '').toLowerCase() === 'qc' || t.taskType === 'Quality Inspection'
+  );
+  const legacyWarehouseTask = !qcTask && linkedTasks.find(t =>
+    (t.department || t.departmentId || '').toLowerCase() === 'warehouse'
+  );
+  const qualityTask = qcTask || legacyWarehouseTask;
   const trTask = linkedTasks.find(t => (t.department === 'transportation' || t.departmentId === 'transportation'));
 
   const isHold = booking.status === 'Payment Hold' || booking.paymentStatus === 'Payment Hold';
-  const isPayCleared = booking.paymentStatus === 'Cleared' || booking.status === 'Accounts Cleared' || 
-                       booking.status === 'Picked' || booking.status === 'Loading' || 
+  const isPayCleared = booking.paymentStatus === 'Cleared' || booking.accountsClearance === 'Cleared' ||
+                       booking.status === 'Accounts Cleared' || booking.status === 'Loading' ||
                        booking.status === 'Dispatched' || booking.status === 'Delivered';
 
-  const isWhCompleted = whTask?.status === 'Completed' || booking.status === 'Picked' || 
-                        booking.status === 'Loading' || booking.status === 'Dispatched' || 
-                        booking.status === 'Delivered';
+  const isQcCompleted = qualityTask?.status === 'Completed' || qualityTask?.approvalStatus === 'approved' ||
+                        booking.status === 'QC Cleared' || booking.status === 'Loading' ||
+                        booking.status === 'Dispatched' || booking.status === 'Delivered' ||
+                        (Boolean(legacyWarehouseTask) && ['Picked', 'Loading', 'Dispatched', 'Delivered'].includes(booking.status));
+  const isQcInProgress = ['In Progress', 'Accepted', 'Pending Review'].includes(qualityTask?.status);
+  const isDispatchReady = isPayCleared && isQcCompleted;
 
   const isDispatched = booking.status === 'Dispatched' || booking.status === 'Delivered' || Boolean(booking.driverName) || Boolean(booking.assignedDriverId) || trTask?.isDispatched;
   const isTrSubmitted = trTask?.status === 'Pending Review' || trTask?.status === 'Waiting for Sign-Off' || trTask?.status === 'Completed' || trTask?.isDeliveryCompleted;
@@ -178,23 +192,37 @@ export function deriveBookingTimeline(booking, allTasks = []) {
       task: payTask
     },
     {
-      id: 'step_3_warehouse',
-      title: 'Warehouse Picking',
-      dept: 'Warehouse',
-      status: isHold ? 'blocked' : isWhCompleted ? 'completed' : isPayCleared ? 'in_progress' : 'waiting',
-      actor: whTask?.assignedToName || 'Warehouse Desk',
-      timestamp: whTask?.approvedAt || whTask?.completedAt || null,
-      notes: isWhCompleted ? 'Doors picked and staged' : isPayCleared ? 'Picking in progress' : 'Waiting for payment clearance',
-      task: whTask
+      id: 'step_3_qc',
+      title: legacyWarehouseTask ? 'Warehouse Picking' : 'Quality Inspection',
+      dept: legacyWarehouseTask ? 'Warehouse' : 'QC',
+      status: isHold ? 'blocked' : isQcCompleted ? 'completed' : isQcInProgress ? 'in_progress' : 'waiting',
+      actor: qualityTask?.assignedToName || (legacyWarehouseTask ? 'Warehouse Desk' : 'QC Desk'),
+      timestamp: qualityTask?.approvedAt || qualityTask?.completedAt || null,
+      notes: isQcCompleted
+        ? 'QC inspection completed and signed off'
+        : isQcInProgress
+          ? 'Quality inspection in progress'
+          : qualityTask
+            ? isPayCleared
+              ? `${legacyWarehouseTask ? 'Warehouse' : 'QC'} task is ready to begin.`
+              : `${legacyWarehouseTask ? 'Warehouse' : 'QC'} task is ready while Accounts verifies payment.`
+            : 'Waiting for QC task assignment',
+      task: qualityTask
     },
     {
       id: 'step_4_dispatch',
       title: 'Dispatch & Transport',
       dept: 'Transportation',
-      status: isHold ? 'blocked' : isDispatched ? 'completed' : isWhCompleted ? 'in_progress' : 'waiting',
+      status: isHold ? 'blocked' : isDispatched ? 'completed' : isDispatchReady ? 'in_progress' : 'waiting',
       actor: trTask?.assignedToName || 'Transport Manager',
       timestamp: booking.dispatchedAt || null,
-      notes: isDispatched ? 'Vehicle departed for dealer showroom' : isWhCompleted ? 'Staged for dispatch' : 'Waiting for warehouse picking',
+      notes: isDispatched
+        ? 'Vehicle departed for dealer showroom'
+        : !isPayCleared
+          ? 'Waiting for Accounts payment clearance'
+          : !isQcCompleted
+            ? 'Waiting for QC inspection'
+            : 'Ready for dispatch',
       task: trTask
     },
     {

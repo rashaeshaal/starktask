@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from './firebase';
 import { Building2, Lock, Mail, Eye, EyeOff, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useAuth } from './AuthContext';
 
@@ -9,7 +11,30 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState('Director Operations');
+  const [role, setRole] = useState('');
+  const [designations, setDesignations] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const snap = await getDocs(collection(db, 'employees'));
+        const set = new Set();
+        snap.docs.forEach(d => {
+          const r = String(d.data()?.role || d.data()?.designation || '').trim();
+          if (r) set.add(r);
+        });
+        const list = Array.from(set).sort((a, b) => a.localeCompare(b));
+        if (active) {
+          setDesignations(list);
+          if (list.length > 0 && !role) setRole(list[0]);
+        }
+      } catch (e) {
+        console.warn('Failed to load designations from Firebase:', e);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -116,21 +141,13 @@ export default function LoginScreen() {
                   onChange={(e) => setRole(e.target.value)}
                   className="w-full bg-[#F3F6FA] border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-xs text-[#0F172A] outline-none transition focus:bg-white focus:border-[#14283F] focus:ring-1 focus:ring-[#14283F]"
                 >
-                  <option value="Executive Director">Executive Director (Top Leadership)</option>
-                  <option value="Director Operations">Director Operations (Operations Head)</option>
-                  <option value="Operations Head">Operations Head</option>
-                  <option value="QC Inspector">QC Inspector</option>
-                  <option value="Warehouse In-charge">Warehouse In-charge</option>
-                  <option value="Warehouse Supervisor">Warehouse Supervisor</option>
-                  <option value="Loading Staff">Loading Staff</option>
-                  <option value="Transport Manager">Transport Manager</option>
-                  <option value="Accounts Manager">Accounts Manager</option>
-                  <option value="Accountant">Accountant</option>
-                  <option value="CSO">CSO (Chief Sales Officer)</option>
-                  <option value="ASM">ASM</option>
-                  <option value="Sales Coordinator">Sales Coordinator</option>
-                  <option value="HR Manager">HR Manager</option>
-                  <option value="Brand Manager">Brand Manager</option>
+                  {designations.length === 0 ? (
+                    <option value="">Loading designations...</option>
+                  ) : (
+                    designations.map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))
+                  )}
                 </select>
               </div>
             </>

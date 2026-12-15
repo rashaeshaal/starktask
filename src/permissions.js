@@ -765,6 +765,19 @@ export const ROLE_PERMISSIONS_CONFIG = {
   },
 
   // --- FINANCE & ACCOUNTS ---
+  'CFO': {
+    scope: SCOPES.DEPARTMENT,
+    performanceScope: SCOPES.DEPARTMENT,
+    menu: [
+      PAGES.DASHBOARD, PAGES.TEAM_PERFORMANCE, PAGES.ALL_TASKS, PAGES.MY_TASKS,
+      PAGES.APPROVALS, PAGES.ESCALATIONS, PAGES.TODOS, PAGES.TEAMS,
+      PAGES.BOOKINGS, PAGES.REPORTS
+    ],
+    canAssign: true,
+    canApprove: true,
+    canManageTeams: true,
+    canManageEmployees: false
+  },
   'Accounts Manager': {
     scope: SCOPES.DEPARTMENT,
     performanceScope: SCOPES.DEPARTMENT,
@@ -775,6 +788,28 @@ export const ROLE_PERMISSIONS_CONFIG = {
     ],
     canAssign: true,
     canApprove: true,
+    canManageTeams: false,
+    canManageEmployees: false
+  },
+  'Senior Accountant': {
+    scope: SCOPES.DEPARTMENT,
+    performanceScope: null,
+    menu: [
+      PAGES.DASHBOARD, PAGES.MY_TASKS, PAGES.APPROVALS, PAGES.TODOS, PAGES.TEAMS, PAGES.BOOKINGS, PAGES.REPORTS
+    ],
+    canAssign: false,
+    canApprove: true,
+    canManageTeams: false,
+    canManageEmployees: false
+  },
+  'Junior Accountant': {
+    scope: SCOPES.SELF,
+    performanceScope: null,
+    menu: [
+      PAGES.DASHBOARD, PAGES.MY_TASKS, PAGES.TODOS, PAGES.TEAMS, PAGES.BOOKINGS
+    ],
+    canAssign: false,
+    canApprove: false,
     canManageTeams: false,
     canManageEmployees: false
   },
@@ -812,7 +847,7 @@ export function normalizeRoleName(role) {
   if (r === 'MD' || r === 'Managing Director') return 'Managing Director';
   if (r === 'GM' || r === 'General Manager') return 'General Manager';
   if (r === 'CSO' || r === 'Chief Sales Officer') return 'CSO';
-  if (r === 'CFO' || r === 'Chief Financial Officer') return 'CFO';
+  if (r.toLowerCase() === 'cfo' || r.toLowerCase().includes('chief financ')) return 'CFO';
   if (r === 'SSM' || r === 'State Sales Manager' || r === 'Senior Sales Manager') return 'SSM';
   if (r === 'ASM' || r === 'Asst Sales Manager' || r === 'Assistant Sales Manager' || r === 'Area Sales Manager') return 'ASM';
   if (r === 'Delivery Partner') return 'Driver';
@@ -888,6 +923,34 @@ export function getScope(user) {
   return config ? config.scope : SCOPES.SELF;
 }
 
+export function isAccountsUser(user) {
+  const department = String(user?.department || user?.departmentId || '').trim().toLowerCase();
+  const role = normalizeRoleName(user?.role || '');
+  return ['finance', 'accounts'].includes(department) ||
+    ['Accounts Manager', 'Accountant', 'Finance Manager', 'CFO'].includes(role);
+}
+
+export function isWarehouseUser(user) {
+  const department = String(user?.department || user?.departmentId || '').trim().toLowerCase();
+  const role = normalizeRoleName(user?.role || '');
+  return department === 'warehouse' ||
+    ['Warehouse In-charge', 'Warehouse Supervisor'].includes(role);
+}
+
+export function isQualityControlUser(user) {
+  const department = String(user?.department || user?.departmentId || '').trim().toLowerCase();
+  const role = String(user?.role || user?.designation || '').trim().toLowerCase();
+  return ['qc', 'quality', 'quality control', 'quality_control'].includes(department) ||
+    /\bqc\b|quality/.test(role);
+}
+
+export function isTransportUser(user) {
+  const department = String(user?.department || user?.departmentId || '').trim().toLowerCase();
+  const role = String(user?.role || user?.designation || '').trim().toLowerCase();
+  return ['transport', 'transportation', 'logistics'].includes(department) ||
+    /transport|logistics/.test(role);
+}
+
 /**
  * Get specific Team Performance scope for a user
  */
@@ -905,6 +968,10 @@ export function getPerformanceScope(user) {
  */
 export function canAccess(user, page) {
   if (!user) return false;
+  if (page === 'bookings' || page === PAGES.BOOKINGS) {
+    if (isWarehouseUser(user) && !isQualityControlUser(user)) return false;
+    if (isQualityControlUser(user) || isTransportUser(user)) return true;
+  }
   const config = getRoleConfig(user);
   if (!config) return false;
 
@@ -1522,7 +1589,7 @@ export function getAssignableEmployees(user, allEmployees = [], deptFilter = nul
   }
 
   // CR #12: Jaskar — limit task assignment to Operations Head (Akhil K R), CFO, and CSO
-  const myNameNorm = (currentUser?.fullName || currentUser?.name || '').trim().toLowerCase();
+  const myNameNorm = (user?.fullName || user?.name || '').trim().toLowerCase();
   if (myNameNorm.includes('jaskar')) {
     return allEmployees.filter(e => {
       const r = normalizeRole(e.role || e.designation || '');

@@ -226,7 +226,7 @@ export default function EditEmployeeModal({
     >
       <div 
         onClick={(e) => e.stopPropagation()}
-        className="w-full md:max-w-xl h-full bg-white shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
+        className="w-full max-w-full sm:max-w-xl h-[100dvh] bg-white shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
       >
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
