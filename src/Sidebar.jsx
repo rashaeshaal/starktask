@@ -235,7 +235,7 @@ export default function Sidebar({
                   )}
                 </button>
               )}
-              {onOpenAssignModal && (
+              {canAccess(currentUser, 'team_todo') && (
                 <button
                   onClick={() => handleNavClick('team_todo')}
                   title={isCollapsed ? 'Team To-Do' : ''}

@@ -5,7 +5,7 @@ import {
   ShieldAlert, RefreshCw, Eye, Edit3, CheckCheck, ChevronRight,
   TrendingUp, BarChart3, Inbox, Briefcase, FileText, Bell, Database,
   Menu, X, LogOut, CheckSquare, Search, Command, Bookmark, Megaphone,
-  Package
+  Package, LayoutDashboard
 } from 'lucide-react';
 
 import { useAuth } from './AuthContext';
@@ -962,6 +962,35 @@ export default function App() {
 
         {/* MOBILE BOTTOM NAVIGATION BAR FOR PWA */}
         <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-2 flex items-center justify-around shadow-lg safe-pb">
+          {String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase() === 'qc dispatch supervisor' ? (
+            <>
+              {[
+                ['dashboard', 'Dashboard', LayoutDashboard],
+                ['my_tasks', 'My Schedule', Calendar],
+                ['qc_orders', 'Orders', Package],
+                ['daily_report', 'Daily Report', FileText],
+              ].map(([tab, label, Icon]) => (
+                <button
+                  key={tab}
+                  onClick={() => { navigateToTabSafe(tab); setIsMobileMoreOpen(false); }}
+                  className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] transition ${
+                    activeTab === tab ? 'text-[#1D63D8] font-bold' : 'text-slate-500'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span>{label}</span>
+                </button>
+              ))}
+              <button
+                onClick={() => setIsMobileMoreOpen(true)}
+                className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] text-slate-500"
+              >
+                <Menu className="w-5 h-5" />
+                <span>More</span>
+              </button>
+            </>
+          ) : (
+          <>
           <button
             onClick={() => {
               navigateToTabSafe('my_tasks');
@@ -1005,17 +1034,6 @@ export default function App() {
             )
           )}
 
-          {/* Central Action Button */}
-          {(userScope === SCOPES.COMPANY || userScope === SCOPES.DEPARTMENT || userScope === SCOPES.DOWNLINE) && (
-            <button
-              onClick={() => setIsAssignModalOpen(true)}
-              className="w-11 h-11 -mt-5 rounded-2xl bg-[#14283F] text-white flex items-center justify-center shadow-lg active:scale-95 transition border-2 border-white"
-              title="Assign Task"
-            >
-              <PlusCircle className="w-6 h-6 text-emerald-300" />
-            </button>
-          )}
-
           {canAccess(activeEmployee, PAGES.REPORTS) && (
             <button
               onClick={() => {
@@ -1043,6 +1061,8 @@ export default function App() {
               <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
             )}
           </button>
+          </>
+          )}
         </nav>
 
         {/* Mobile More Sheet */}
@@ -1095,19 +1115,6 @@ export default function App() {
                   </>
                 )}
 
-                <button
-                  onClick={() => { navigateToTabSafe('todos'); setIsMobileMoreOpen(false); }}
-                  className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center relative"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                    <Clock className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-semibold text-slate-700">Planner</span>
-                  {dueRemindersCount > 0 && (
-                    <span className="absolute top-2 right-4 w-2 h-2 rounded-full bg-[#10B981]" />
-                  )}
-                </button>
-
                 {canAccess(activeEmployee, PAGES.APPROVALS) && (
                   <button
                     onClick={() => { navigateToTabSafe('approvals'); setIsMobileMoreOpen(false); }}
@@ -1137,16 +1144,6 @@ export default function App() {
                     )}
                   </button>
                 )}
-
-                <button
-                  onClick={() => { navigateToTabSafe('teams'); setIsMobileMoreOpen(false); }}
-                  className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
-                    <Users className="w-5 h-5" />
-                  </div>
-                  <span className="text-xs font-semibold text-slate-700">My Team</span>
-                </button>
 
                 {canAccess(activeEmployee, PAGES.ORGANIZATION) && (
                   <button

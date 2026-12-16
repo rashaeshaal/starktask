@@ -65,7 +65,7 @@ export async function prepareRoute(routeName, orders) {
   return ref.id;
 }
 
-export default function DispatchRoutes({ stage, currentUser }) {
+export default function DispatchRoutes({ stage, currentUser, dateFilter = '' }) {
   const [routes, setRoutes] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -77,7 +77,6 @@ export default function DispatchRoutes({ stage, currentUser }) {
   const [routeSearch, setRouteSearch] = useState('');
   const [driverFilter, setDriverFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [dateFilter, setDateFilter] = useState('');
   const [selectedRouteId, setSelectedRouteId] = useState('');
 
   const [orderSearch, setOrderSearch] = useState('');
@@ -181,21 +180,9 @@ export default function DispatchRoutes({ stage, currentUser }) {
     }
   };
 
-  const kpis = useMemo(() => {
-    return {
-      totalRoutes: routes.length,
-      totalOrders: routes.reduce((s, r) => s + (r.items?.length || 0), 0),
-      totalDoors: routes.reduce((s, r) => s + routeDoors(r), 0),
-      awaitingDriver: routes.filter((r) => r.state === 'prepared').length,
-      driverAssigned: routes.filter((r) => r.state === 'driver_assigned').length,
-      loaded: routes.filter((r) => r.state === 'loaded').length,
-      dispatched: routes.filter((r) => r.state === 'dispatched').length,
-    };
-  }, [routes]);
-
   const driverOptions = useMemo(
-    () => Array.from(new Set(routes.map((r) => String(r.driverName || '').trim()).filter(Boolean))).sort(),
-    [routes]
+    () => Array.from(new Set(routes.filter((r) => !dateFilter || String(r.createdAt || '').slice(0, 10) === dateFilter).map((r) => String(r.driverName || '').trim()).filter(Boolean))).sort(),
+    [routes, dateFilter]
   );
 
   const visibleRoutes = useMemo(() => {
@@ -208,7 +195,7 @@ export default function DispatchRoutes({ stage, currentUser }) {
       if (q && !String(r.name || '').toLowerCase().includes(q) && !String(r.driverName || '').toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [routes, driverFilter, statusFilter, routeSearch]);
+  }, [routes, driverFilter, statusFilter, routeSearch, dateFilter]);
 
   const activeRoute = visibleRoutes.find((r) => r.id === selectedRouteId) || visibleRoutes[0] || null;
 
@@ -345,43 +332,17 @@ export default function DispatchRoutes({ stage, currentUser }) {
 
   return (
     <section className="space-y-4 text-[#10172A]">
-      {/* Page Header & KPIs */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-        <div>
-          <h2 className="text-lg font-bold text-[#05331F]">Route Dispatch Management</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Monitor route assignments, customer orders, loading and dispatch progress.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
-          {[
-            ['Total Routes', kpis.totalRoutes, 'text-slate-900'],
-            ['Total Orders', kpis.totalOrders, 'text-slate-900'],
-            ['Total Doors', kpis.totalDoors, 'text-[#05331F]'],
-            ['Awaiting Driver', kpis.awaitingDriver, 'text-amber-700'],
-            ['Driver Assigned', kpis.driverAssigned, 'text-blue-700'],
-            ['Loaded', kpis.loaded, 'text-purple-700'],
-            ['Dispatched', kpis.dispatched, 'text-emerald-700'],
-          ].map(([label, val, cls]) => (
-            <div key={label} className="rounded-xl border border-slate-200 bg-[#F8FAF9] px-3 py-2.5">
-              <p className="text-[11px] font-medium text-slate-500">{label}</p>
-              <strong className={`mt-0.5 block text-lg font-bold ${cls}`}>{val}</strong>
-            </div>
-          ))}
-        </div>
-      </div>
-
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</p>}
 
       {loading ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
-          <div className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-          <div className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+          <div className="h-72 animate-pulse rounded-xl border border-slate-200 bg-white" />
+          <div className="h-72 animate-pulse rounded-xl border border-slate-200 bg-white" />
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr] items-start">
           {/* Left Panel: Route List */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+          <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 print:hidden">
             <input
               value={routeSearch}
               onChange={(e) => setRouteSearch(e.target.value)}
@@ -402,24 +363,6 @@ export default function DispatchRoutes({ stage, currentUser }) {
                 <option value="dispatched">Dispatched</option>
               </select>
             </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                aria-label="Filter by date"
-                value={dateFilter}
-                onChange={(e) => setDateFilter(e.target.value)}
-                className="flex-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-700"
-              />
-              {dateFilter && (
-                <button
-                  type="button"
-                  onClick={() => setDateFilter('')}
-                  className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
 
             {!visibleRoutes.length ? (
               <p className="py-8 text-center text-xs text-slate-500">No route reports match this filter.</p>
@@ -434,7 +377,7 @@ export default function DispatchRoutes({ stage, currentUser }) {
                       type="button"
                       onClick={() => setSelectedRouteId(route.id)}
                       className={`w-full rounded-xl border px-3.5 py-3 text-left transition cursor-pointer ${
-                        isSelected ? 'border-[#05331F] bg-emerald-50/50' : 'border-slate-200 bg-white hover:bg-slate-50'
+                        isSelected ? 'border-[#0877C9] bg-blue-50/50' : 'border-slate-200 bg-white hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -446,11 +389,9 @@ export default function DispatchRoutes({ stage, currentUser }) {
                       <p className="mt-1 text-[11px] text-slate-600">
                         {route.items?.length || 0} orders · <strong>{routeDoors(route)} doors</strong>
                       </p>
-                      {route.driverName && (
-                        <p className="mt-0.5 text-[11px] text-slate-500 truncate">
-                          Driver: {route.driverName} ({route.vehicleNumber})
-                        </p>
-                      )}
+                      {<p className="mt-0.5 text-[11px] text-slate-500 truncate">
+                          Driver: {route.driverName || 'Unassigned'} {route.vehicleNumber ? `(${route.vehicleNumber})` : ''}
+                        </p>}
                     </button>
                   );
                 })}
@@ -460,7 +401,7 @@ export default function DispatchRoutes({ stage, currentUser }) {
 
           {/* Right Panel: Selected Route Details */}
           {activeRoute ? (
-            <article className="rounded-2xl border border-slate-200 bg-white p-5 space-y-5">
+            <article className="rounded-xl border border-slate-200 bg-white p-5 space-y-5">
               {/* Route Info Header */}
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
@@ -471,7 +412,7 @@ export default function DispatchRoutes({ stage, currentUser }) {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-500">
-                    Route ID: {activeRoute.id.slice(-8)} · Created {fmtDate(activeRoute.createdAt)} · {activeRoute.items?.length || 0} orders · {routeDoors(activeRoute)} doors
+                    Created {fmtDate(activeRoute.createdAt)} · {activeRoute.items?.length || 0} orders · {routeDoors(activeRoute)} doors
                   </p>
                   {activeRoute.driverName && (
                     <p className="mt-0.5 text-xs text-slate-700">
@@ -484,10 +425,10 @@ export default function DispatchRoutes({ stage, currentUser }) {
                   <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
                     <Printer className="h-3.5 w-3.5" /> Print
                   </button>
-                  <button type="button" onClick={handleExportExcel} className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-[#05331F] hover:bg-emerald-100 cursor-pointer">
+                  <button type="button" onClick={handleExportExcel} className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
                     <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
                   </button>
-                  <button type="button" onClick={handleExportPDF} className="inline-flex items-center gap-1 rounded-xl bg-[#05331F] px-3 py-2 text-xs font-semibold text-white hover:bg-[#07472b] cursor-pointer">
+                  <button type="button" onClick={handleExportPDF} className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
                     <Download className="h-3.5 w-3.5" /> PDF
                   </button>
 
@@ -516,15 +457,15 @@ export default function DispatchRoutes({ stage, currentUser }) {
               </div>
 
               {/* 4-Step Progress */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="flex gap-2 overflow-x-auto print:hidden">
                 {routeSteps.map((step, idx) => {
                   const activeIdx = routeSteps.findIndex((s) => s.key === activeRoute.state);
                   const completed = idx < activeIdx || activeRoute.state === 'dispatched';
                   const current = idx === activeIdx && activeRoute.state !== 'dispatched';
                   return (
-                    <div key={step.key} className={`rounded-xl border px-3 py-2.5 text-xs ${completed ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800' : current ? 'border-blue-200 bg-blue-50/60 text-blue-800' : 'border-slate-200 bg-[#F8FAF9] text-slate-400'}`}>
+                    <div key={step.key} className={`min-w-36 flex-1 rounded-xl border px-3 py-2.5 text-xs ${completed || current ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-slate-50 text-slate-400'}`}>
                       <div className="flex items-center gap-1.5 font-semibold">
-                        {completed && <Check className="h-3.5 w-3.5 text-emerald-600" />}
+                        {completed && <Check className="h-3.5 w-3.5 text-blue-600" />}
                         <span>{idx + 1}. {step.label}</span>
                       </div>
                     </div>
@@ -538,7 +479,7 @@ export default function DispatchRoutes({ stage, currentUser }) {
                 </div>
               )}
 
-              {driverRoute === activeRoute.id && (
+              {driverRoute === activeRoute.id && activeRoute.state === 'prepared' && (
                 <form onSubmit={(e) => { e.preventDefault(); transition(activeRoute, 'driver'); }} className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-[#F8FAF9] p-4">
                   <label className="min-w-44 flex-1 text-xs font-semibold text-slate-700">
                     Driver name
@@ -692,7 +633,7 @@ export default function DispatchRoutes({ stage, currentUser }) {
               )}
             </article>
           ) : (
-            <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
+            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
               Select a route to view its orders and dispatch progress.
             </div>
           )}

@@ -22,6 +22,7 @@ export default function GMTaskOversightView({
   onOpenCreateModal
 }) {
   const [viewMode, setViewMode] = useState('kanban');
+  const [dateFilter, setDateFilter] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
   const [planMonth, setPlanMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [deptFilter, setDeptFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -38,6 +39,11 @@ export default function GMTaskOversightView({
       }
       if (statusFilter !== 'all' && normalizeStatus(t.status) !== statusFilter) return false;
       if (priorityFilter !== 'all' && String(t.priority || '').toLowerCase() !== priorityFilter) return false;
+      if (dateFilter) {
+        const dVal = t.deadlineDate || t.dueDate || t.taskDate || t.date || t.createdAt;
+        const dStr = dVal?.toDate ? dVal.toDate().toISOString().slice(0, 10) : String(dVal || '').slice(0, 10);
+        if (dStr !== dateFilter) return false;
+      }
       if (search.trim()) {
         const q = search.toLowerCase();
         const hay = `${t.title || ''} ${t.assigneeName || ''} ${t.department || ''}`.toLowerCase();
@@ -56,7 +62,7 @@ export default function GMTaskOversightView({
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold text-[#142444]">{viewMode === 'kanban' ? 'Task Board' : 'All Tasks'}</h2>
+      <h2 className="text-xl font-bold text-[#142444]">{viewMode === 'kanban' ? 'Schedule' : 'All Schedule'}</h2>
       <div className="flex flex-wrap gap-3">{[['All tasks', tasks.length], ['Due today', tasks.filter(t => (t.deadlineDate || t.dueDate || '').slice(0, 10) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })).length], ['Pending approval', tasks.filter(t => normalizeStatus(t.status) === 'review').length], ['Completed', tasks.filter(t => normalizeStatus(t.status) === 'done').length]].map(([label, count]) => <div key={label} className="min-w-24 rounded-xl border border-slate-200 bg-white px-4 py-3"><div className="text-xs text-slate-500">{label}</div><div className="text-xl font-bold">{count}</div></div>)}</div>
       {/* Toolbar */}
       <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
@@ -106,6 +112,13 @@ export default function GMTaskOversightView({
             <option value="medium">Medium</option>
             <option value="low">Low</option>
           </select>
+          <input
+            type="date"
+            aria-label="Filter schedule by date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-[#142444]"
+          />
         </div>
 
         <div className="flex items-center gap-2">

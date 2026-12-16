@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, GripVertical, Map, Search, ShieldAlert, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, GripVertical, Map, Search, Settings, ShieldAlert, X } from 'lucide-react';
 import DispatchRoutes, { prepareRoute } from './DispatchRoutes';
 import RouteOrderDetailsView from './operations/RouteOrderDetailsView';
 import { isPaymentVerified } from './paymentStatus';
@@ -228,6 +228,7 @@ export default function OrderWorkflowView({
   const [paymentReview, setPaymentReview] = useState(null);
   const [mapRoute, setMapRoute] = useState(null);
   const [qcBusyId, setQcBusyId] = useState('');
+  const [routeActionBusy, setRouteActionBusy] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState('');
   const [selectedRouteDetails, setSelectedRouteDetails] = useState(null);
   const isAccounts = stage === 'accounts';
@@ -235,11 +236,13 @@ export default function OrderWorkflowView({
   const [routes, setRoutes] = useState([]);
   const [isRouteModalOpen, setIsRouteModalOpen] = useState(false);
   const [newRouteName, setNewRouteName] = useState('');
+  const [transportView, setTransportView] = useState('list');
+  const [summaryRoute, setSummaryRoute] = useState('');
 
   useEffect(() => {
     if (isAccounts || isQc) return undefined;
     return onSnapshot(doc(db, 'organizationSettings', 'transportRoutes'), (snap) => {
-      const list = snap.exists() && Array.isArray(snap.data()?.routes) ? snap.data().routes : [];
+      const list = snap.exists() && Array.isArray(snap.data()?.routes) ? snap.data().routes : ['palakad', 'malappuram', 'tvm', 'ernakulam'];
       setRoutes(list);
     });
   }, [isAccounts, isQc]);
@@ -276,20 +279,21 @@ export default function OrderWorkflowView({
     setStatusFilter(stage === 'transportation' ? 'all' : 'pending');
   }, [stage]);
 
-  const counts = useMemo(() => bookings.reduce((result, booking) => {
+  const dateBookings = useMemo(() => bookings.filter((booking) => {
+    if (!dateFilter) return true;
+    const bDate = booking.bookingDate || booking.bookedAt || booking.createdAt;
+    const key = bDate?.toDate ? bDate.toDate().toISOString().slice(0, 10) : String(bDate || '').slice(0, 10);
+    return key === dateFilter;
+  }), [bookings, dateFilter]);
+
+  const counts = useMemo(() => dateBookings.reduce((result, booking) => {
     const task = getStageTask(booking, tasks, stage);
     const state = getWorkflowState(booking, task, stage, tasks);
     result[state] = (result[state] || 0) + 1;
     return result;
-  }, {}), [bookings, tasks, stage]);
+  }, {}), [dateBookings, tasks, stage]);
 
-  const filteredBookings = useMemo(() => bookings
-    .filter((booking) => {
-      if (!dateFilter) return true;
-      const bDate = booking.bookingDate || booking.bookedAt || booking.createdAt;
-      const key = bDate?.toDate ? bDate.toDate().toISOString().slice(0, 10) : String(bDate || '').slice(0, 10);
-      return key === dateFilter;
-    })
+  const filteredBookings = useMemo(() => dateBookings
     .filter((booking) => {
       const state = getWorkflowState(booking, getStageTask(booking, tasks, stage), stage, tasks);
       if (!['all', 'by_route'].includes(statusFilter) && state !== statusFilter) return false;
@@ -298,48 +302,112 @@ export default function OrderWorkflowView({
       const bookingCode = String(booking.bookingCode || booking.id || '').toLowerCase();
       return bookingCode.includes(query) ||
         String(booking.dealerName || '').toLowerCase().includes(query) ||
+        String(booking.customerName || '').toLowerCase().includes(query) ||
         (booking.lines || []).some((line) => String(line.model || '').toLowerCase().includes(query));
     })
     .sort((a, b) => String(b.bookedAt || b.bookingDate || '').localeCompare(String(a.bookedAt || a.bookingDate || ''))),
-  [bookings, search, statusFilter, stage, tasks]);
+  [dateBookings, search, statusFilter, stage, tasks]);
+
+  if (isTransport) {
+    const boardOrders = dateBookings.filter((booking) => !booking.routeDispatchId && (!search.trim() || [booking.bookingCode, booking.id, booking.dealerName, booking.customerName, booking.sitePincode, ...(booking.lines || []).map((line) => line.model)].some((value) => String(value || '').toLowerCase().includes(search.trim().toLowerCase()))));
+    const chosenRoute = routes.includes(summaryRoute) ? summaryRoute : routes[0];
+    const routeOrders = sortRouteOrders(dateBookings.filter((booking) => !booking.routeDispatchId && booking.routeName === chosenRoute));
+    const unverified = routeOrders.filter((booking) => !isPaymentVerified(booking)).length;
+    const labels = { waiting_accounts: 'Waiting for Accounts', waiting_qc: 'Waiting for QC', pending: 'Ready', in_progress: 'In progress', hold: 'On hold', completed: 'Completed' };
+    const pill = (state) => state === 'hold' ? 'bg-rose-50 text-rose-700' : state === 'completed' ? 'bg-emerald-50 text-emerald-700' : state === 'pending' || state === 'in_progress' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700';
+    return <div className="space-y-4 text-slate-900">
+      {mapRoute && <RouteMapDialog route={mapRoute} bookings={sortRouteOrders(dateBookings.filter((booking) => booking.routeName === mapRoute && !booking.routeDispatchId))} onClose={() => setMapRoute(null)} />}
+      <header className="flex flex-wrap items-center justify-between gap-4"><h1 className="text-2xl font-bold">Transport Orders</h1><div className="flex items-center gap-2">
+        <input type="date" aria-label="Filter orders by date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+        <div className="relative"><button type="button" aria-expanded={isRouteModalOpen} onClick={() => setIsRouteModalOpen(!isRouteModalOpen)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold">Routes</button>
+          {isRouteModalOpen && <div className="absolute right-0 z-20 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-4 shadow-lg"><h2 className="font-semibold">Routes</h2><form onSubmit={handleAddRoute} className="mt-3 flex gap-2"><input aria-label="New route name" value={newRouteName} onChange={(e) => setNewRouteName(e.target.value)} placeholder="Add route" className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm" /><button className="rounded-lg bg-[#0877C9] px-3 py-2 text-sm font-semibold text-white">Add</button></form><ul className="mt-2 divide-y divide-slate-100">{routes.map((route) => <li key={route} className="flex items-center justify-between py-2 text-sm"><span>{route}</span><button type="button" onClick={() => handleDeleteRoute(route)} aria-label={`Delete ${route}`} className="rounded p-1 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button></li>)}</ul></div>}
+        </div></div></header>
+      <nav aria-label="Transport sections" className="flex gap-6 border-b border-slate-200">{[['orders', 'Orders'], ['route_reports', 'Dispatch']].map(([key, label]) => <button key={key} type="button" onClick={() => { setStatusFilter(key === 'orders' ? 'all' : key); setSelectedRouteDetails(null); }} className={`border-b-2 px-1 pb-3 text-sm font-semibold ${((statusFilter === 'route_reports') === (key === 'route_reports')) ? 'border-[#0877C9] text-[#0877C9]' : 'border-transparent text-slate-500'}`}>{label}</button>)}</nav>
+      {paymentError && <p role="alert" className="rounded-xl border border-slate-200 bg-white p-3 text-sm">{paymentError}</p>}
+      {selectedRouteDetails ? <RouteOrderDetailsView routeName={selectedRouteDetails} orders={sortRouteOrders(dateBookings.filter((b) => !b.routeDispatchId && b.routeName === selectedRouteDetails))} onBack={() => setSelectedRouteDetails(null)} onOpenMap={() => setMapRoute(selectedRouteDetails)} /> : statusFilter === 'route_reports' ? <DispatchRoutes stage={stage} currentUser={currentUser} dateFilter={dateFilter} /> : <>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div className="inline-flex rounded-lg border border-slate-200 bg-white p-1">{[['list', 'List'], ['route', 'By route']].map(([value, label]) => <button key={value} type="button" onClick={() => setTransportView(value)} className={`rounded-md px-4 py-2 text-sm font-semibold ${transportView === value ? 'bg-[#0877C9] text-white' : 'text-slate-600'}`}>{label}</button>)}</div><label className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input aria-label="Search orders" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search orders" className="w-64 max-w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm" /></label></div>
+        {transportView === 'list' ? <section className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="flex gap-1 overflow-x-auto border-b border-slate-200 p-2">{[['all', 'All'], ...Object.entries(labels)].map(([value, label]) => <button type="button" key={value} onClick={() => setStatusFilter(value)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${statusFilter === value ? 'bg-blue-50 text-[#0877C9]' : 'text-slate-600 hover:bg-slate-50'}`}>{label} <span className="ml-1">{value === 'all' ? dateBookings.length : counts[value] || 0}</span></button>)}</div><div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr>{['Order details', 'Customer', 'Dealer', 'Route', 'Booked', 'Due', 'Doors', 'Status'].map((name) => <th key={name} className="px-4 py-3 font-semibold">{name}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filteredBookings.map((booking) => { const task = getStageTask(booking, tasks, stage); const state = getWorkflowState(booking, task, stage, tasks); const open = selectedOrderId === booking.id; return <React.Fragment key={booking.id}><tr onClick={() => setSelectedOrderId(open ? '' : booking.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedOrderId(open ? '' : booking.id); } }} tabIndex={0} aria-expanded={open} className="cursor-pointer hover:bg-slate-50"><td className="px-4 py-3 font-semibold">{(booking.lines || []).length ? (booking.lines || []).map((line, index) => <div key={index}>{[`${line.quantity || 1} ? ${line.model || 'Door'}`, line.hand, line.size || line.sizeVariant, line.category].filter(Boolean).join(' ? ')}</div>) : 'Order details unavailable'}</td><td className="px-4 py-3">{booking.customerName || '?'}</td><td className="px-4 py-3">{booking.dealerName || '?'}</td><td className="px-4 py-3">{booking.routeName || 'Unassigned'}</td><td className="px-4 py-3">{formatDate(booking.bookingDate || booking.bookedAt)}</td><td className="px-4 py-3">{formatDate(booking.requiredBy)}</td><td className="px-4 py-3">{Number(booking.totalQuantity || 0)}</td><td className="px-4 py-3"><span className={`whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${pill(state)}`}>{labels[state] || state}</span></td></tr>{open && <tr><td colSpan={8} className="bg-slate-50 px-4 py-4"><div className="flex flex-wrap gap-x-8 gap-y-2 text-xs text-slate-600"><span>Phone: <strong>{booking.sitePhone || '?'}</strong></span><span>PIN: <strong>{booking.sitePincode || '?'}</strong></span>{task && !['waiting_accounts', 'waiting_qc', 'hold'].includes(state) && <button type="button" onClick={() => onOpenTaskDetails?.(task)} className="font-semibold text-[#0877C9]">Open dispatch task</button>}</div></td></tr>}</React.Fragment>; })}</tbody></table>{!filteredBookings.length && <p className="p-8 text-center text-sm text-slate-500">No orders match these filters.</p>}</div></section> : <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]"><div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">{['Unassigned', ...routes].map((route) => { const items = sortRouteOrders(boardOrders.filter((b) => route === 'Unassigned' ? !b.routeName : b.routeName === route)); return <section key={route} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (id) handleAssignRoute(id, route === 'Unassigned' ? '' : route); }} className="min-w-0 rounded-xl border border-slate-200 bg-white p-4"><div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">{route === 'Unassigned' ? <h2 className="font-semibold">Unassigned</h2> : <div className="flex items-center gap-2"><button type="button" onClick={() => setSelectedRouteDetails(route)} className="font-semibold text-[#0877C9] hover:underline">{route}</button><button type="button" onClick={() => setSummaryRoute(route)} className="text-xs text-slate-500 underline">Select</button></div>}<span className="text-xs text-slate-500">{items.length}</span></div><div className="min-h-24 space-y-2 pt-3">{items.map((b) => <div key={b.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', b.id)} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); const id = e.dataTransfer.getData('text/plain'); if (id) handleAssignRoute(id, route === 'Unassigned' ? '' : route, b.id); }} className="cursor-grab rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"><div className="flex items-center gap-2 font-semibold"><GripVertical className="h-4 w-4 text-slate-400" />{b.customerName || b.dealerName || 'Order'}</div><p className="mt-2 text-slate-500">{b.dealerName} ? PIN {b.sitePincode || '?'} ? {Number(b.totalQuantity || 0)} doors</p>{!isPaymentVerified(b) && <span className="mt-2 inline-block rounded-full bg-amber-50 px-2 py-1 font-semibold text-amber-700">Awaiting Accounts</span>}</div>)}{!items.length && <p className="py-6 text-center text-xs text-slate-400">Drag orders here</p>}</div></section>; })}</div><aside className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-semibold">Route summary</h2>{chosenRoute ? <><p className="mt-2 text-sm text-slate-500">{chosenRoute}</p><ol className="mt-4 space-y-3">{routeOrders.map((b, i) => <li key={b.id} className="flex gap-3 text-sm"><span className="text-slate-400">{i + 1}.</span><div><p className="font-semibold">{b.customerName || b.dealerName || 'Order'}</p><p className="text-xs text-slate-500">PIN {b.sitePincode || '?'} ? {Number(b.totalQuantity || 0)} doors</p></div></li>)}</ol><p className="mt-4 border-t border-slate-100 pt-4 text-sm font-semibold">Total doors: {routeOrders.reduce((sum, b) => sum + Number(b.totalQuantity || 0), 0)}</p><div className="mt-4 grid gap-2"><button type="button" onClick={() => setMapRoute(chosenRoute)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold">Preview map</button><button type="button" disabled={!routeOrders.length || unverified > 0 || !!routeActionBusy} onClick={async () => { setPaymentError(''); setRouteActionBusy(chosenRoute); try { await prepareRoute(chosenRoute, routeOrders); setStatusFilter('route_reports'); } catch (error) { setPaymentError(error.message || 'Could not prepare the route.'); } finally { setRouteActionBusy(''); } }} className="rounded-lg bg-[#0877C9] px-3 py-2 text-sm font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">{routeActionBusy ? 'Preparing...' : 'Mark route done'}</button>{unverified > 0 && <p className="text-xs text-slate-500">Accounts must verify {unverified} {unverified === 1 ? 'order' : 'orders'} before completing this route.</p>}</div></> : <p className="mt-4 text-sm text-slate-500">Add a route to see its summary.</p>}</aside></div>}
+      </>}
+    </div>;
+  }
 
   return (
     <div className="space-y-5">
       {declineBooking && <DeclineOrderDialog booking={declineBooking} onClose={(message) => { setDeclineBooking(null); if (message) setPaymentError(message); }} />}
       {paymentReview && <PaymentReviewDialog {...paymentReview} onClose={() => setPaymentReview(null)} />}
       {mapRoute && <RouteMapDialog route={mapRoute} bookings={sortRouteOrders(bookings.filter((booking) => booking.routeName === mapRoute))} onClose={() => setMapRoute(null)} />}
-      <header>
-        <h1 className="text-xl font-bold text-slate-900">{pageTitle}</h1>
-        <p className="mt-1 text-xs text-slate-500">
-          {isAccounts
-            ? 'Dealer orders routed from Sales for payment verification.'
-            : isQc
-              ? 'New dealer orders appear here as soon as Sales books them, in parallel with Accounts verification.'
-              : 'Transport receives each order at booking time; dispatch unlocks after payment clearance and QC sign-off.'}
-        </p>
-      </header>
-
-      {!isAccounts && !isQc && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-            <span className="font-semibold text-slate-800">Routes:</span>
-            {routes.length === 0 ? <span className="text-slate-400">No routes added yet</span> : routes.map((r) => (
-              <span key={r} className="rounded-full bg-blue-50 px-2.5 py-0.5 font-semibold text-blue-700">{r}</span>
-            ))}
+      {isTransport ? (
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#0F172A]">Transport Orders</h1>
+            <p className="mt-1 text-xs text-[#64748B]">Transport receives each order at booking time; dispatch unlocks after payment clearance and QC sign-off.</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsRouteModalOpen(true)}
-            className="rounded-lg bg-[#071D35] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B2A4A] cursor-pointer"
-          >
-            Route Setting
-          </button>
-        </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              aria-label="Filter orders by date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-[#0F172A] focus:border-[#10B981] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setIsRouteModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] hover:bg-slate-50 cursor-pointer"
+            >
+              <Settings className="h-3.5 w-3.5 text-[#64748B]" />
+              Route settings
+            </button>
+          </div>
+        </header>
+      ) : (
+        <header>
+          <h1 className="text-xl font-bold text-slate-900">{pageTitle}</h1>
+          <p className="mt-1 text-xs text-slate-500">
+            {isAccounts
+              ? 'Dealer orders routed from Sales for payment verification.'
+              : 'New dealer orders appear here as soon as Sales books them, in parallel with Accounts verification.'}
+          </p>
+        </header>
       )}
 
       {paymentError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{paymentError}</p>}
 
-      {(isQc || isAccounts || isTransport) && (
+      {isTransport ? (
+        <div className="flex items-center gap-6 border-b border-[#E2E8F0]">
+          {[
+            ['all', 'Orders', dateBookings.length],
+            ['by_route', 'Plan routes', dateBookings.filter((b) => !b.routeDispatchId).length],
+            ['route_reports', 'Dispatch', null],
+          ].map(([tabKey, label, count]) => {
+            const active =
+              tabKey === 'route_reports'
+                ? statusFilter === 'route_reports'
+                : tabKey === 'by_route'
+                  ? statusFilter === 'by_route'
+                  : statusFilter !== 'route_reports' && statusFilter !== 'by_route';
+            return (
+              <button
+                key={tabKey}
+                type="button"
+                onClick={() => setStatusFilter(tabKey)}
+                className={`border-b-2 pb-2.5 text-sm font-semibold transition cursor-pointer ${
+                  active
+                    ? 'border-[#05331F] text-[#05331F]'
+                    : 'border-transparent text-[#64748B] hover:text-[#0F172A]'
+                }`}
+              >
+                {label}
+                {count !== null && (
+                  <span className={`ml-1.5 rounded-full px-2 py-0.5 text-[11px] tabular-nums ${active ? 'bg-[#05331F]/10 text-[#05331F]' : 'bg-slate-100 text-[#64748B]'}`}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ) : (isQc || isAccounts) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-2">
             <button type="button" onClick={() => setStatusFilter(stage === 'transportation' ? 'all' : 'pending')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${statusFilter !== 'route_reports' ? 'bg-[#14283F] text-white' : 'bg-white text-slate-700'}`}>Orders</button>
@@ -353,15 +421,6 @@ export default function OrderWorkflowView({
               onChange={(e) => setDateFilter(e.target.value)}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#0877C9] focus:outline-none"
             />
-            {dateFilter && (
-              <button
-                type="button"
-                onClick={() => setDateFilter('')}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-              >
-                All dates
-              </button>
-            )}
           </div>
         </div>
       )}
@@ -375,10 +434,11 @@ export default function OrderWorkflowView({
         />
       ) : statusFilter === 'route_reports' ? <DispatchRoutes stage={stage} currentUser={currentUser} /> : <>
 
+      {!isTransport && (
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button type="button" onClick={() => setStatusFilter('all')} className={`rounded-xl border p-4 text-left transition hover:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer ${statusFilter === 'all' ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200 bg-white'}`}>
           <p className="text-xs font-medium text-slate-500">Orders received</p>
-          <strong className="mt-1 block text-xl text-slate-900">{bookings.length}</strong>
+          <strong className="mt-1 block text-xl text-slate-900">{dateBookings.length}</strong>
         </button>
         <button type="button" onClick={() => setStatusFilter(isTransport ? 'waiting_accounts' : 'pending')} className={`rounded-xl border p-4 text-left transition hover:border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-500/30 cursor-pointer ${statusFilter === (isTransport ? 'waiting_accounts' : 'pending') ? 'border-amber-400 bg-amber-50/30' : 'border-amber-200 bg-white'}`}>
           <p className="text-xs font-medium text-slate-500">{isAccounts ? 'Awaiting verification' : isQc ? 'Queued for inspection' : 'Waiting for Accounts'}</p>
@@ -399,6 +459,7 @@ export default function OrderWorkflowView({
           </strong>
         </button>
       </div>
+      )}
 
       {statusFilter !== 'by_route' && isQc ? (() => {
         const activeOrder = filteredBookings.find((b) => b.id === selectedOrderId) || filteredBookings[0] || null;
@@ -424,7 +485,7 @@ export default function OrderWorkflowView({
                       statusFilter === value ? 'bg-[#14283F] text-white' : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    {label} ({value === 'all' ? bookings.length : counts[value] || 0})
+                    {label} ({value === 'all' ? dateBookings.length : counts[value] || 0})
                   </button>
                 ))}
               </div>
