@@ -225,7 +225,8 @@ export default function OrderWorkflowView({
   const [declineBooking, setDeclineBooking] = useState(null);
   const [paymentReview, setPaymentReview] = useState(null);
   const [mapRoute, setMapRoute] = useState(null);
-  const [routeActionBusy, setRouteActionBusy] = useState('');
+  const [qcBusyId, setQcBusyId] = useState('');
+  const [selectedOrderId, setSelectedOrderId] = useState('');
   const isAccounts = stage === 'accounts';
   const isQc = stage === 'qc';
   const [routes, setRoutes] = useState([]);
@@ -334,20 +335,20 @@ export default function OrderWorkflowView({
       {statusFilter === 'route_reports' ? <DispatchRoutes stage={stage} currentUser={currentUser} /> : <>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">Orders received</p>
+        <button type="button" onClick={() => setStatusFilter('all')} className={`rounded-xl border p-4 text-left transition hover:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer ${statusFilter === 'all' ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200 bg-white'}`}>
+          <p className="text-xs font-medium text-slate-500">Orders received</p>
           <strong className="mt-1 block text-xl text-slate-900">{bookings.length}</strong>
-        </div>
-        <div className="rounded-xl border border-amber-200 bg-white p-4">
-          <p className="text-xs text-slate-500">{isAccounts ? 'Awaiting verification' : isQc ? 'Queued for inspection' : 'Waiting for Accounts'}</p>
+        </button>
+        <button type="button" onClick={() => setStatusFilter(isTransport ? 'waiting_accounts' : 'pending')} className={`rounded-xl border p-4 text-left transition hover:border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-500/30 cursor-pointer ${statusFilter === (isTransport ? 'waiting_accounts' : 'pending') ? 'border-amber-400 bg-amber-50/30' : 'border-amber-200 bg-white'}`}>
+          <p className="text-xs font-medium text-slate-500">{isAccounts ? 'Awaiting verification' : isQc ? 'Queued for inspection' : 'Waiting for Accounts'}</p>
           <strong className="mt-1 block text-xl text-amber-700">{isTransport ? counts.waiting_accounts || 0 : counts.pending || 0}</strong>
-        </div>
-        <div className="rounded-xl border border-rose-200 bg-white p-4">
-          <p className="text-xs text-slate-500">{isTransport ? 'Waiting for QC' : isQc ? 'Payment hold' : 'On hold'}</p>
+        </button>
+        <button type="button" onClick={() => setStatusFilter(isTransport ? 'waiting_qc' : 'hold')} className={`rounded-xl border p-4 text-left transition hover:border-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-500/30 cursor-pointer ${statusFilter === (isTransport ? 'waiting_qc' : 'hold') ? 'border-rose-400 bg-rose-50/30' : 'border-rose-200 bg-white'}`}>
+          <p className="text-xs font-medium text-slate-500">{isTransport ? 'Waiting for QC' : isQc ? 'Payment hold' : 'On hold'}</p>
           <strong className="mt-1 block text-xl text-rose-700">{isTransport ? counts.waiting_qc || 0 : counts.hold || 0}</strong>
-        </div>
-        <div className="rounded-xl border border-emerald-200 bg-white p-4">
-          <p className="text-xs text-slate-500">{isAccounts ? 'Cleared' : isQc ? 'In progress / completed' : 'Ready / active / completed'}</p>
+        </button>
+        <button type="button" onClick={() => setStatusFilter('in_progress')} className={`rounded-xl border p-4 text-left transition hover:border-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 cursor-pointer ${statusFilter === 'in_progress' ? 'border-emerald-400 bg-emerald-50/30' : 'border-emerald-200 bg-white'}`}>
+          <p className="text-xs font-medium text-slate-500">{isAccounts ? 'Cleared' : isQc ? 'In progress / completed' : 'Ready / active / completed'}</p>
           <strong className="mt-1 block text-xl text-emerald-700">
             {isAccounts
               ? counts.cleared || 0
@@ -355,9 +356,228 @@ export default function OrderWorkflowView({
                 ? (counts.in_progress || 0) + (counts.completed || 0)
                 : (counts.pending || 0) + (counts.in_progress || 0) + (counts.completed || 0)}
           </strong>
-        </div>
+        </button>
       </div>
 
+      {statusFilter !== 'by_route' && isQc ? (() => {
+        const activeOrder = filteredBookings.find((b) => b.id === selectedOrderId) || filteredBookings[0] || null;
+        const qcSteps = [
+          { key: 'accepted', step: '1. Pick', next: 'picked', label: 'Pick', patch: { qcStage: 'picked', qcStatus: 'In Progress', status: 'Picked' } },
+          { key: 'picked', step: '2. QC', next: 'qc_done', label: 'QC', patch: { qcStage: 'qc_done', qcStatus: 'In Progress', status: 'QC Passed' } },
+          { key: 'qc_done', step: '3. Packed', next: 'packed', label: 'Packed', patch: { qcStage: 'packed', qcStatus: 'In Progress', status: 'Packed' } },
+          { key: 'packed', step: '4. Accessories', next: 'completed', label: 'Accessories Done', patch: { qcStage: 'completed', qcStatus: 'Completed', qcCompleted: true, status: 'Ready for Dispatch' } },
+        ];
+        const stageOrder = ['', 'accepted', 'picked', 'qc_done', 'packed', 'completed'];
+
+        return (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr] items-start">
+            {/* Left: Search + Order list */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+              <div className="flex gap-1 overflow-x-auto pb-1">
+                {[['pending', 'Queued'], ['in_progress', 'In progress'], ['hold', 'Hold'], ['completed', 'Done'], ['all', 'All']].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setStatusFilter(value)}
+                    className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                      statusFilter === value ? 'bg-[#14283F] text-white' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {label} ({value === 'all' ? bookings.length : counts[value] || 0})
+                  </button>
+                ))}
+              </div>
+              <label className="relative block">
+                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search dealer, order, model"
+                  className="w-full rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-xs focus:border-[#0877C9] focus:outline-none"
+                />
+              </label>
+
+              {!filteredBookings.length ? (
+                <p className="py-8 text-center text-xs text-slate-500">No orders in this filter.</p>
+              ) : (
+                <div className="max-h-[65vh] space-y-1.5 overflow-y-auto pr-0.5">
+                  {filteredBookings.map((booking) => {
+                    const task = getStageTask(booking, tasks, stage);
+                    const state = getWorkflowState(booking, task, stage, tasks);
+                    const isSelected = activeOrder?.id === booking.id;
+                    const dotCls = state === 'completed' ? 'text-emerald-600' : state === 'hold' || booking.qcStage === 'declined' ? 'text-rose-600' : state === 'in_progress' ? 'text-blue-600' : 'text-amber-600';
+                    const label = booking.qcStage === 'declined' ? 'Declined' : ({ pending: 'Queued for QC', in_progress: 'QC in progress', completed: 'QC completed', hold: 'Payment hold' }[state]);
+                    return (
+                      <button
+                        key={booking.id}
+                        type="button"
+                        onClick={() => setSelectedOrderId(booking.id)}
+                        className={`w-full rounded-xl border px-3.5 py-3 text-left transition cursor-pointer ${
+                          isSelected ? 'border-blue-200 bg-blue-50/70' : 'border-slate-100 bg-slate-50/50 hover:bg-slate-100/70'
+                        }`}
+                      >
+                        <p className="truncate text-xs font-bold text-slate-900">{booking.dealerName || 'Dealer order'}</p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {String(booking.bookingCode || booking.id || '').slice(-8)} · {Number(booking.totalQuantity || 0)} doors · Due {formatDate(booking.requiredBy)}
+                        </p>
+                        <p className={`mt-1 text-[11px] font-semibold ${dotCls}`}>• {label}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Right: Selected order detail */}
+            {activeOrder ? (() => {
+              const task = getStageTask(activeOrder, tasks, stage);
+              const state = getWorkflowState(activeOrder, task, stage, tasks);
+              const qStage = activeOrder.qcStage || '';
+              const currentIdx = stageOrder.indexOf(qStage);
+              const nextStep = qcSteps.find((s) => s.key === qStage);
+              const isBusy = qcBusyId === activeOrder.id;
+
+              return (
+                <article className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-900">{activeOrder.dealerName || 'Dealer order'}</h2>
+                      <p className="mt-0.5 text-xs text-slate-500">Order {String(activeOrder.bookingCode || activeOrder.id || '').slice(-8)}</p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {state === 'hold' ? (
+                        <span className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700">Payment Hold</span>
+                      ) : qStage === 'declined' ? (
+                        <span className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700">Declined</span>
+                      ) : qStage === 'completed' || activeOrder.qcCompleted ? (
+                        <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700">Ready for Dispatch</span>
+                      ) : qStage === '' ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => { setDeclineReason(''); setDeclineTarget(activeOrder); }}
+                            className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            Decline
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={async () => {
+                              setQcBusyId(activeOrder.id);
+                              try {
+                                await updateDoc(doc(db, 'dealerBookings', activeOrder.id), { qcStage: 'accepted', qcStatus: 'In Progress', status: 'QC Accepted' });
+                              } finally { setQcBusyId(''); }
+                            }}
+                            className="rounded-xl bg-[#2878E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e64c8] disabled:opacity-50 cursor-pointer"
+                          >
+                            {isBusy ? 'Accepting...' : 'Accept order'}
+                          </button>
+                        </>
+                      ) : nextStep ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={async () => {
+                            setQcBusyId(activeOrder.id);
+                            try {
+                              await updateDoc(doc(db, 'dealerBookings', activeOrder.id), nextStep.patch);
+                            } finally { setQcBusyId(''); }
+                          }}
+                          className="rounded-xl bg-[#2878E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e64c8] disabled:opacity-50 cursor-pointer"
+                        >
+                          {isBusy ? 'Updating...' : nextStep.label}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* 4-step progress bar */}
+                  <div className="grid grid-cols-4 gap-2">
+                    {qcSteps.map((s, idx) => {
+                      const done = currentIdx >= idx + 2;
+                      const active = currentIdx === idx + 1;
+                      const barCls = done ? 'bg-emerald-500' : active ? 'bg-[#2878E5]' : 'bg-slate-200';
+                      return (
+                        <div key={s.key}>
+                          <div className={`h-1.5 w-full rounded-full ${barCls}`} />
+                          <p className={`mt-1.5 text-[11px] font-medium ${done || active ? 'text-slate-800' : 'text-slate-400'}`}>{s.step}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {state === 'hold' && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+                      This order is on Payment Hold by Accounts. QC actions are disabled until cleared.
+                    </div>
+                  )}
+
+                  {qStage === 'declined' && activeOrder.qcDeclineReason && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+                      Decline reason: {activeOrder.qcDeclineReason}
+                    </div>
+                  )}
+
+                  {/* Booked / Due / Doors */}
+                  <div className="grid grid-cols-3 gap-4 border-t border-slate-100 pt-4 text-xs">
+                    <div>
+                      <p className="text-slate-400">Booked</p>
+                      <p className="mt-1 font-semibold text-slate-900">{formatDate(activeOrder.bookingDate || activeOrder.bookedAt)}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400">Due</p>
+                      <p className="mt-1 font-semibold text-slate-900">{formatDate(activeOrder.requiredBy)}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400">Doors</p>
+                      <p className="mt-1 font-semibold text-slate-900">{Number(activeOrder.totalQuantity || 0)}</p>
+                    </div>
+                  </div>
+
+                  {/* Line items */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-xs">
+                    <p className="text-[11px] font-medium text-slate-400">Line items</p>
+                    <div className="mt-2 space-y-2">
+                      {(activeOrder.lines || []).length ? (activeOrder.lines || []).map((line, i) => (
+                        <div key={i} className="flex items-start gap-3">
+                          <span className="font-bold text-slate-900">{line.quantity || 1} ×</span>
+                          <div>
+                            <p className="font-bold text-slate-900">{line.model || 'Door'}</p>
+                            <p className="text-slate-500">{[line.hand, line.size, line.category].filter(Boolean).join(' · ')}</p>
+                          </div>
+                        </div>
+                      )) : <p className="text-slate-500">Order details unavailable</p>}
+                    </div>
+                  </div>
+
+                  {/* Customer / Region / PIN */}
+                  <div className="grid grid-cols-3 gap-4 border-t border-slate-100 pt-4 text-xs">
+                    <div>
+                      <p className="text-slate-400">Customer</p>
+                      <p className="mt-1 font-semibold text-slate-900">{activeOrder.customerName || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400">Region</p>
+                      <p className="mt-1 font-semibold text-slate-900">{activeOrder.region || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400">PIN</p>
+                      <p className="mt-1 font-semibold text-slate-900">{activeOrder.sitePincode || '—'}</p>
+                    </div>
+                  </div>
+                </article>
+              );
+            })() : (
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
+                Select an order to view details.
+              </div>
+            )}
+          </div>
+        );
+      })() : (
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex gap-1 overflow-x-auto">
@@ -371,11 +591,11 @@ export default function OrderWorkflowView({
                 key={value}
                 type="button"
                 onClick={() => setStatusFilter(value)}
-                className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${
+                className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer ${
                   statusFilter === value ? 'bg-[#14283F] text-white' : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                {label}
+                {label} <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] ${statusFilter === value ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}>{value === 'all' ? bookings.length : counts[value] || 0}</span>
               </button>
             ))}
           </div>
@@ -511,6 +731,7 @@ export default function OrderWorkflowView({
           )}
         </div>}
       </section>
+      )}
 
       {!isAccounts && !isQc && statusFilter === 'by_route' && (
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

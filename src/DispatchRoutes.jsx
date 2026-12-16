@@ -24,6 +24,8 @@ export default function DispatchRoutes({ stage, currentUser }) {
   const [driverName, setDriverName] = useState('');
   const [vehicle, setVehicle] = useState('');
   const [driverFilter, setDriverFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [collapsedRoutes, setCollapsedRoutes] = useState({});
   const [drivers, setDrivers] = useState([]);
   useEffect(() => onSnapshot(collection(db, 'employees'), (snap) => {
     const list = snap.docs
@@ -38,7 +40,10 @@ export default function DispatchRoutes({ stage, currentUser }) {
       .filter(Boolean);
     setDrivers(Array.from(new Set(list)).sort());
   }), []);
-  useEffect(() => onSnapshot(collection(db, 'dispatchRoutes'), (snap) => setRoutes(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))), (err) => { console.error(err); setError('Could not load route reports. Check access and connection.'); }), []);
+  useEffect(() => onSnapshot(collection(db, 'dispatchRoutes'), (snap) => {
+    setRoutes(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
+    setLoading(false);
+  }, (err) => { console.error(err); setError('Could not load route reports. Check access and connection.'); setLoading(false); }), []);
   const isNihas = String(currentUser?.employeeId || '') === '178' || String(currentUser?.email || '').toLowerCase() === 'muhammed.nihas@starkdoors.com';
   const transition = async (route, action) => {
     setBusy(route.id); setError('');
@@ -77,124 +82,187 @@ export default function DispatchRoutes({ stage, currentUser }) {
       ? routes.filter((r) => !String(r.driverName || '').trim())
       : routes.filter((r) => String(r.driverName || '').trim() === driverFilter);
 
-  const statusBadge = (state) => ({
-    prepared: 'bg-amber-50 text-amber-700 border-amber-200',
-    driver_assigned: 'bg-blue-50 text-blue-700 border-blue-200',
-    loaded: 'bg-purple-50 text-purple-700 border-purple-200',
-    dispatched: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  }[state] || 'bg-slate-50 text-slate-600 border-slate-200');
+  const [selectedRouteId, setSelectedRouteId] = useState('');
+  const activeRoute = visibleRoutes.find((r) => r.id === selectedRouteId) || visibleRoutes[0] || null;
+  const routeSteps = [
+    { key: 'prepared', label: 'Awaiting driver' },
+    { key: 'driver_assigned', label: 'Driver assigned' },
+    { key: 'loaded', label: 'Loaded' },
+    { key: 'dispatched', label: 'Dispatched' },
+  ];
+  const stepIndex = (state) => Math.max(0, routeSteps.findIndex((s) => s.key === state));
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-xs">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">Route Reports</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Review prepared routes, assign drivers, and track dispatch.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-            {visibleRoutes.length} {visibleRoutes.length === 1 ? 'route' : 'routes'}
-          </span>
-          <select
-            aria-label="Filter by driver"
-            value={driverFilter}
-            onChange={(e) => setDriverFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 focus:border-[#14283F] focus:bg-white focus:outline-none"
-          >
-            <option value="all">All drivers</option>
-            <option value="__unassigned__">Awaiting driver</option>
-            {driverOptions.map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
-        </div>
-      </div>
-
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</p>}
 
-      {!visibleRoutes.length && (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-          No route reports match this filter.
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
+          <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+          <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr] items-start">
+          {/* Left: Driver filter + Route list */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+            <select
+              aria-label="Filter by driver"
+              value={driverFilter}
+              onChange={(e) => setDriverFilter(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-[#0877C9] focus:outline-none"
+            >
+              <option value="all">All drivers</option>
+              <option value="__unassigned__">Awaiting driver</option>
+              {driverOptions.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+
+            {!visibleRoutes.length ? (
+              <p className="py-8 text-center text-xs text-slate-500">No route reports match this filter.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {visibleRoutes.map((route) => {
+                  const isSelected = activeRoute?.id === route.id;
+                  const statusText = ({ prepared: 'Awaiting driver', driver_assigned: 'Driver assigned', loaded: 'Loaded', dispatched: 'Dispatched' })[route.state] || route.state;
+                  const statusCls = route.state === 'dispatched' || route.state === 'loaded'
+                    ? 'text-emerald-600'
+                    : route.state === 'driver_assigned'
+                      ? 'text-blue-600'
+                      : 'text-amber-600';
+                  return (
+                    <button
+                      key={route.id}
+                      type="button"
+                      onClick={() => setSelectedRouteId(route.id)}
+                      className={`w-full rounded-xl border px-3.5 py-3 text-left transition cursor-pointer ${
+                        isSelected ? 'border-blue-200 bg-blue-50/70' : 'border-slate-100 bg-slate-50/60 hover:bg-slate-100/70'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900 capitalize">{route.name}</span>
+                        <span className="text-[11px] text-slate-500">{route.items?.length || 0} {route.items?.length === 1 ? 'order' : 'orders'}</span>
+                      </div>
+                      <p className={`mt-1 text-[11px] font-semibold ${statusCls}`}>{statusText}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Selected route detail */}
+          {activeRoute ? (
+            <article className="rounded-2xl border border-slate-200 bg-white p-5 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 capitalize">{activeRoute.name}</h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {activeRoute.items?.length || 0} {activeRoute.items?.length === 1 ? 'order' : 'orders'}
+                    {activeRoute.driverName ? ` · Driver: ${activeRoute.driverName} (${activeRoute.vehicleNumber})` : ''}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {stage === 'transportation' && activeRoute.state === 'prepared' && (
+                    <button type="button" onClick={() => { setDriverRoute(activeRoute.id); setDriverName(''); setVehicle(''); setError(''); }} className="rounded-xl bg-[#0877C9] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0663A8] cursor-pointer">
+                      Add driver details
+                    </button>
+                  )}
+                  {stage === 'qc' && (
+                    activeRoute.state === 'loaded' || activeRoute.state === 'dispatched' ? (
+                      <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700">
+                        {activeRoute.state === 'dispatched' ? 'Dispatched' : 'Loaded'}
+                      </span>
+                    ) : (
+                      <button type="button" disabled={activeRoute.state !== 'driver_assigned' || !!busy} onClick={() => transition(activeRoute, 'loaded')} className="rounded-xl bg-[#0877C9] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0663A8] disabled:bg-slate-200 disabled:text-slate-500 cursor-pointer">
+                        {busy === activeRoute.id ? 'Updating...' : 'Mark loaded'}
+                      </button>
+                    )
+                  )}
+                  {stage === 'accounts' && isNihas && activeRoute.state === 'loaded' && (
+                    <button type="button" disabled={!!busy} onClick={() => transition(activeRoute, 'dispatch')} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer">
+                      {busy === activeRoute.id ? 'Updating...' : 'Complete & dispatch'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 4-step progress bar */}
+              <div className="grid grid-cols-4 gap-2">
+                {routeSteps.map((step, idx) => {
+                  const activeIdx = stepIndex(activeRoute.state);
+                  const done = idx <= activeIdx;
+                  const barCls = done
+                    ? (activeRoute.state === 'prepared' ? 'bg-amber-500' : activeRoute.state === 'dispatched' || activeRoute.state === 'loaded' ? 'bg-emerald-500' : 'bg-[#0877C9]')
+                    : 'bg-slate-200';
+                  return (
+                    <div key={step.key}>
+                      <div className={`h-1.5 w-full rounded-full ${barCls}`} />
+                      <p className={`mt-1.5 text-[11px] font-medium ${done ? 'text-slate-800' : 'text-slate-400'}`}>{step.label}</p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {stage === 'qc' && activeRoute.state === 'prepared' && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-800">
+                  Driver details are required before this route can be marked loaded.
+                </div>
+              )}
+
+              {driverRoute === activeRoute.id && (
+                <form onSubmit={(e) => { e.preventDefault(); transition(activeRoute, 'driver'); }} className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <label className="min-w-44 flex-1 text-xs font-semibold text-slate-700">
+                    Driver name
+                    <select required value={driverName} onChange={(e) => setDriverName(e.target.value)} className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0877C9] focus:outline-none">
+                      <option value="">-- Select driver --</option>
+                      {drivers.map((d) => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  </label>
+                  <label className="min-w-40 flex-1 text-xs font-semibold text-slate-700">
+                    Vehicle number
+                    <input required placeholder="e.g. KL 10 AB 1234" value={vehicle} onChange={(e) => setVehicle(e.target.value)} className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0877C9] focus:outline-none" />
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button disabled={!!busy} className="rounded-xl bg-[#0877C9] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0663A8] cursor-pointer">Save driver</button>
+                    <button type="button" onClick={() => setDriverRoute(null)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancel</button>
+                  </div>
+                </form>
+              )}
+
+              {/* Numbered stops */}
+              <div className="space-y-2.5">
+                {(activeRoute.items || []).map((item, index) => (
+                  <div key={item.id} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#14283F] text-[11px] font-bold text-white">
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900">
+                          {item.dealerName || 'Order'} <span className="font-normal text-slate-400">· #{String(item.bookingCode).slice(-8)}</span>
+                        </p>
+                        <p className="mt-0.5 text-slate-500">
+                          {item.customerName || 'Customer not recorded'} · {item.siteAddressDetail || 'Address not recorded'} · {item.sitePhone || 'Phone not recorded'}
+                        </p>
+                        <p className="mt-1 font-medium text-slate-700">
+                          {(item.lines || []).map((line) => `${line.quantity || 1} × ${line.model || 'Door'} / ${line.size || line.sizeVariant || 'size not recorded'} / ${line.hand || 'hand not recorded'} / ${line.category || 'category not recorded'}`).join('; ') || 'Products not recorded'}
+                        </p>
+                      </div>
+                    </div>
+                    {item.sitePincode && (
+                      <span className="shrink-0 text-xs font-semibold text-slate-600">PIN {item.sitePincode}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </article>
+          ) : (
+            <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
+              Select a route to view its stops and status.
+            </div>
+          )}
         </div>
       )}
-
-      <div className="space-y-4">
-        {visibleRoutes.map((route) => (
-          <article key={route.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h3 className="text-sm font-bold text-slate-900 capitalize">{route.name}</h3>
-                  <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusBadge(route.state)}`}>
-                    {({ prepared: 'Awaiting driver', driver_assigned: 'Ready for QC loading', loaded: 'Awaiting Accounts dispatch', dispatched: 'Dispatched' })[route.state] || route.state}
-                  </span>
-                  <span className="text-xs font-medium text-slate-500">{route.items?.length || 0} orders</span>
-                </div>
-                {route.driverName && (
-                  <p className="text-xs text-slate-600">
-                    Driver: <span className="font-semibold text-slate-800">{route.driverName}</span> · Vehicle: <span className="font-semibold text-slate-800">{route.vehicleNumber}</span>
-                  </p>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                {stage === 'transportation' && route.state === 'prepared' && (
-                  <button type="button" onClick={() => { setDriverRoute(route.id); setDriverName(''); setVehicle(''); setError(''); }} className="rounded-xl bg-[#0877C9] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#0663A8] cursor-pointer">
-                    Add driver details
-                  </button>
-                )}
-                {stage === 'qc' && (
-                  <button type="button" disabled={route.state !== 'driver_assigned' || !!busy} onClick={() => transition(route, 'loaded')} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 cursor-pointer">
-                    {route.state === 'loaded' || route.state === 'dispatched' ? 'Loaded' : 'Mark loaded'}
-                  </button>
-                )}
-                {stage === 'accounts' && isNihas && route.state === 'loaded' && (
-                  <button type="button" disabled={!!busy} onClick={() => transition(route, 'dispatch')} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer">
-                    Complete &amp; dispatch
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {stage === 'qc' && route.state === 'prepared' && (
-              <p className="border-b border-amber-100 bg-amber-50/70 px-5 py-2 text-xs font-medium text-amber-700">
-                Driver details are required before this route can be marked loaded.
-              </p>
-            )}
-
-            {driverRoute === route.id && (
-              <form onSubmit={(e) => { e.preventDefault(); transition(route, 'driver'); }} className="flex flex-wrap items-end gap-3 border-b border-slate-100 bg-blue-50/40 px-5 py-4">
-                <label className="min-w-44 flex-1 text-xs font-semibold text-slate-700">
-                  Driver name
-                  <select required value={driverName} onChange={(e) => setDriverName(e.target.value)} className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0877C9] focus:outline-none">
-                    <option value="">-- Select driver --</option>
-                    {drivers.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                </label>
-                <label className="min-w-40 flex-1 text-xs font-semibold text-slate-700">
-                  Vehicle number
-                  <input required placeholder="e.g. KL 10 AB 1234" value={vehicle} onChange={(e) => setVehicle(e.target.value)} className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#0877C9] focus:outline-none" />
-                </label>
-                <div className="flex items-center gap-2">
-                  <button disabled={!!busy} className="rounded-xl bg-[#0877C9] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0663A8] cursor-pointer">Save driver</button>
-                  <button type="button" onClick={() => setDriverRoute(null)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancel</button>
-                </div>
-              </form>
-            )}
-
-            <div className="divide-y divide-slate-100 px-5">
-              {(route.items || []).map((item, index) => (
-                <div key={item.id} className="py-3.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-bold text-slate-900">{index + 1}. {item.dealerName || 'Order'} <span className="font-normal text-slate-400">· #{String(item.bookingCode).slice(-8)}</span></p>
-                    {item.sitePincode && <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">PIN {item.sitePincode}</span>}
-                  </div>
-                  <p className="mt-1 text-slate-600">{item.customerName || 'Customer not recorded'} · {item.siteAddressDetail || 'Address not recorded'} · {item.sitePhone || 'Phone not recorded'}</p>
-                  <p className="mt-1 font-medium text-slate-700">{(item.lines || []).map((line) => `${line.quantity || 1} × ${line.model || 'Door'} / ${line.size || line.sizeVariant || 'size not recorded'} / ${line.hand || 'hand not recorded'} / ${line.category || 'category not recorded'}`).join('; ') || 'Products not recorded'}</p>
-                </div>
-              ))}
-            </div>
-          </article>
-        ))}
-      </div>
     </section>
   );
 }
