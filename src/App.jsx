@@ -73,9 +73,11 @@ import LeadsPage from './components/LeadsPage';
 import LeadFollowUpReminder from './components/LeadFollowUpReminder';
 import GMAppContainer from './gm/GMAppContainer';
 import GMTaskOversightView from './gm/GMTaskOversightView';
+import TaskCreateModal from './TaskCreateModal';
 import DirectorOpsAppContainer from './operations/DirectorOpsAppContainer';
 import TeamTodoView from './operations/TeamTodoView';
 import RoleDashboard, { getRoleDashboard } from './operations/RoleDashboard';
+import QCDashboard from './operations/QCDashboard';
 import ApprovalsInbox from './operations/ApprovalsInbox';
 import { SalesAreaDesign, SalesExecutiveMobile } from './components/SalesDesignViews';
 import { SalesDirectoryOverview, SalesOrdersOverview } from './components/SalesOperationsViews';
@@ -112,6 +114,7 @@ export default function App() {
 
   // Modal Dialogs
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [isCreateScheduleOpen, setIsCreateScheduleOpen] = useState(false);
   const [assignModalPreset, setAssignModalPreset] = useState(null);
   const [isAddEmployeeModalOpen, setIsAddEmployeeModalOpen] = useState(false);
   const [selectedTaskForExec, setSelectedTaskForExec] = useState(null);
@@ -153,7 +156,7 @@ export default function App() {
   const canOpenLeads = String(activeEmployee?.role || '').trim().toLowerCase() === 'leads coordinator';
   const isSalesEmployee = String(activeEmployee?.department || activeEmployee?.departmentId || '').trim().toLowerCase() === 'sales' &&
     !['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase());
-  const canOpenTab = tab => tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAssignTasks(activeEmployee) : tab === 'sales_staff_targets'
+  const canOpenTab = tab => tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
     ? ['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase())
     : canAccess(activeEmployee, tab);
 
@@ -672,7 +675,16 @@ export default function App() {
             {activeTab === 'dashboard' && ['expansion manager', 'expansion head', 'marketing manager', 'marketing head'].includes(String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase()) && (
               <SalesAreaDesign type={String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase().includes('marketing') ? 'marketing' : 'expansion'} tasks={tasks} />
             )}
-            {activeTab === 'dashboard' && getRoleDashboard(activeEmployee?.role || activeEmployee?.designation) && (
+            {activeTab === 'dashboard' && String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase() === 'qc dispatch supervisor' ? (
+              <QCDashboard
+                currentUser={activeEmployee}
+                tasks={tasks}
+                notifications={notifications}
+                onNavigate={navigateToTabSafe}
+                onOpenTaskDetails={setSelectedTaskForExec}
+                onMarkNotificationRead={(id) => updateDoc(doc(db, 'notifications', id), { read: true }).catch(() => {})}
+              />
+            ) : activeTab === 'dashboard' && getRoleDashboard(activeEmployee?.role || activeEmployee?.designation) && (
               <RoleDashboard config={getRoleDashboard(activeEmployee?.role || activeEmployee?.designation)} currentUser={activeEmployee} tasks={tasks} bookings={dealerBookings} onNavigate={navigateToTabSafe} />
             )}
             {activeTab === 'dashboard' && !getRoleDashboard(activeEmployee?.role || activeEmployee?.designation) && !['expansion manager', 'expansion head', 'marketing manager', 'marketing head'].includes(String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase()) && (
@@ -689,7 +701,7 @@ export default function App() {
                 bookings={dealerBookings}
                 onNavigateToTab={navigateToTabSafe}
                 onOpenTaskDetails={(task) => setSelectedTaskForExec(task)}
-                onOpenAssignModal={() => setIsAssignModalOpen(true)}
+                onOpenAssignModal={null}
                 onQuickAddTodo={handleDashboardQuickAddTodo}
                 onToggleTodoDone={handleToggleTodoDone}
               />
@@ -891,7 +903,7 @@ export default function App() {
                 onTaskCreated={handleTaskCreated}
                 onTaskUpdated={handleTaskUpdated}
                 onOpenTaskDetails={(task) => setSelectedTaskForExec(task)}
-                onOpenAssignModal={() => setIsAssignModalOpen(true)}
+                onOpenAssignModal={null}
                 onFollowUpTask={handleFollowUpTask}
               />
             )}
@@ -901,6 +913,7 @@ export default function App() {
             )}
 
             {activeTab === 'my_tasks' && canAccess(activeEmployee, PAGES.MY_TASKS) && (
+              <>
               <GMTaskOversightView
                 tasks={tasks.filter((t) => {
                   const myIds = new Set(
@@ -914,10 +927,16 @@ export default function App() {
                 })}
                 departments={departments}
                 employees={employees}
-                onOpenAssignModal={() => setIsAssignModalOpen(true)}
-                onOpenCreateModal={() => setIsCreateModalOpen(true)}
+                onOpenAssignModal={null}
+                onOpenCreateModal={() => setIsCreateScheduleOpen(true)}
                 onSelectTask={(task) => setSelectedTaskForExec(task)}
               />
+              <TaskCreateModal
+                isOpen={isCreateScheduleOpen}
+                onClose={() => setIsCreateScheduleOpen(false)}
+                currentUser={activeEmployee}
+              />
+              </>
             )}
 
             {/* VIEW 8B: Tasks Assigned By Me */}
@@ -933,7 +952,7 @@ export default function App() {
                 onTaskCreated={handleTaskCreated}
                 onTaskUpdated={handleTaskUpdated}
                 onOpenTaskDetails={(task) => setSelectedTaskForExec(task)}
-                onOpenAssignModal={() => setIsAssignModalOpen(true)}
+                onOpenAssignModal={null}
                 onFollowUpTask={handleFollowUpTask}
               />
             )}

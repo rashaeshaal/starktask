@@ -285,7 +285,7 @@ export default function WarehouseDashboardView({
     <div className="space-y-6">
       
       {/* HEADER & 70-DOOR LOADING MILESTONE TRACKER */}
-      <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-xs space-y-4">
+      <div className="hidden bg-white p-5 rounded-xl border border-slate-200/90 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 text-[#14283F] flex items-center justify-center">
@@ -353,7 +353,7 @@ export default function WarehouseDashboardView({
       </div>
 
       {/* TIMEFRAME & SECTION NAVIGATION TABS */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs">
+      <div style={{ display: 'none' }} className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-xs font-bold text-slate-500 mr-2 flex items-center gap-1">
             <Calendar className="w-3.5 h-3.5" />
@@ -428,7 +428,7 @@ export default function WarehouseDashboardView({
       </div>
 
       {/* SUPERVISOR KPI CARDS (Actual database records) - Premium SaaS Design */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      <div className="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
         <DashboardKPICard
           label="My Schedule"
           value={supervisorMetrics.myTasksCount}
@@ -482,7 +482,7 @@ export default function WarehouseDashboardView({
 
       {/* SECTION A.5: DOOR ORDERS & PICKING QUEUE (From Sales & Accounts) */}
       {(activeTabSection === 'overview' || activeTabSection === 'picking') && (
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
+        <div className="hidden bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800">
@@ -598,7 +598,7 @@ export default function WarehouseDashboardView({
 
       {/* SECTION B: LOADING STAFF TEAM OVERVIEW & WORKLOAD */}
       {(activeTabSection === 'overview' || activeTabSection === 'team') && (
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
+        <div style={{ display: 'none' }} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-bold text-slate-900">Loading Staff Workload</h2>
@@ -730,7 +730,7 @@ export default function WarehouseDashboardView({
 
       {/* SECTION D: PENDING REVIEW QUEUE (Supervisor Approvals & Corrections) */}
       {(activeTabSection === 'overview' || activeTabSection === 'reviews') && (
-        <div className="bg-white p-5 rounded-2xl border border-amber-200 shadow-2xs space-y-4">
+        <div style={{ display: 'none' }} className="bg-white p-5 rounded-2xl border border-amber-200 shadow-2xs space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700">
@@ -820,7 +820,7 @@ export default function WarehouseDashboardView({
 
       {/* SECTION 9: MY TASKS TODAY (SUPERVISOR DAILY SOP EXECUTION) */}
       {(activeTabSection === 'overview' || activeTabSection === 'mytasks') && (
-        <div className="space-y-4">
+        <div className="hidden space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-sm font-bold text-slate-900">My Schedule Today (Supervisor SOP Execution)</h2>
@@ -877,7 +877,7 @@ export default function WarehouseDashboardView({
 
       {/* SECTION 8: OPERATIONAL BLOCKER MANAGEMENT */}
       {(activeTabSection === 'overview' || activeTabSection === 'blockers') && (
-        <div className="bg-white p-5 rounded-2xl border border-rose-200 shadow-2xs space-y-4">
+        <div className="hidden bg-white p-5 rounded-2xl border border-rose-200 shadow-2xs space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-rose-100 flex items-center justify-center text-rose-700">

@@ -21,7 +21,7 @@ export default function GMTaskOversightView({
   onOpenAssignModal,
   onOpenCreateModal
 }) {
-  const [viewMode, setViewMode] = useState('month_plan');
+  const [viewMode, setViewMode] = useState('kanban');
   const [planMonth, setPlanMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [deptFilter, setDeptFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -136,14 +136,7 @@ export default function GMTaskOversightView({
             onClick={() => onOpenCreateModal?.()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#14283F] bg-white text-[#14283F] text-xs font-semibold"
           >
-            <PlusCircle className="w-3.5 h-3.5" /> Add Task
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenAssignModal?.()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#14283F] text-white text-xs font-semibold"
-          >
-            <PlusCircle className="w-3.5 h-3.5" /> Assign Task
+            <PlusCircle className="w-3.5 h-3.5" /> Add Schedule
           </button>
         </div>
       </div>

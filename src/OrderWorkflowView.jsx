@@ -3,6 +3,7 @@ import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc
 import { db } from './firebase';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, GripVertical, Map, Search, ShieldAlert, X } from 'lucide-react';
 import DispatchRoutes, { prepareRoute } from './DispatchRoutes';
+import RouteOrderDetailsView from './operations/RouteOrderDetailsView';
 import { isPaymentVerified } from './paymentStatus';
 
 const sortRouteOrders = (orders) => [...orders].sort((a, b) => (Number.isFinite(a.routeOrder) ? a.routeOrder : Number.MAX_SAFE_INTEGER) - (Number.isFinite(b.routeOrder) ? b.routeOrder : Number.MAX_SAFE_INTEGER));
@@ -221,12 +222,14 @@ export default function OrderWorkflowView({
 }) {
   const [statusFilter, setStatusFilter] = useState(stage === 'transportation' ? 'all' : 'pending');
   const [search, setSearch] = useState('');
+  const [dateFilter, setDateFilter] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
   const [paymentError, setPaymentError] = useState('');
   const [declineBooking, setDeclineBooking] = useState(null);
   const [paymentReview, setPaymentReview] = useState(null);
   const [mapRoute, setMapRoute] = useState(null);
   const [qcBusyId, setQcBusyId] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState('');
+  const [selectedRouteDetails, setSelectedRouteDetails] = useState(null);
   const isAccounts = stage === 'accounts';
   const isQc = stage === 'qc';
   const [routes, setRoutes] = useState([]);
@@ -282,6 +285,12 @@ export default function OrderWorkflowView({
 
   const filteredBookings = useMemo(() => bookings
     .filter((booking) => {
+      if (!dateFilter) return true;
+      const bDate = booking.bookingDate || booking.bookedAt || booking.createdAt;
+      const key = bDate?.toDate ? bDate.toDate().toISOString().slice(0, 10) : String(bDate || '').slice(0, 10);
+      return key === dateFilter;
+    })
+    .filter((booking) => {
       const state = getWorkflowState(booking, getStageTask(booking, tasks, stage), stage, tasks);
       if (!['all', 'by_route'].includes(statusFilter) && state !== statusFilter) return false;
       if (!search.trim()) return true;
@@ -330,9 +339,41 @@ export default function OrderWorkflowView({
 
       {paymentError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{paymentError}</p>}
 
-      {(isQc || isAccounts || isTransport) && <div className="flex gap-2"><button type="button" onClick={() => setStatusFilter(stage === 'transportation' ? 'all' : 'pending')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${statusFilter !== 'route_reports' ? 'bg-[#14283F] text-white' : 'bg-white text-slate-700'}`}>Orders</button><button type="button" onClick={() => setStatusFilter('route_reports')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${statusFilter === 'route_reports' ? 'bg-[#14283F] text-white' : 'bg-white text-slate-700'}`}>Route reports</button></div>}
+      {(isQc || isAccounts || isTransport) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setStatusFilter(stage === 'transportation' ? 'all' : 'pending')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${statusFilter !== 'route_reports' ? 'bg-[#14283F] text-white' : 'bg-white text-slate-700'}`}>Orders</button>
+            <button type="button" onClick={() => setStatusFilter('route_reports')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${statusFilter === 'route_reports' ? 'bg-[#14283F] text-white' : 'bg-white text-slate-700'}`}>Route reports</button>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              aria-label="Filter orders by date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#0877C9] focus:outline-none"
+            />
+            {dateFilter && (
+              <button
+                type="button"
+                onClick={() => setDateFilter('')}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                All dates
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-      {statusFilter === 'route_reports' ? <DispatchRoutes stage={stage} currentUser={currentUser} /> : <>
+      {selectedRouteDetails ? (
+        <RouteOrderDetailsView
+          routeName={selectedRouteDetails}
+          orders={sortRouteOrders(bookings.filter((b) => !b.routeDispatchId && b.routeName === selectedRouteDetails))}
+          onBack={() => setSelectedRouteDetails(null)}
+          onOpenMap={() => setMapRoute(selectedRouteDetails)}
+        />
+      ) : statusFilter === 'route_reports' ? <DispatchRoutes stage={stage} currentUser={currentUser} /> : <>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button type="button" onClick={() => setStatusFilter('all')} className={`rounded-xl border p-4 text-left transition hover:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer ${statusFilter === 'all' ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200 bg-white'}`}>
@@ -373,7 +414,7 @@ export default function OrderWorkflowView({
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr] items-start">
             {/* Left: Search + Order list */}
             <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
-              <div className="flex gap-1 overflow-x-auto pb-1">
+              <div className="flex flex-wrap gap-1.5">
                 {[['pending', 'Queued'], ['in_progress', 'In progress'], ['hold', 'Hold'], ['completed', 'Done'], ['all', 'All']].map(([value, label]) => (
                   <button
                     key={value}
@@ -495,7 +536,7 @@ export default function OrderWorkflowView({
                   </div>
 
                   {/* 4-step progress bar */}
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {qcSteps.map((s, idx) => {
                       const done = currentIdx >= idx + 2;
                       const active = currentIdx === idx + 1;
@@ -522,7 +563,7 @@ export default function OrderWorkflowView({
                   )}
 
                   {/* Booked / Due / Doors */}
-                  <div className="grid grid-cols-3 gap-4 border-t border-slate-100 pt-4 text-xs">
+                  <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-3">
                     <div>
                       <p className="text-slate-400">Booked</p>
                       <p className="mt-1 font-semibold text-slate-900">{formatDate(activeOrder.bookingDate || activeOrder.bookedAt)}</p>
@@ -554,7 +595,7 @@ export default function OrderWorkflowView({
                   </div>
 
                   {/* Customer / Region / PIN */}
-                  <div className="grid grid-cols-3 gap-4 border-t border-slate-100 pt-4 text-xs">
+                  <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-3">
                     <div>
                       <p className="text-slate-400">Customer</p>
                       <p className="mt-1 font-semibold text-slate-900">{activeOrder.customerName || '—'}</p>
@@ -749,7 +790,17 @@ export default function OrderWorkflowView({
                 className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3"
               >
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <h3 className="text-sm font-bold text-slate-900">{routeCol}</h3>
+                  {routeCol !== 'Unassigned' ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRouteDetails(routeCol)}
+                      className="text-left text-sm font-bold text-[#05331F] hover:underline cursor-pointer"
+                    >
+                      {routeCol}
+                    </button>
+                  ) : (
+                    <h3 className="text-sm font-bold text-slate-900">{routeCol}</h3>
+                  )}
                   <div className="flex items-center gap-2">{routeCol !== 'Unassigned' && <button type="button" onClick={() => setMapRoute(routeCol)} aria-label={`View ${routeCol} route map`} title="View route map" className="rounded-lg bg-blue-50 p-2 text-blue-700 hover:bg-blue-100"><Map className="h-4 w-4" /></button>}<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{colOrders.length}</span></div>
                 </div>
                 <div className="space-y-2 min-h-24">

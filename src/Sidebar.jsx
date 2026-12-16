@@ -37,6 +37,7 @@ export default function Sidebar({
   onSubFilterChange, 
   taskCounts = {}, 
   pendingApprovalsCount = 0,
+  pendingOrdersCount = 0,
   escalationsCount = 0,
   dueRemindersCount = 0,
   systemAlerts = [],
@@ -95,16 +96,23 @@ export default function Sidebar({
   // Hover: #0A422B bg, #FFFFFF text
   // Active: #1D3854 bg, #FFFFFF text, #34D399 left indicator & icon accent
   const navItemClass = (isActive) => `
-    w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer group relative font-medium
-    ${isActive 
-      ? 'bg-[#0877C9] text-white font-semibold shadow-2xs' 
-      : 'text-slate-300 hover:text-white hover:bg-[#0B2A4A]'
+    w-full h-10 flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 px-3'} rounded-[10px] text-[14px] font-semibold transition-colors cursor-pointer group relative focus:outline-none focus:ring-2 focus:ring-white/40
+    ${isActive
+      ? 'bg-[#1D63D8] text-white'
+      : 'text-slate-300 hover:text-white hover:bg-white/10'
     }
   `;
 
-  const activePill = (isActive) => isActive ? (
-    <span className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-[#34D399] rounded-r-full shadow-[0_0_8px_#34D399]" />
-  ) : null;
+  const activePill = () => null;
+
+  const sectionTitle = (title) =>
+    isCollapsed ? (
+      <div className="my-2 border-t border-white/10" />
+    ) : (
+      <p className="px-3 mb-1.5 text-[12px] font-semibold text-slate-400">
+        {title}
+      </p>
+    );
 
   return (
     <>
@@ -118,24 +126,24 @@ export default function Sidebar({
 
       {/* Main Sidebar Aside (Dark Forest Green #14283F) */}
       <aside className={`
-        fixed lg:sticky top-0 left-0 z-50 h-screen bg-[#071D35] text-white flex flex-col justify-between shrink-0
-        transition-all duration-200 ease-in-out border-r border-[#35614B] shadow-lg
-        ${isCollapsed ? 'w-16' : 'w-60 lg:w-64'}
+        fixed lg:sticky top-0 left-0 z-50 h-screen bg-[#0B1B36] text-white flex flex-col justify-between shrink-0 font-['Manrope',sans-serif]
+        transition-all duration-200 ease-in-out border-r border-white/10 shadow-lg
+        ${isCollapsed ? 'w-[76px]' : 'w-[256px]'}
         ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
         
-        {/* 1. BRANDING SECTION */}
-        <div className="shrink-0 px-4 h-16 flex items-center justify-between border-b border-[#35614B]">
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-8 h-8 rounded-lg bg-[#0877C9] border border-[#0877C9]/40 flex items-center justify-center font-bold text-white shrink-0 text-xs shadow-xs">
+        {/* 1. BRANDING SECTION (72px) */}
+        <div className={`shrink-0 h-[72px] px-3 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'} border-b border-white/10`}>
+          <div className="flex items-center gap-3 overflow-hidden">
+            <div className="w-9 h-9 rounded-[10px] bg-[#1D63D8] flex items-center justify-center font-extrabold text-white shrink-0 text-[15px]">
               SS
             </div>
             {!isCollapsed && (
               <div className="truncate">
-                <div className="text-xs font-bold text-white tracking-tight leading-tight">
-                  STARK STEEL
+                <div className="text-[15px] font-extrabold text-white tracking-tight leading-tight truncate">
+                  Stark Steel
                 </div>
-                <div className="text-[9px] font-medium text-[#C1D5C9] uppercase tracking-wider">
+                <div className="text-[12px] font-medium text-slate-400 truncate">
                   Task Management
                 </div>
               </div>
@@ -143,41 +151,36 @@ export default function Sidebar({
           </div>
 
           {/* Desktop Collapse Toggle */}
-          <button
-            onClick={onToggleCollapse}
-            className="hidden lg:flex p-1.5 rounded-md text-[#C1D5C9] hover:text-white hover:bg-[#0A422B] transition cursor-pointer"
-            title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-          </button>
+          {!isCollapsed && (
+            <button
+              onClick={onToggleCollapse}
+              className="hidden lg:flex p-1.5 rounded-[10px] text-slate-300 hover:text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/40 transition cursor-pointer"
+              title="Collapse sidebar"
+            >
+              <ChevronLeft className="w-[18px] h-[18px]" strokeWidth={1.8} />
+            </button>
+          )}
+          {isCollapsed && (
+            <button
+              onClick={onToggleCollapse}
+              className="hidden lg:flex absolute -right-3 top-6 w-6 h-6 items-center justify-center rounded-full bg-[#0B1B36] border border-white/20 text-slate-300 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/40 transition cursor-pointer"
+              title="Expand sidebar"
+            >
+              <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.8} />
+            </button>
+          )}
 
           {/* Mobile Drawer Close */}
           <button
             onClick={onCloseMobile}
-            className="lg:hidden p-1.5 rounded-md text-[#C1D5C9] hover:text-white hover:bg-[#0A422B] cursor-pointer"
+            className="lg:hidden p-1.5 rounded-[10px] text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-[18px] h-[18px]" strokeWidth={1.8} />
           </button>
         </div>
 
-        {/* Quick Assign Action Button */}
-        {onOpenAssignModal && (
-          <div className="px-3 pt-3 pb-1 shrink-0">
-            <button
-              onClick={onOpenAssignModal}
-              title={isCollapsed ? "Assign Task" : ""}
-              className={`w-full py-2 bg-[#0877C9] hover:bg-[#0663A8] active:bg-[#05528C] border border-[#0877C9]/40 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 shadow-xs transition cursor-pointer ${
-                isCollapsed ? "px-0" : "px-3"
-              }`}
-            >
-              <Plus className="w-4 h-4 text-[#34D399] shrink-0" />
-              {!isCollapsed && <span>Assign Task</span>}
-            </button>
-          </div>
-        )}
-
         {/* 2. NAVIGATION GROUPS (Independently Scrollable) */}
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-thin scrollbar-thumb-[#35614B] scrollbar-track-transparent">
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
           
           {/* GROUP 1: OVERVIEW */}
           {canSeeDashboard && (
@@ -401,31 +404,33 @@ export default function Sidebar({
         </div>
 
         {/* 3. ANCHORED EMPLOYEE PROFILE SECTION */}
-        <div className="p-3 border-t border-white/10 shrink-0 bg-[#051526]">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-[#1D3854] text-white font-bold text-xs flex items-center justify-center shrink-0 border border-[#35614B]">
+        <div className="p-3 border-t border-white/10 shrink-0 bg-[#08152B]">
+          <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'justify-between gap-2'}`}>
+            <div className="flex items-center gap-3 overflow-hidden">
+              <div className="w-9 h-9 rounded-full bg-[#1D63D8]/25 text-white font-bold text-xs flex items-center justify-center shrink-0 border border-white/15">
                 {getInitials(currentUser?.fullName || currentUser?.name)}
               </div>
               {!isCollapsed && (
                 <div className="truncate">
-                  <p className="text-xs font-semibold text-white truncate leading-tight">
+                  <p className="text-[14px] font-semibold text-white truncate leading-tight">
                     {currentUser?.fullName || currentUser?.name || 'Staff User'}
                   </p>
-                  <p className="text-[10px] text-[#C1D5C9] truncate">
+                  <p className="text-[12px] font-medium text-slate-400 truncate">
                     {currentUser?.role || 'Staff'}
                   </p>
                 </div>
               )}
             </div>
 
-            <button
-              onClick={logout}
-              title="Sign Out"
-              className="p-1.5 rounded-md text-[#C1D5C9] hover:text-rose-400 hover:bg-[#1D3854] transition cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            {!isCollapsed && (
+              <button
+                onClick={logout}
+                title="Sign Out"
+                className="p-2 rounded-[10px] text-slate-400 hover:text-rose-400 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/40 transition cursor-pointer"
+              >
+                <LogOut className="w-[18px] h-[18px]" strokeWidth={1.8} />
+              </button>
+            )}
           </div>
         </div>
 

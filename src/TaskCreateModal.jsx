@@ -97,7 +97,7 @@ export default function TaskCreateModal({
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
-            <h2 id="create-task-title" className="text-lg font-bold text-slate-900">Add Task</h2>
+            <h2 id="create-task-title" className="text-lg font-bold text-slate-900">Add Schedule</h2>
             <p className="mt-1 text-xs text-slate-500">Create an unassigned task. Use Assign Task to assign work to an employee.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
@@ -124,7 +124,7 @@ export default function TaskCreateModal({
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
             className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            placeholder="Add task details"
+            placeholder="Add schedule details"
           />
         </label>
 

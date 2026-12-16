@@ -9,6 +9,7 @@ import { getPeriodicReportingSpec, getReportingPeriodKey } from '../config/depar
 import { reportFieldSuggestion, reportSignals } from './reportSignals';
 import { useReportBookings } from './useReportBookings';
 import { useHierarchyReports } from '../operations/useHierarchyReports';
+import QCReportAndAnalytics from '../operations/QCReportAndAnalytics';
 
 const inputStyle = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#142444] outline-none focus:border-blue-500';
 const buttonStyle = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#142444] hover:bg-slate-50 disabled:opacity-50';
@@ -30,6 +31,9 @@ export default function DailyDepartmentReport({ currentUser, employees = [], tas
   const dirty = useRef(false);
   const uid = auth.currentUser?.uid;
   const role = currentUser?.role || currentUser?.designation || '';
+  if (String(role).trim().toLowerCase() === 'qc dispatch supervisor') {
+    return <QCReportAndAnalytics currentUser={currentUser} />;
+  }
   const dailyDefinition = getDailyReportingDefinition(role);
   const periodicSpec = getPeriodicReportingSpec(role);
   const periodicFields = frequency === 'weekly' ? ['Target vs Achievement', 'Key Progress and Challenges', 'Next Week Plan and Support Required'] : ['Overall KPI and Target Achievement', 'Sales, Finance, Operations and Inventory Summary', 'Major Issues, Learnings and Next Month Plan'];

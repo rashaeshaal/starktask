@@ -635,18 +635,6 @@ export default function TaskAssignmentModal({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => setAssignmentMode('request_marketing')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
-              assignmentMode === 'request_marketing'
-                ? 'bg-[#14283F] text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-200/60'
-            }`}
-          >
-            <Megaphone className="w-3.5 h-3.5" />
-            <span>Request from Marketing</span>
-          </button>
         </div>
 
         {/* Form Body */}
