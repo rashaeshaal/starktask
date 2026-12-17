@@ -373,6 +373,15 @@ export default function Sidebar({
                     <ContactRound className={`w-4 h-4 shrink-0 ${activeTab === 'organization' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
                     {!isCollapsed && <span>Employees</span>}
                   </button>
+                  <button
+                    onClick={() => handleNavClick('order_routing')}
+                    title={isCollapsed ? 'Order Chain Routing' : ''}
+                    className={navItemClass(activeTab === 'order_routing')}
+                  >
+                    {activePill(activeTab === 'order_routing')}
+                    <Briefcase className={`w-4 h-4 shrink-0 ${activeTab === 'order_routing' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                    {!isCollapsed && <span>Order Chain Routing</span>}
+                  </button>
                 )}
               </div>
             </div>

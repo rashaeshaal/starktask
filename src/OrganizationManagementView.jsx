@@ -36,10 +36,11 @@ export default function OrganizationManagementView({
   onEmployeeAdded,
   onEmployeeUpdated,
   onEmployeeDeleted,
-  onDesignationUpdated
+  onDesignationUpdated,
+  initialTab = 'directory'
 }) {
   // Tabs: 'directory' | 'hierarchy' | 'depts' | 'designations'
-  const [activeOrgTab, setActiveOrgTab] = useState('directory');
+  const [activeOrgTab, setActiveOrgTab] = useState(initialTab);
 
   // Search & Filter state for Directory
   const [searchTerm, setSearchTerm] = useState('');
@@ -641,7 +642,8 @@ export default function OrganizationManagementView({
             { id: 'depts', label: 'Departments', icon: Building2, count: allDepartments.length },
             { id: 'designations', label: 'Designations', icon: Briefcase, count: designations.length },
             ...(isHR || canManageOrg ? [{ id: 'order_routing', label: 'Order Chain Routing', icon: GitBranch }] : []),
-            ...(canManageDoors ? [{ id: 'doors', label: 'Door Models & Catalog', icon: Layers, count: doorCatalogData.length }] : [])
+            ...(canManageDoors ? [{ id: 'doors', label: 'Door Models & Catalog', icon: Layers, count: doorCatalogData.length }] : []),
+            { id: 'approvals', label: 'Login Approvals', icon: Shield, count: pendingUsers.length }
           ].map(tab => {
             const Icon = tab.icon;
             const isActive = activeOrgTab === tab.id;
@@ -675,6 +677,42 @@ export default function OrganizationManagementView({
 
       {/* 3. TAB CONTENT */}
       
+      {/* TAB: LOGIN APPROVALS */}
+      {activeOrgTab === 'approvals' && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Pending Login Approvals</h3>
+              <p className="text-xs text-slate-500">Outside accounts waiting for HR approval to access the system.</p>
+            </div>
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+              {pendingUsers.length} Pending
+            </span>
+          </div>
+          {pendingUsers.length === 0 ? (
+            <p className="py-8 text-center text-xs text-slate-500">No accounts waiting for HR approval.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {pendingUsers.map((u) => (
+                <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+                  <div>
+                    <span className="font-bold text-slate-900">{u.fullName || u.name || u.email || u.id}</span>
+                    {u.email && <span className="ml-2 text-slate-600">({u.email})</span>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => updateDoc(doc(db, 'users', u.id), { hrApproved: true, role: 'Employee' })}
+                    className="rounded-lg bg-[#05331F] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#07472b] cursor-pointer"
+                  >
+                    Approve Access
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TAB 1: EMPLOYEE DIRECTORY */}
       {pendingUsers.length > 0 && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
