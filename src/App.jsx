@@ -65,6 +65,7 @@ import TeamPerformanceView from './TeamPerformanceView';
 import ReportsView from './ReportsView';
 import DealersDirectoryView from './DealersDirectoryView';
 import DealerBookingsView from './DealerBookingsView';
+import DispatchRoutes from './DispatchRoutes';
 import OrderWorkflowView from './OrderWorkflowView';
 import DevRoleSwitcher, { TEST_PERSONAS } from './DevRoleSwitcher';
 import { MySalesTarget, SalesStaffTargets } from './components/SalesStaffTargets';
@@ -152,11 +153,11 @@ export default function App() {
   const isSales = canAccessSales(activeEmployee);
   const currentUid = currentUser?.uid || activeEmployee?.uid || activeEmployee?.id;
 
-  const canOpenReturns = ['sales', 'warehouse'].includes(String(activeEmployee?.department || activeEmployee?.departmentId || '').trim().toLowerCase()) || ['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase());
+  const canOpenReturns = isQualityControlUser(activeEmployee) || ['sales', 'warehouse'].includes(String(activeEmployee?.department || activeEmployee?.departmentId || '').trim().toLowerCase()) || ['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase());
   const canOpenLeads = String(activeEmployee?.role || '').trim().toLowerCase() === 'leads coordinator';
   const isSalesEmployee = String(activeEmployee?.department || activeEmployee?.departmentId || '').trim().toLowerCase() === 'sales' &&
     !['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase());
-  const canOpenTab = tab => tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
+  const canOpenTab = tab => tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
     ? ['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase())
     : canAccess(activeEmployee, tab);
 
@@ -711,7 +712,7 @@ export default function App() {
 
             {activeTab === 'dashboard' && canOpenLeads && <LeadFollowUpReminder onOpen={() => navigateToTabSafe('lead_followups')} />}
             {activeTab === 'lead_followups' && canOpenLeads && <LeadsPage />}
-            {activeTab === 'door_returns' && canOpenReturns && <DoorReturnsPage bookings={dealerBookings} />}
+            {activeTab === 'door_returns' && canOpenReturns && <DoorReturnsPage bookings={dealerBookings} currentUser={activeEmployee} />}
             {activeTab === 'sales_staff_targets' && canOpenTab(activeTab) && <div className="space-y-4"><div><h1 className="text-xl font-bold">Sales Staff Targets</h1><p className="mt-1 text-xs text-slate-500">Set monthly door targets for your sales team.</p></div><SalesStaffTargets currentUser={activeEmployee} employees={employees} /></div>}
 
             {/* VIEW 1.5: Team Performance View (Company, Dept & Downline scopes) */}
@@ -881,6 +882,12 @@ export default function App() {
             )}
 
             {/* VIEW 7: Operational Reports (Company & Dept scopes) */}
+            {activeTab === 'route_reports' && (
+              <DispatchRoutes
+                stage={isQualityControlUser(activeEmployee) ? 'qc' : isAccountsUser(activeEmployee) ? 'accounts' : 'transportation'}
+                currentUser={activeEmployee}
+              />
+            )}
             {activeTab === 'daily_report' && <DailyDepartmentReport currentUser={activeEmployee} employees={employees} tasks={tasks} />}
             {activeTab === 'reports' && canAccess(activeEmployee, PAGES.REPORTS) && (
               <ReportsView

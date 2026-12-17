@@ -452,9 +452,10 @@ service cloud.firestore {
       allow update: if isAuthenticated();
       allow delete: if isAuthenticated() && isCompanyScope();
       match /doorReturns/{returnId} {
-        allow read: if isAuthenticated() && (isSalesLeadership() || getUserData().get('department', '') == 'warehouse' || get(/databases/$(database)/documents/dealerBookings/$(bookingId)).data.get('assignedToId', '') == request.auth.uid);
+        allow read: if isAuthenticated() && (isSalesLeadership() || isWarehouseUser() || isQualityControlUser() || get(/databases/$(database)/documents/dealerBookings/$(bookingId)).data.get('assignedToId', '') == request.auth.uid);
         allow create: if isAuthenticated() && getUserData().get('department', '') == 'warehouse' &&
-          request.resource.data.keys().hasOnly(['bookingId', 'dealerName', 'returnAddress', 'pincode', 'model', 'quantity', 'reason', 'recordedBy', 'recordedByName', 'salesOwnerId', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['bookingId', 'dealerName', 'returnAddress', 'pincode', 'model', 'quantity', 'reason', 'recordedBy', 'recordedByName', 'salesOwnerId', 'status', 'createdAt']) &&
+          request.resource.data.status == 'awaiting_qc' &&
           request.resource.data.bookingId == bookingId && request.resource.data.recordedBy == request.auth.uid &&
           request.resource.data.salesOwnerId == get(/databases/$(database)/documents/dealerBookings/$(bookingId)).data.get('assignedToId', '') &&
           request.resource.data.salesOwnerId is string && request.resource.data.salesOwnerId.size() > 0 &&
@@ -467,7 +468,14 @@ service cloud.firestore {
           request.resource.data.quantity is int && request.resource.data.quantity > 0 &&
           request.resource.data.quantity <= get(/databases/$(database)/documents/dealerBookings/$(bookingId)).data.get('totalQuantity', 0) &&
           request.resource.data.createdAt == request.time;
-        allow update, delete: if false;
+        allow update: if isAuthenticated() && isQualityControlUser() &&
+          resource.data.get('status', 'awaiting_qc') == 'awaiting_qc' &&
+          request.resource.data.status == 'sent_to_sales' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'inspectionResult', 'inspectionNotes', 'inspectedBy', 'inspectedByName', 'inspectedAt']) &&
+          request.resource.data.inspectionResult in ['Accepted', 'Rejected', 'Needs follow-up'] &&
+          request.resource.data.inspectionNotes is string && request.resource.data.inspectionNotes.size() > 0 && request.resource.data.inspectionNotes.size() <= 1000 &&
+          request.resource.data.inspectedBy == request.auth.uid && request.resource.data.inspectedAt == request.time;
+        allow delete: if false;
       }
     }
 

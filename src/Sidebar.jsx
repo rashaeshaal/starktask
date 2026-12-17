@@ -54,7 +54,7 @@ export default function Sidebar({
   const showSalesModule = canAccessSales(currentUser);
   const isCso = ['cso', 'chief sales officer'].includes(String(currentUser?.role || '').trim().toLowerCase());
   const canSeeMySales = String(currentUser?.department || currentUser?.departmentId || '').trim().toLowerCase() === 'sales' && !isCso;
-  const canSeeReturns = isCso || ['sales', 'warehouse'].includes(String(currentUser?.department || currentUser?.departmentId || '').trim().toLowerCase());
+  const canSeeReturns = isCso || isQualityControlUser(currentUser) || ['sales', 'warehouse'].includes(String(currentUser?.department || currentUser?.departmentId || '').trim().toLowerCase());
 
   const isGM = normalizeRoleName(currentUser?.role || '') === 'General Manager';
 
@@ -69,7 +69,8 @@ export default function Sidebar({
   const canSeeTeams = canAccess(currentUser, PAGES.TEAMS);
   const canSeeEmployees = canAccess(currentUser, PAGES.ORGANIZATION);
   const canSeeDealers = canAccess(currentUser, PAGES.DEALERS);
-  const canSeeBookings = canAccess(currentUser, PAGES.BOOKINGS);
+  const isHrRole = String(currentUser?.role || '').toLowerCase().includes('hr') || String(currentUser?.department || '').toLowerCase() === 'hr';
+  const canSeeBookings = !isHrRole && canAccess(currentUser, PAGES.BOOKINGS);
   const canSeeReports = canAccess(currentUser, PAGES.REPORTS);
   const accountsUser = isAccountsUser(currentUser);
   const warehouseUser = isWarehouseUser(currentUser);
@@ -379,6 +380,19 @@ export default function Sidebar({
 
           {String(currentUser?.role || '').trim().toLowerCase() === 'leads coordinator' && <div className="space-y-0.5"><button onClick={() => handleNavClick('lead_followups')} title={isCollapsed ? 'Lead Follow-ups' : ''} className={navItemClass(activeTab === 'lead_followups')}>{activePill(activeTab === 'lead_followups')}<Users className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Lead Follow-ups</span>}</button></div>}
           <div className="space-y-0.5"><button onClick={() => handleNavClick('daily_report')} title={isCollapsed ? 'Daily Report' : ''} className={navItemClass(activeTab === 'daily_report')}>{activePill(activeTab === 'daily_report')}<FileCheck className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Daily Report</span>}</button></div>
+          {(qualityControlUser || transportUser || accountsUser) && (
+            <div className="space-y-0.5">
+              <button
+                onClick={() => handleNavClick('route_reports')}
+                title={isCollapsed ? 'Route Reports' : ''}
+                className={navItemClass(activeTab === 'route_reports')}
+              >
+                {activePill(activeTab === 'route_reports')}
+                <Package className="w-4 h-4 shrink-0" />
+                {!isCollapsed && <span>Route Reports</span>}
+              </button>
+            </div>
+          )}
           {/* GROUP 5: ANALYTICS */}
           {canSeeReports && (
             <div>

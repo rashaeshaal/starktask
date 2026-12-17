@@ -208,8 +208,11 @@ const getWorkflowState = (booking, task, stage, tasks) => {
   }
   if (stage === 'qc') return getTaskState(task);
   if (paymentState !== 'cleared') return 'waiting_accounts';
+  const bookingStatus = String(booking.status || '').toLowerCase();
+  if (booking.dispatchCompleted || ['dispatched', 'delivered', 'completed'].includes(bookingStatus)) return 'completed';
+  if (booking.routeDispatchId) return 'in_progress';
   const qcTask = getStageTask(booking, tasks, 'qc');
-  if (!isTaskComplete(qcTask)) return 'waiting_qc';
+  if (!booking.qcCompleted && booking.qcStage !== 'completed' && !isTaskComplete(qcTask)) return 'waiting_qc';
   return getTaskState(task);
 };
 
@@ -333,7 +336,7 @@ export default function OrderWorkflowView({
 
   return (
     <div className="space-y-5">
-      {declineBooking && <DeclineOrderDialog booking={declineBooking} onClose={(message) => { setDeclineBooking(null); if (message) setPaymentError(message); }} />}
+      {declineBooking && <DeclineOrderDialog booking={declineBooking} onClose={(message) => { setDeclineBooking(null); if (message) setPaymentError(typeof message === 'string' ? message : message?.message || ''); }} />}
       {paymentReview && <PaymentReviewDialog {...paymentReview} onClose={() => setPaymentReview(null)} />}
       {mapRoute && <RouteMapDialog route={mapRoute} bookings={sortRouteOrders(bookings.filter((booking) => booking.routeName === mapRoute))} onClose={() => setMapRoute(null)} />}
       {isTransport ? (
@@ -371,14 +374,13 @@ export default function OrderWorkflowView({
         </header>
       )}
 
-      {paymentError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{paymentError}</p>}
+      {paymentError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{typeof paymentError === 'string' ? paymentError : paymentError?.message || ''}</p>}
 
       {isTransport ? (
         <div className="flex items-center gap-6 border-b border-[#E2E8F0]">
           {[
             ['all', 'Orders', dateBookings.length],
             ['by_route', 'Plan routes', dateBookings.filter((b) => !b.routeDispatchId).length],
-            ['route_reports', 'Dispatch', null],
           ].map(([tabKey, label, count]) => {
             const active =
               tabKey === 'route_reports'
@@ -411,7 +413,6 @@ export default function OrderWorkflowView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-2">
             <button type="button" onClick={() => setStatusFilter(stage === 'transportation' ? 'all' : 'pending')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${statusFilter !== 'route_reports' ? 'bg-[#14283F] text-white' : 'bg-white text-slate-700'}`}>Orders</button>
-            <button type="button" onClick={() => setStatusFilter('route_reports')} className={`rounded-lg px-4 py-2 text-xs font-semibold ${statusFilter === 'route_reports' ? 'bg-[#14283F] text-white' : 'bg-white text-slate-700'}`}>Route reports</button>
           </div>
           <div className="flex items-center gap-2">
             <input
