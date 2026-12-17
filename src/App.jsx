@@ -490,6 +490,40 @@ export default function App() {
     return <LoginScreen />;
   }
 
+  const userEmail = String(currentUser?.email || userProfile?.email || '').trim().toLowerCase();
+  const isInDirectory = employees.some((e) => {
+    const active = String(e.status || 'active').trim().toLowerCase() === 'active';
+    if (!active) return false;
+    return (
+      (e.uid && e.uid === currentUser.uid) ||
+      e.id === currentUser.uid ||
+      (userEmail && String(e.email || '').trim().toLowerCase() === userEmail)
+    );
+  });
+
+  if (employees.length > 0 && !isInDirectory && !userProfile?.hrApproved) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAF9] p-4">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+            <Clock className="h-6 w-6" />
+          </div>
+          <h1 className="text-xl font-bold text-[#0F172A]">Waiting for HR Approval</h1>
+          <p className="text-xs text-slate-500 leading-5">
+            Your account (<strong>{userEmail || currentUser.uid}</strong>) is not in the active Employee Directory yet. Please wait for HR to approve your access.
+          </p>
+          <button
+            type="button"
+            onClick={() => logout()}
+            className="w-full rounded-xl bg-[#05331F] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#07472b] cursor-pointer"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (
     normalizeRoleName(activeEmployee?.role) === 'General Manager' ||
     normalizeRoleName(activeEmployee?.role) === 'Director Operations' ||
@@ -968,7 +1002,7 @@ export default function App() {
         </main>
 
         {/* MOBILE BOTTOM NAVIGATION BAR FOR PWA */}
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-2 flex items-center justify-around shadow-lg safe-pb">
+        <nav className="lg:hidden print:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-2 flex items-center justify-around shadow-lg safe-pb">
           {String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase() === 'qc dispatch supervisor' ? (
             <>
               {[

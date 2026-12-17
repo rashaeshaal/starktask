@@ -538,7 +538,7 @@ export default function DispatchRoutes({ stage, currentUser, dateFilter = '' }) 
                 {filteredItems.map((item) => {
                   const isOpen = expandedOrders[item.id] !== false;
                   return (
-                    <div key={item.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <div key={item.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white break-inside-avoid">
                       <button
                         type="button"
                         onClick={() => setExpandedOrders((p) => ({ ...p, [item.id]: !isOpen }))}
