@@ -23,7 +23,7 @@ import EmployeeProfileDrawer from './EmployeeProfileDrawer';
 import HierarchyTree from './HierarchyTree';
 import DepartmentCard from './DepartmentCard';
 import DesignationsTable from './DesignationsTable';
-import { doc, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { useToast } from './ToastContext';
 
@@ -58,6 +58,22 @@ export default function OrganizationManagementView({
   const [isAddDesignationOpen, setIsAddDesignationOpen] = useState(false);
   const [editingDepartment, setEditingDepartment] = useState(null);
   const [isAddDepartmentOpen, setIsAddDepartmentOpen] = useState(false);
+  const [pendingUsers, setPendingUsers] = useState([]);
+
+  React.useEffect(() => {
+    return onSnapshot(collection(db, 'users'), (snap) => {
+      const empEmails = new Set(employees.map((e) => String(e.email || '').trim().toLowerCase()).filter(Boolean));
+      const empIds = new Set(employees.flatMap((e) => [e.id, e.uid]).filter(Boolean));
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((u) => {
+          const email = String(u.email || '').trim().toLowerCase();
+          const inEmp = empIds.has(u.id) || (email && empEmails.has(email));
+          return !inEmp && !u.hrApproved && !u.role;
+        });
+      setPendingUsers(list);
+    });
+  }, [employees]);
 
   // Bulk Import state
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -660,6 +676,30 @@ export default function OrganizationManagementView({
       {/* 3. TAB CONTENT */}
       
       {/* TAB 1: EMPLOYEE DIRECTORY */}
+      {pendingUsers.length > 0 && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
+          <h3 className="text-xs font-bold text-amber-900">
+            Pending Login Approvals ({pendingUsers.length})
+          </h3>
+          <div className="divide-y divide-amber-200/60">
+            {pendingUsers.map((u) => (
+              <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                <div>
+                  <span className="font-bold text-slate-900">{u.fullName || u.name || u.email || u.id}</span>
+                  {u.email && <span className="ml-2 text-slate-600">({u.email})</span>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => updateDoc(doc(db, 'users', u.id), { hrApproved: true, role: 'Employee' })}
+                  className="rounded-lg bg-[#05331F] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#07472b] cursor-pointer"
+                >
+                  Approve Access
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {activeOrgTab === 'directory' && (
         <div role="tabpanel" className="space-y-6">
           

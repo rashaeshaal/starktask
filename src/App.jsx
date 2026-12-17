@@ -501,7 +501,7 @@ export default function App() {
     );
   });
 
-  if (employees.length > 0 && !isInDirectory && !userProfile?.hrApproved) {
+  if (employees.length > 0 && !isInDirectory && !userProfile?.hrApproved && !userProfile?.role) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAF9] p-4">
         <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm space-y-4">
