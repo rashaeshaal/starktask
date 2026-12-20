@@ -54,6 +54,7 @@ import CompanyDashboardView from './CompanyDashboardView';
 import OrganizationManagementView from './OrganizationManagementView';
 import CatalogAndDealersView from './CatalogAndDealersView';
 import EditRequestsView from './EditRequestsView';
+import AppUpdateModal from './components/AppUpdateModal';
 import TeamManagementView from './TeamManagementView';
 import TaskPulseTeamView from './TaskPulseTeamView';
 import MyTasksPage from './components/tasks/MyTasksPage';
@@ -660,6 +661,7 @@ export default function App() {
     <div className="min-h-screen bg-[#F3F6FA] text-[#172B4D] font-sans flex flex-row">
 
       {/* 1. Left Navigation Sidebar (In-flow fixed width column on desktop, NO double margin) */}
+      <AppUpdateModal />
       <Sidebar
         currentUser={activeEmployee}
         activeTab={activeTab}
