@@ -14,8 +14,8 @@
     --stark-teal-light: #E4F3F3;
     --stark-bg: #F3F6FA;
     --stark-card: #FFFFFF;
-    --stark-text: #172B40;
-    --stark-text-muted: #64748B;
+    --stark-text: #0A0A0A;
+    --stark-text-muted: #1F2937;
     --stark-border: #E2E8F0;
   }
 
@@ -26,8 +26,30 @@
   body, html {
     font-family: 'Creato Display', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background-color: #F3F6FA;
-    color: #172B40;
+    color: #0A0A0A;
   }
+}
+
+/* Global dark/black typography across all pages */
+.text-slate-400,
+.text-gray-400 {
+  color: #374151 !important;
+}
+
+.text-slate-500,
+.text-gray-500 {
+  color: #1F2937 !important;
+}
+
+.text-slate-600,
+.text-slate-700,
+.text-slate-800,
+.text-slate-900,
+.text-gray-600,
+.text-gray-700,
+.text-gray-800,
+.text-gray-900 {
+  color: #0A0A0A !important;
 }
 
 /* Mobile View & PWA Safe Area Styles */

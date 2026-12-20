@@ -52,6 +52,8 @@ import TaskExecutionModal from './TaskExecutionModal';
 import SupervisorApprovalModal from './SupervisorApprovalModal';
 import CompanyDashboardView from './CompanyDashboardView';
 import OrganizationManagementView from './OrganizationManagementView';
+import CatalogAndDealersView from './CatalogAndDealersView';
+import EditRequestsView from './EditRequestsView';
 import TeamManagementView from './TeamManagementView';
 import TaskPulseTeamView from './TaskPulseTeamView';
 import MyTasksPage from './components/tasks/MyTasksPage';
@@ -157,7 +159,7 @@ export default function App() {
   const canOpenLeads = String(activeEmployee?.role || '').trim().toLowerCase() === 'leads coordinator';
   const isSalesEmployee = String(activeEmployee?.department || activeEmployee?.departmentId || '').trim().toLowerCase() === 'sales' &&
     !['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase());
-  const canOpenTab = tab => tab === 'order_routing' ? canAccess(activeEmployee, PAGES.ORGANIZATION) : tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
+  const canOpenTab = tab => (tab === 'order_routing' || tab === 'catalog_dealers') ? canAccess(activeEmployee, PAGES.ORGANIZATION) : tab === 'edit_requests' ? true : tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
     ? ['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase())
     : canAccess(activeEmployee, tab);
 
@@ -808,17 +810,25 @@ export default function App() {
               /></div>
             )}
 
+            {activeTab === 'edit_requests' && (
+              <EditRequestsView bookings={dealerBookings} currentUser={activeEmployee} />
+            )}
+            {activeTab === 'catalog_dealers' && canAccess(activeEmployee, PAGES.ORGANIZATION) && (
+              <CatalogAndDealersView currentUser={activeEmployee} />
+            )}
             {activeTab === 'order_routing' && canAccess(activeEmployee, PAGES.ORGANIZATION) && (
               <OrganizationManagementView
+                key="order_routing"
                 departments={departments}
                 designations={designations}
                 employees={employees}
                 currentUser={activeEmployee}
-                initialTab="routing"
+                initialTab="order_routing"
               />
             )}
             {activeTab === 'organization' && canAccess(activeEmployee, PAGES.ORGANIZATION) && (
               <OrganizationManagementView
+                key="order_routing"
                 departments={departments}
                 designations={designations}
                 employees={employees}

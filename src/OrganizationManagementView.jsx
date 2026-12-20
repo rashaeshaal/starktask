@@ -90,6 +90,7 @@ export default function OrganizationManagementView({
   const [selectedQcAssigneeId, setSelectedQcAssigneeId] = useState('');
   const [selectedTnQcAssigneeId, setSelectedTnQcAssigneeId] = useState('');
   const [selectedTransportAssigneeId, setSelectedTransportAssigneeId] = useState('');
+  const [selectedFinalDispatchAssigneeId, setSelectedFinalDispatchAssigneeId] = useState('');
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   // Door Catalog & Models State
@@ -124,6 +125,7 @@ export default function OrganizationManagementView({
         setSelectedTnQcAssigneeId(settings.qcTnAssigneeId);
       }
       if (settings?.transportAssigneeId) setSelectedTransportAssigneeId(settings.transportAssigneeId);
+      if (settings?.finalDispatchAssigneeId) setSelectedFinalDispatchAssigneeId(settings.finalDispatchAssigneeId);
     });
     return () => unsub();
   }, []);
@@ -177,6 +179,7 @@ export default function OrganizationManagementView({
       const qcEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedQcAssigneeId);
       const tnQcEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedTnQcAssigneeId);
       const trEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedTransportAssigneeId);
+      const fdEmp = employees.find(emp => (emp.id || emp.uid || emp.employeeId) === selectedFinalDispatchAssigneeId);
 
       const updates = {};
       if (selectedAccountsAssigneeId) {
@@ -194,6 +197,10 @@ export default function OrganizationManagementView({
       if (selectedTransportAssigneeId) {
         updates.transportAssigneeId = selectedTransportAssigneeId;
         updates.transportAssigneeName = trEmp ? (trEmp.fullName || trEmp.name) : 'Transport Manager';
+      }
+      if (selectedFinalDispatchAssigneeId) {
+        updates.finalDispatchAssigneeId = selectedFinalDispatchAssigneeId;
+        updates.finalDispatchAssigneeName = fdEmp ? (fdEmp.fullName || fdEmp.name) : 'Accounts Final Dispatch';
       }
 
       await updateOrgSettings(updates, currentUser);
@@ -551,7 +558,9 @@ export default function OrganizationManagementView({
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 font-sans">
       
-      {/* 1. PAGE HEADER (Plain on slate-50, NOT a bordered card) */}
+      {/* 1. PAGE HEADER & TABS (hidden on standalone Order Chain Routing page) */}
+      {initialTab !== 'order_routing' && (
+      <>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3 flex-wrap">
@@ -641,8 +650,6 @@ export default function OrganizationManagementView({
             { id: 'hierarchy', label: 'Hierarchy Tree', icon: Network },
             { id: 'depts', label: 'Departments', icon: Building2, count: allDepartments.length },
             { id: 'designations', label: 'Designations', icon: Briefcase, count: designations.length },
-            ...(isHR || canManageOrg ? [{ id: 'order_routing', label: 'Order Chain Routing', icon: GitBranch }] : []),
-            ...(canManageDoors ? [{ id: 'doors', label: 'Door Models & Catalog', icon: Layers, count: doorCatalogData.length }] : []),
             { id: 'approvals', label: 'Login Approvals', icon: Shield, count: pendingUsers.length }
           ].map(tab => {
             const Icon = tab.icon;
@@ -677,6 +684,9 @@ export default function OrganizationManagementView({
 
       {/* 3. TAB CONTENT */}
       
+      </>
+      )}
+
       {/* TAB: LOGIN APPROVALS */}
       {activeOrgTab === 'approvals' && (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
@@ -927,14 +937,30 @@ export default function OrganizationManagementView({
                 Dealer Order & Dispatch Chain Routing
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Configure Accounts, QC, and Transport assignees. All three receive tasks when Sales books an order.
+                Configure Accounts, QC, and Transport assignees. All stages run automatically when Sales books an order.
               </p>
             </div>
           </div>
 
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+            {[
+              ['Stage 1', 'Sales Books Order', 'Creates dealerBookings (Booked)'],
+              ['Stage 2', 'Accounts Desk', 'Payment / token verification'],
+              ['Stage 3', 'QC Desk (Parallel)', 'Kerala & Tamil Nadu inspection'],
+              ['Stage 4', 'Transport Desk', 'Route planning & driver assignment'],
+              ['Stage 5', 'Loading & Dispatch', 'QC marks Loaded → Accounts Dispatched'],
+            ].map(([st, title, desc]) => (
+              <div key={st} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#05331F]">{st}</span>
+                <p className="mt-0.5 font-bold text-slate-900">{title}</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">{desc}</p>
+              </div>
+            ))}
+          </div>
+
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-6 space-y-6">
             <form onSubmit={handleSaveRoutingSettings} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 
                 {/* 1. Accounts & Payment Verification Stage */}
                 <div className="p-4 rounded-xl border border-slate-100 bg-slate-50 space-y-3">
@@ -1052,6 +1078,41 @@ export default function OrganizationManagementView({
                     >
                       <option value="">-- Auto Select Department Head --</option>
                       {transportStaff.map(emp => {
+                        const eid = emp.id || emp.uid || emp.employeeId;
+                        return (
+                          <option key={eid} value={eid}>
+                            {emp.fullName || emp.name} ({emp.role || emp.designation} · ID: {emp.employeeId || emp.id})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                </div>
+
+                {/* 4. Loading & Dispatch (Accounts Dispatched) */}
+                <div className="p-4 rounded-xl border border-slate-100 bg-slate-50 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">
+                      4
+                    </span>
+                    <h3 className="font-bold text-slate-900 text-xs">
+                      Accounts Dispatch (Stage 5: Dispatched)
+                    </h3>
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    The designated Accounts officer who marks the order as Dispatched after QC marks it Loaded.
+                  </p>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Accounts Dispatch Officer
+                    </label>
+                    <select
+                      value={selectedFinalDispatchAssigneeId}
+                      onChange={(e) => setSelectedFinalDispatchAssigneeId(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-[#14283F]"
+                    >
+                      <option value="">-- Auto Select Department Head --</option>
+                      {financeStaff.map(emp => {
                         const eid = emp.id || emp.uid || emp.employeeId;
                         return (
                           <option key={eid} value={eid}>

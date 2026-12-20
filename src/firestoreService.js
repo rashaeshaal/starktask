@@ -1397,3 +1397,158 @@ export async function deleteDoorModel(modelId) {
   const docRef = doc(db, DOOR_CATALOG_COL, modelId);
   await deleteDoc(docRef);
 }
+
+/**
+ * Sales requests permission from Accounts and QC to edit a booked order (before dispatch).
+ */
+export async function requestBookingEdit(bookingId, { requestedBy, requestedById, reason }) {
+  if (!bookingId) throw new Error('Booking ID is required');
+  const bRef = doc(db, DEALER_BOOKINGS_COL, bookingId);
+  const snap = await getDoc(bRef);
+  if (!snap.exists()) throw new Error('Booking not found');
+  const data = snap.data();
+  if (data.status === 'Dispatched' || data.status === 'Delivered') {
+    throw new Error('Cannot request edit after dispatch');
+  }
+  const timestamp = new Date().toISOString();
+  await updateDoc(bRef, {
+    editRequest: {
+      status: 'pending',
+      reason: reason || 'Order modification requested',
+      requestedBy: requestedBy || 'Sales',
+      requestedById: requestedById || 'system',
+      requestedAt: timestamp,
+      accountsApproval: 'pending',
+      accountsReviewedBy: null,
+      accountsReviewedAt: null,
+      qcApproval: 'pending',
+      qcReviewedBy: null,
+      qcReviewedAt: null
+    },
+    updatedAt: timestamp
+  });
+}
+
+/**
+ * Accounts or QC accepts/rejects a pending booking edit request.
+ * Both Accounts and QC must approve before Sales can edit.
+ */
+export async function respondToBookingEditRequest(bookingId, department, decision, reviewerName) {
+  if (!bookingId) throw new Error('Booking ID is required');
+  const dept = (department || '').toLowerCase();
+  if (dept !== 'accounts' && dept !== 'qc') {
+    throw new Error('Only Accounts or QC can respond to booking edit requests');
+  }
+  const bRef = doc(db, DEALER_BOOKINGS_COL, bookingId);
+  const snap = await getDoc(bRef);
+  if (!snap.exists()) throw new Error('Booking not found');
+  const data = snap.data();
+  const req = data.editRequest;
+  if (!req || req.status === 'completed') {
+    throw new Error('No active edit request found');
+  }
+  const timestamp = new Date().toISOString();
+  const updatedReq = { ...req };
+  if (dept === 'accounts') {
+    updatedReq.accountsApproval = decision;
+    updatedReq.accountsReviewedBy = reviewerName || 'Accounts';
+    updatedReq.accountsReviewedAt = timestamp;
+  } else {
+    updatedReq.qcApproval = decision;
+    updatedReq.qcReviewedBy = reviewerName || 'QC';
+    updatedReq.qcReviewedAt = timestamp;
+  }
+
+  if (updatedReq.accountsApproval === 'rejected' || updatedReq.qcApproval === 'rejected') {
+    updatedReq.status = 'rejected';
+  } else if (updatedReq.accountsApproval === 'approved' && updatedReq.qcApproval === 'approved') {
+    updatedReq.status = 'approved';
+  } else {
+    updatedReq.status = 'pending';
+  }
+
+  await updateDoc(bRef, {
+    editRequest: updatedReq,
+    updatedAt: timestamp
+  });
+}
+
+/**
+ * Applies the edited booking fields once both Accounts and QC have approved.
+ */
+export async function applyBookingEdit(bookingId, updates, editedBy) {
+  if (!bookingId) throw new Error('Booking ID is required');
+  const bRef = doc(db, DEALER_BOOKINGS_COL, bookingId);
+  const snap = await getDoc(bRef);
+  if (!snap.exists()) throw new Error('Booking not found');
+  const data = snap.data();
+  if (data.status === 'Dispatched' || data.status === 'Delivered') {
+    throw new Error('Cannot edit booking after dispatch');
+  }
+  if (data.editRequest?.status !== 'approved') {
+    throw new Error('Both Accounts and QC must approve before editing');
+  }
+  const timestamp = new Date().toISOString();
+  const history = Array.isArray(data.statusHistory) ? [...data.statusHistory] : [];
+  history.push({
+    status: data.status || 'Booked',
+    timestamp,
+    by: editedBy || 'Sales',
+    note: `Order edited after Accounts & QC approval: ${data.editRequest?.reason || ''}`.trim()
+  });
+
+  await updateDoc(bRef, {
+    ...updates,
+    status: 'Booked',
+    paymentStatus: 'Pending Token',
+    accountsClearance: 'Pending',
+    editRequest: {
+      ...data.editRequest,
+      status: 'completed',
+      completedAt: timestamp,
+      completedBy: editedBy || 'Sales'
+    },
+    lastEditedBy: editedBy || 'Sales',
+    lastEditedAt: timestamp,
+    statusHistory: history,
+    updatedAt: timestamp
+  });
+
+  // Sync updated order details to linked tasks and reset Accounts/QC tasks for re-verification
+  try {
+    const linkedQ = query(collection(db, TASKS_COL), where('sourceBookingId', '==', bookingId));
+    const linkedSnap = await getDocs(linkedQ);
+    const taskSyncFields = {
+      ...(updates.doorModel !== undefined ? { doorModel: updates.doorModel } : {}),
+      ...(updates.doorHand !== undefined ? { doorHand: updates.doorHand } : {}),
+      ...(updates.size !== undefined ? { size: updates.size } : {}),
+      ...(updates.category !== undefined ? { category: updates.category } : {}),
+      ...(updates.requiredByDate !== undefined ? { dueDate: updates.requiredByDate, requiredByDate: updates.requiredByDate } : {}),
+      ...(updates.siteAddress !== undefined ? { siteAddress: updates.siteAddress } : {}),
+      ...(updates.phoneNumber !== undefined ? { phoneNumber: updates.phoneNumber } : {}),
+      ...(updates.pincode !== undefined ? { pincode: updates.pincode } : {}),
+      ...(updates.notes !== undefined ? { notes: updates.notes } : {}),
+      updatedAt: timestamp
+    };
+
+    for (const tDoc of linkedSnap.docs) {
+      const tData = tDoc.data();
+      const dept = (tData.department || tData.departmentId || '').toLowerCase();
+      const isAccountsOrQc =
+        dept === 'accounts' ||
+        dept === 'qc' ||
+        tData.taskType === 'Payment verification' ||
+        tData.taskType === 'Quality Inspection';
+
+      await updateDoc(doc(db, TASKS_COL, tDoc.id), {
+        ...taskSyncFields,
+        ...(isAccountsOrQc ? { status: 'Pending' } : {}),
+        ...(dept === 'accounts' || tData.taskType === 'Payment verification'
+          ? { paymentStatus: 'Pending Token' }
+          : {})
+      });
+    }
+  } catch (syncErr) {
+    console.warn('Linked task sync warning after booking edit:', syncErr);
+  }
+}

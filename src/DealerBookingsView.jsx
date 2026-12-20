@@ -19,6 +19,7 @@ import {
 } from './doorCatalog';
 import { deriveBookingTimeline } from './orderChainWorkflow';
 import { BookingDoorReturns } from './components/DoorReturns';
+import BookingEditRequestSection from './components/BookingEditRequestSection';
 
 export default function DealerBookingsView({ 
   currentUser, 
@@ -64,9 +65,10 @@ export default function DealerBookingsView({
   // Tab Filter: 'today' | 'week' | 'due_soon' | 'overdue' | 'all'
   const isTransportUser = (currentUser?.department || currentUser?.departmentId || '').toLowerCase().includes('transport') ||
                           ['Transport Manager', 'Transport Coordinator', 'Driver', 'Delivery Partner'].includes(currentUser?.role);
-  const [activeTab, setActiveTab] = useState(isTransportUser ? 'all' : 'today');
+  const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDealerFilter, setSelectedDealerFilter] = useState('all');
+  const [selectedDateFilter, setSelectedDateFilter] = useState(isTransportUser ? '' : todayStr);
 
   const [isImporting, setIsImporting] = useState(false);
 
@@ -234,7 +236,10 @@ export default function DealerBookingsView({
     return scopedBookings.filter(b => {
       const isCompleted = b.status === 'Dispatched' || b.status === 'Completed';
 
-      if (activeTab === 'today') {
+      if (selectedDateFilter) {
+        const matchDate = (b.bookingDate || b.bookedAt || '').startsWith(selectedDateFilter);
+        if (!matchDate) return false;
+      } else if (activeTab === 'today') {
         const isToday = (b.bookingDate || b.bookedAt || '').startsWith(todayStr);
         if (!isToday) return false;
       } else if (activeTab === 'week') {
@@ -268,7 +273,7 @@ export default function DealerBookingsView({
       };
       return toMs(b) - toMs(a);
     });
-  }, [scopedBookings, activeTab, selectedDealerFilter, searchQuery, todayStr]);
+  }, [scopedBookings, activeTab, selectedDealerFilter, selectedDateFilter, searchQuery, todayStr]);
 
   // Door line handlers
   const addDoorLine = () => {
@@ -503,11 +508,9 @@ export default function DealerBookingsView({
         {/* Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
           {[
-            { id: 'today', label: 'Today' },
-            { id: 'week', label: 'This Week' },
+            { id: 'all', label: 'All Bookings' },
             { id: 'due_soon', label: 'Due Soon (≤3d)' },
-            { id: 'overdue', label: 'Overdue' },
-            { id: 'all', label: 'All Bookings' }
+            { id: 'overdue', label: 'Overdue' }
           ].map(tab => (
             <button
               key={tab.id}
@@ -523,8 +526,19 @@ export default function DealerBookingsView({
           ))}
         </div>
 
-        {/* Search & Dealer Dropdown */}
-        <div className="flex items-center gap-2">
+        {/* Search, Date & Dealer Dropdown */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+            <Calendar className="w-3.5 h-3.5 text-slate-500" />
+            <input
+              type="date"
+              value={selectedDateFilter}
+              onChange={(e) => setSelectedDateFilter(e.target.value)}
+              className="text-xs bg-transparent font-medium text-slate-800 focus:outline-none"
+              title="Filter bookings by date"
+            />
+          </div>
+
           <div className="relative min-w-[180px]">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -651,6 +665,7 @@ export default function DealerBookingsView({
             <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
               
               <BookingDoorReturns bookingId={selectedBooking.id} />
+              <BookingEditRequestSection booking={selectedBooking} currentUser={currentUser} />
               {/* 5-Stage Live Production & Dispatch Chain */}
               {(() => {
                 const timelineStages = deriveBookingTimeline(selectedBooking, tasks);
@@ -1157,7 +1172,7 @@ export default function DealerBookingsView({
                         >
                           {variants.map(v => (
                             <option key={v.size} value={v.size}>
-                              {v.size} {v.status === 'STOP' ? '— [STOP / DISCONTINUED]' : '— [ACTIVE]'}
+                              {v.size}{v.status === 'STOP' ? ' — [STOP / DISCONTINUED]' : ''}
                             </option>
                           ))}
                         </select>
@@ -1168,7 +1183,7 @@ export default function DealerBookingsView({
                         )}
                       </div>
 
-                      {/* Row 3: Category */}
+                      {/* Row 3: Category & Other Product */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                           <span className="text-[10px] font-semibold text-slate-500 block mb-1">Category</span>
@@ -1177,9 +1192,22 @@ export default function DealerBookingsView({
                             onChange={(e) => updateDoorLine(line.id, 'category', e.target.value)}
                             className="w-full border border-slate-200 rounded-lg p-2 bg-white text-xs"
                           >
-                            {['Standard', 'Premium', 'Double Door', 'Fire Rated', 'Acoustic', 'Eco', 'Custom'].map(c => (
+                            {['Standard', 'Premium', 'Double Door', 'Fire Rated', 'Acoustic', 'Eco', 'Custom', 'Other Product'].map(c => (
                               <option key={c} value={c}>{c}</option>
                             ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <span className="text-[10px] font-semibold text-slate-500 block mb-1">Other Product</span>
+                          <select
+                            value={line.otherProductType || ''}
+                            onChange={(e) => updateDoorLine(line.id, 'otherProductType', e.target.value)}
+                            className="w-full border border-slate-200 rounded-lg p-2 bg-white text-xs"
+                          >
+                            <option value="">None</option>
+                            <option value="Hawai">Hawai</option>
+                            <option value="Second Hand">Second Hand</option>
                           </select>
                         </div>
 

@@ -281,6 +281,16 @@ export default function Sidebar({
                 </button>
               )}
 
+                <button
+                  onClick={() => handleNavClick('edit_requests')}
+                  title={isCollapsed ? 'Edit Requests' : ''}
+                  className={navItemClass(activeTab === 'edit_requests')}
+                >
+                  {activePill(activeTab === 'edit_requests')}
+                  <FileCheck className={`w-4 h-4 shrink-0 ${activeTab === 'edit_requests' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                  {!isCollapsed && <span>Edit Requests</span>}
+                </button>
+
               {canSeeEscalations && (
                 <button
                   onClick={() => handleNavClick('escalations')}
@@ -364,6 +374,7 @@ export default function Sidebar({
               )}
               <div className="space-y-0.5">
                 {canSeeEmployees && (
+                  <>
                   <button
                     onClick={() => handleNavClick('organization')}
                     title={isCollapsed ? 'Employees' : ''}
@@ -382,6 +393,16 @@ export default function Sidebar({
                     <Briefcase className={`w-4 h-4 shrink-0 ${activeTab === 'order_routing' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
                     {!isCollapsed && <span>Order Chain Routing</span>}
                   </button>
+                  <button
+                    onClick={() => handleNavClick('catalog_dealers')}
+                    title={isCollapsed ? 'Doors & Dealers' : ''}
+                    className={navItemClass(activeTab === 'catalog_dealers')}
+                  >
+                    {activePill(activeTab === 'catalog_dealers')}
+                    <Briefcase className={`w-4 h-4 shrink-0 ${activeTab === 'catalog_dealers' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                    {!isCollapsed && <span>Doors & Dealers</span>}
+                  </button>
+                  </>
                 )}
               </div>
             </div>

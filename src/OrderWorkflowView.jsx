@@ -3,6 +3,7 @@ import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc
 import { db } from './firebase';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, GripVertical, Map, Search, Settings, ShieldAlert, X } from 'lucide-react';
 import DispatchRoutes, { prepareRoute } from './DispatchRoutes';
+import BookingEditRequestSection from './components/BookingEditRequestSection';
 import RouteOrderDetailsView from './operations/RouteOrderDetailsView';
 import { isPaymentVerified } from './paymentStatus';
 
@@ -473,23 +474,37 @@ export default function OrderWorkflowView({
         const stageOrder = ['', 'accepted', 'picked', 'qc_done', 'packed', 'completed'];
 
         return (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr] items-start">
-            {/* Left: Search + Order list */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
-              <div className="flex flex-wrap gap-1.5">
-                {[['pending', 'Queued'], ['in_progress', 'In progress'], ['hold', 'Hold'], ['completed', 'Done'], ['all', 'All']].map(([value, label]) => (
+          <>
+            {/* Full-width filter tab bar between metric cards and orders section */}
+            <div className="flex flex-nowrap items-center gap-2 w-full overflow-x-auto no-scrollbar mt-4 mb-4">
+              {[
+                { key: 'pending', label: 'Queued', count: counts.pending || 0 },
+                { key: 'in_progress', label: 'In progress', count: counts.in_progress || 0 },
+                { key: 'hold', label: 'Hold', count: counts.hold || 0 },
+                { key: 'completed', label: 'Done', count: counts.completed || 0 },
+                { key: 'all', label: 'All', count: dateBookings.length }
+              ].map(({ key, label, count }) => {
+                const isActive = statusFilter === key;
+                return (
                   <button
-                    key={value}
+                    key={key}
                     type="button"
-                    onClick={() => setStatusFilter(value)}
-                    className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
-                      statusFilter === value ? 'bg-[#14283F] text-white' : 'text-slate-600 hover:bg-slate-100'
+                    onClick={() => setStatusFilter(key)}
+                    className={`px-5 py-2.5 text-sm font-semibold whitespace-nowrap rounded-xl border transition cursor-pointer ${
+                      isActive
+                        ? 'bg-[#0b1f4b] text-white border-[#0b1f4b] shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
-                    {label} ({value === 'all' ? dateBookings.length : counts[value] || 0})
+                    {label} ({count})
                   </button>
-                ))}
-              </div>
+                );
+              })}
+            </div>
+
+            <div className="w-full grid grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)] gap-6 items-start">
+              {/* Left: Search + Order list */}
+              <div className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
               <label className="relative block">
                 <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <input
@@ -547,6 +562,7 @@ export default function OrderWorkflowView({
                       <h2 className="text-lg font-bold text-slate-900">{activeOrder.dealerName || 'Dealer order'}</h2>
                       <p className="mt-0.5 text-xs text-slate-500">Order {String(activeOrder.bookingCode || activeOrder.id || '').slice(-8)}</p>
                     </div>
+                    <BookingEditRequestSection booking={activeOrder} currentUser={currentUser} />
 
                     <div className="flex items-center gap-2">
                       {state === 'hold' ? (
@@ -679,6 +695,7 @@ export default function OrderWorkflowView({
               </div>
             )}
           </div>
+          </>
         );
       })() : (
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
