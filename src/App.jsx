@@ -707,7 +707,7 @@ export default function App() {
         <main className="w-full flex-1 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8">
           <div className="w-full space-y-6">
             
-            {activeTab === 'dashboard' && isSalesEmployee && <MySalesTarget />}
+            {activeTab === 'dashboard' && isSalesEmployee && !String(activeEmployee?.role || '').toLowerCase().includes('sales coordinator') && <MySalesTarget />}
             {activeTab === 'my_sales' && canOpenTab(activeTab) && <div className="space-y-4"><div><h1 className="text-xl font-bold">My Sales</h1><p className="mt-1 text-xs text-slate-500">Your monthly target and today&apos;s sales update.</p></div><MySalesTarget /></div>}
 
             {/* VIEW 1: Performance Dashboard (Tailored strictly by scope) */}
@@ -1062,7 +1062,7 @@ export default function App() {
             }`}
           >
             <Inbox className="w-5 h-5" />
-            <span className="text-[10px]">Tasks</span>
+            <span className="text-[10px]">Schedule</span>
           </button>
 
           {isSales ? (

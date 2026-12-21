@@ -1,6 +1,7 @@
-import { initializeApp } from "firebase/app";
+import { initializeApp, getApps, getApp } from "firebase/app";
 import { 
   initializeFirestore, 
+  getFirestore,
   memoryLocalCache 
 } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
@@ -19,14 +20,20 @@ export const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-Z67GBN7VYZ"
 };
 
-// Initialize Firebase App
-const app = initializeApp(firebaseConfig);
+// Initialize Firebase App (safe for Vite HMR)
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-// Initialize Cloud Firestore with in-memory cache to avoid localStorage QuotaExceededError
-export const db = initializeFirestore(app, {
-  localCache: memoryLocalCache(),
-  experimentalForceLongPolling: true
-});
+// Initialize Cloud Firestore with in-memory cache (safe for Vite HMR)
+let dbInstance;
+try {
+  dbInstance = initializeFirestore(app, {
+    localCache: memoryLocalCache(),
+    experimentalForceLongPolling: true
+  });
+} catch {
+  dbInstance = getFirestore(app);
+}
+export const db = dbInstance;
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 export const functions = getFunctions(app);
