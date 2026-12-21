@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Layers, Tag, Store, Plus, Search, X, Trash2, Edit2, Check } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { Layers, Tag, Store, Plus, Search, X, Trash2, Edit2, Check, Upload } from 'lucide-react';
 import { subscribeToDoorCatalog, saveDoorModel, deleteDoorModel } from './firestoreService';
 import { STARK_DOOR_CATALOG } from './doorCatalog';
 import { STARK_DEALER_DIRECTORY } from './dealerDirectory';
@@ -16,6 +17,17 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
   const [newModelCategory, setNewModelCategory] = useState('Standard Series');
   const [newModelSize, setNewModelSize] = useState('2050X880X70X5" SL');
   const [savingDoor, setSavingDoor] = useState(false);
+
+  // Imported Excel Dealers state
+  const [importedDealers, setImportedDealers] = useState(() => {
+    try {
+      const saved = localStorage.getItem('stark_imported_dealers');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [importMessage, setImportMessage] = useState('');
 
   // Dynamic Categories state (no dummy data)
   const [customCategories, setCustomCategories] = useState(() => {
@@ -38,7 +50,52 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
   }, []);
 
   const catalogList = doorCatalog.length > 0 ? doorCatalog : STARK_DOOR_CATALOG;
-  const dealerList = dealers.length > 0 ? dealers : STARK_DEALER_DIRECTORY;
+  const dealerList = importedDealers.length > 0
+    ? importedDealers
+    : dealers.length > 0
+      ? dealers
+      : STARK_DEALER_DIRECTORY;
+
+  const handleImportDealersExcel = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      let headerIdx = rawRows.findIndex(r =>
+        Array.isArray(r) && r.some(cell => String(cell).trim().toLowerCase() === 'customer name' || String(cell).trim().toLowerCase() === 'shop name')
+      );
+      if (headerIdx === -1) headerIdx = 0;
+      const headers = rawRows[headerIdx].map(h => String(h).trim());
+      const parsed = rawRows
+        .slice(headerIdx + 1)
+        .filter(r => Array.isArray(r) && r.some(cell => String(cell).trim() !== ''))
+        .map((r, idx) => {
+          const obj = {};
+          headers.forEach((h, i) => {
+            if (h) obj[h] = r[i] ?? '';
+          });
+          return {
+            id: obj['#'] || `imp_${idx + 1}`,
+            name: obj['Customer Name'] || obj['Shop Name'] || '',
+            ...obj
+          };
+        });
+      if (parsed.length === 0) {
+        setImportMessage('No dealer rows found in this file. Please upload a valid Excel file with data.');
+        return;
+      }
+      setImportedDealers(parsed);
+      localStorage.setItem('stark_imported_dealers', JSON.stringify(parsed));
+      setImportMessage(`Imported ${parsed.length} dealers successfully.`);
+    } catch (err) {
+      setImportMessage(`Import failed: ${err.message || 'Invalid file'}`);
+    } finally {
+      e.target.value = '';
+    }
+  };
 
   const allCategories = useMemo(() => {
     const fromCatalog = catalogList.map(d => d.category || 'Standard Series');
@@ -131,6 +188,17 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
             <Plus className="w-4 h-4" /> Add Door Model
           </button>
         )}
+        {activeTab === 'dealers' && (
+          <label className="px-4 py-2 rounded-xl bg-[#14283F] text-white text-xs font-bold flex items-center gap-1.5 hover:bg-[#1D3854] cursor-pointer">
+            <Upload className="w-4 h-4" /> Import Excel
+            <input
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleImportDealersExcel}
+              className="hidden"
+            />
+          </label>
+        )}
       </div>
 
       {/* Tabs */}
@@ -162,6 +230,11 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
       </div>
 
       {/* Search Bar */}
+      {activeTab === 'dealers' && importMessage && (
+        <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+          {importMessage}
+        </div>
+      )}
       {(activeTab === 'doors' || activeTab === 'dealers') && (
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[220px] max-w-md">
@@ -309,21 +382,41 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
 
       {/* TAB 3: Dealers */}
       {activeTab === 'dealers' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase text-slate-500">
               <tr>
-                <th className="py-3 px-4">Dealer Name</th>
-                <th className="py-3 px-4">Code</th>
-                <th className="py-3 px-4">Region / State</th>
+                <th className="py-3 px-3">#</th>
+                <th className="py-3 px-3">Customer Name</th>
+                <th className="py-3 px-3">Phone</th>
+                <th className="py-3 px-3">Address</th>
+                <th className="py-3 px-3">Shop Name</th>
+                <th className="py-3 px-3">Customer Type</th>
+                <th className="py-3 px-3">Type</th>
+                <th className="py-3 px-3">User Name</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3">State</th>
+                <th className="py-3 px-3">District</th>
               </tr>
             </thead>
             <tbody>
-              {filteredDealers.map(d => (
-                <tr key={d.id || d.name} className="border-b border-slate-100">
-                  <td className="py-3 px-4 font-bold text-slate-900">{d.name}</td>
-                  <td className="py-3 px-4 text-slate-600">{d.dealerCode || d.id}</td>
-                  <td className="py-3 px-4 text-slate-600">{d.region || d.state || '—'}</td>
+              {filteredDealers.map((d, idx) => (
+                <tr key={d.id || idx} className="border-b border-slate-100">
+                  <td className="py-2.5 px-3 text-slate-600">{d['#'] || idx + 1}</td>
+                  <td className="py-2.5 px-3 font-bold text-slate-900">{d['Customer Name'] || d.name || '—'}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{d['Phone'] || d.phone || '—'}</td>
+                  <td className="py-2.5 px-3 text-slate-700 max-w-[240px]">{d['Address'] || d.address || '—'}</td>
+                  <td className="py-2.5 px-3 text-slate-800 font-semibold">{d['Shop Name'] || d.name || '—'}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{d['Customer Type'] || d.region || '—'}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{d['Type'] || 'Dealer'}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{d['User Name'] || d.dealerCode || d.id || '—'}</td>
+                  <td className="py-2.5 px-3">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700">
+                      {d['Status'] || 'Active'}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 text-slate-700">{d['State'] || d.state || d.region || '—'}</td>
+                  <td className="py-2.5 px-3 text-slate-700">{d['District'] || d.district || '—'}</td>
                 </tr>
               ))}
             </tbody>

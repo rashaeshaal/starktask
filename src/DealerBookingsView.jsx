@@ -4,11 +4,13 @@ import {
   Package, Plus, Calendar, Clock, AlertTriangle, AlertCircle, 
   CheckCircle2, Search, Filter, ChevronRight, X, ArrowRight,
   ShieldCheck, FileText, Truck, DollarSign, Upload, Trash2, Check,
-  Layers, Lock, Sparkles, Camera
+  Layers, Lock, Sparkles, Camera, Eye, Edit3
 } from 'lucide-react';
+import { deleteDoc, doc } from 'firebase/firestore';
+import { db } from './firebase';
 import { canAccessSales, getSalesScope, filterBookingsByScope, filterDealersByScope } from './salesPermissions';
 import { STARK_DEALER_DIRECTORY } from './dealerDirectory';
-import { createDealerBookingWithChain, subscribeToDoorCatalog } from './firestoreService';
+import { createDealerBookingWithChain, subscribeToDoorCatalog, applyBookingEdit } from './firestoreService';
 import { getTodayDateString, getDateOffset } from './dateUtils';
 import { 
   STARK_DOOR_CATALOG, 
@@ -144,6 +146,10 @@ export default function DealerBookingsView({
 
   // Add Booking Modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingBookingId, setEditingBookingId] = useState(null);
+  const [deleteTargetBooking, setDeleteTargetBooking] = useState(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [isDeletingBooking, setIsDeletingBooking] = useState(false);
   const [selectedDealerId, setSelectedDealerId] = useState('');
   const [bookingDate, setBookingDate] = useState(todayStr);
   const [requiredByDate, setRequiredByDate] = useState(() => getDateOffset(3));
@@ -320,6 +326,33 @@ export default function DealerBookingsView({
   };
 
   // Handle Create Booking Submission
+  const handleOpenEditBookingModal = (booking) => {
+    if (!booking) return;
+    setEditingBookingId(booking.id);
+    setSelectedDealerId(booking.dealerId || '');
+    setBookingDate(booking.bookingDate || todayStr);
+    setRequiredByDate(booking.requiredBy || booking.requiredByDate || getDateOffset(3));
+    setCustomerName(booking.customerName || '');
+    setSiteAddressDetail(booking.siteAddressDetail || booking.deliveryAddress || booking.customerAddress || booking.siteAddress || '');
+    setSitePhone(booking.sitePhone || booking.phoneNumber || booking.customerPhone || '');
+    setSitePincode(booking.pincode || '');
+    if (Array.isArray(booking.lines) && booking.lines.length > 0) {
+      setDoorLines(
+        booking.lines.map((l, idx) => ({
+          id: l.id || Date.now() + idx,
+          model: l.model || 'SRK 001',
+          hand: l.hand || 'LH',
+          quantity: Number(l.quantity) || 1,
+          size: l.size || l.sizeVariant || '2050X880X70X5" SL',
+          category: l.category || 'Standard',
+          otherProductType: l.otherProductType || ''
+        }))
+      );
+    }
+    setSelectedBookingId(null);
+    setIsAddModalOpen(true);
+  };
+
   const handleCreateBooking = async (e) => {
     e.preventDefault();
     setFormError('');
@@ -347,6 +380,38 @@ export default function DealerBookingsView({
     setIsSubmitting(true);
 
     try {
+      if (editingBookingId) {
+        const mappedLines = doorLines.map((line) => ({
+          ...line,
+          hand: line.hand || 'LH',
+          category: line.category || 'Standard'
+        }));
+        const totalQty = mappedLines.reduce((sum, l) => sum + (Number(l.quantity) || 1), 0);
+        await applyBookingEdit(
+          editingBookingId,
+          {
+            dealerId: dealerObj.id,
+            dealerName: dealerObj.name,
+            dealerCode: dealerObj.code || dealerObj.id,
+            region: dealerObj.region || '',
+            bookingDate,
+            requiredBy: requiredByDate,
+            deliveryAddress: deliveryAddress.trim() || dealerObj.address || dealerObj.region || '',
+            customerName: customerName.trim(),
+            siteAddressDetail: siteAddressDetail.trim(),
+            sitePhone: sitePhone.trim(),
+            sitePincode: sitePincode.trim(),
+            notes: notes.trim(),
+            totalQuantity: totalQty,
+            lines: mappedLines
+          },
+          currentUser?.fullName || currentUser?.name || 'Sales'
+        );
+        setEditingBookingId(null);
+        setIsAddModalOpen(false);
+        return;
+      }
+
       await createDealerBookingWithChain({
         dealerId: dealerObj.id,
         dealerName: dealerObj.name,
@@ -580,7 +645,7 @@ export default function DealerBookingsView({
                   <th className="py-3 px-4">Doors & Models</th>
                   <th className="py-3 px-4">Required-By Date</th>
                   <th className="py-3 px-4 text-center">Status Flow</th>
-                  <th className="py-3 px-4 text-right">Chain Details</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -628,15 +693,46 @@ export default function DealerBookingsView({
 
                       {/* Open Chevron */}
                       <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedBooking(booking);
-                          }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedBooking(booking);
+                            }}
+                            className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                            title="View"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          {booking.editRequest?.status === 'approved' &&
+                            booking.status !== 'Dispatched' &&
+                            booking.status !== 'Delivered' && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenEditBookingModal(booking);
+                                }}
+                                className="p-1.5 rounded-lg text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50"
+                                title="Edit"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                            )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteTargetBooking(booking);
+                              setDeleteReason('');
+                            }}
+                            className="p-1.5 rounded-lg text-rose-600 hover:text-rose-800 hover:bg-rose-50"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -647,10 +743,10 @@ export default function DealerBookingsView({
         )}
       </div>
 
-      {/* Booking Detail & Status History Drawer */}
+      {/* Booking Detail & Status History Centered Report Modal */}
       {selectedBooking && (
-        <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/40 backdrop-blur-2xs flex justify-end">
-          <div className="w-full max-w-lg bg-white h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
+        <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
+          <div className="w-full max-w-3xl bg-white max-h-[90vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
             
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
@@ -665,7 +761,7 @@ export default function DealerBookingsView({
             <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
               
               <BookingDoorReturns bookingId={selectedBooking.id} />
-              <BookingEditRequestSection booking={selectedBooking} currentUser={currentUser} />
+              <BookingEditRequestSection booking={selectedBooking} currentUser={currentUser} onEditBooking={handleOpenEditBookingModal} />
               {/* 5-Stage Live Production & Dispatch Chain */}
               {(() => {
                 const timelineStages = deriveBookingTimeline(selectedBooking, tasks);
@@ -1281,6 +1377,74 @@ export default function DealerBookingsView({
                 </button>
               </div>
 
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Booking Reason Modal */}
+      {deleteTargetBooking && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-slate-900 text-sm">Delete Booking</h3>
+                <p className="text-[11px] text-slate-500">
+                  {deleteTargetBooking.dealerName} · ID: {deleteTargetBooking.id?.slice(0, 8)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteTargetBooking(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!deleteReason.trim()) return;
+                setIsDeletingBooking(true);
+                try {
+                  await deleteDoc(doc(db, 'dealerBookings', deleteTargetBooking.id));
+                  setDeleteTargetBooking(null);
+                  setDeleteReason('');
+                } finally {
+                  setIsDeletingBooking(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Reason for deletion *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  placeholder="Enter reason before deleting this booking..."
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={isDeletingBooking || !deleteReason.trim()}
+                  className="flex-1 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {isDeletingBooking ? 'Deleting...' : 'Confirm Delete'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteTargetBooking(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+              </div>
             </form>
           </div>
         </div>

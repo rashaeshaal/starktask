@@ -253,15 +253,5 @@ export function MySalesTarget() {
       </div>
       <label className="text-xs font-semibold">Target month<input type="month" className="task-form-input" value={month} onChange={event => setMonth(event.target.value)}/></label>
     </div>
-    <form onSubmit={saveDailySales} className="mt-4 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
-      <div className="mr-auto">
-        <h3 className="text-sm font-bold text-slate-800">Today&apos;s plan &amp; sales · {today}</h3>
-        <p className="mt-1 text-xs text-slate-500">{dailyState === 'loading' ? 'Loading your update…' : dailyState === 'error' ? 'Your daily sales update is unavailable.' : dailyState === 'empty' ? 'Set your morning target and update evening doors done.' : `Target: ${dailyData.targetDoors ?? 0} doors · Done: ${dailyData.doors ?? 0} doors`}</p>
-      </div>
-      <label className="text-xs font-semibold">Morning target ({targetState === 'ready' ? `of ${targetData.target} monthly` : 'doors'})<input className="task-form-input" type="number" min="0" step="1" max={targetState === 'ready' ? targetData.target : undefined} disabled={dailyState === 'loading' || dailyState === 'error'} value={dailyTargetDraft} onChange={event => setDailyTargetDraft(event.target.value)}/></label>
-      <label className="text-xs font-semibold">Evening done (doors)<input className="task-form-input" type="number" min="0" step="1" disabled={dailyState === 'loading' || dailyState === 'error'} value={dailyDraft} onChange={event => setDailyDraft(event.target.value)}/></label>
-      <button type="submit" className="rounded-lg bg-blue-700 px-4 py-3 text-xs font-bold text-white disabled:opacity-50" disabled={savingDaily || dailyState === 'loading' || dailyState === 'error'}>{savingDaily ? 'Saving…' : 'Save today'}</button>
-    </form>
-    {dailyMessage && <p role="status" className="mt-3 text-xs text-slate-600">{dailyMessage}</p>}
   </section>;
 }

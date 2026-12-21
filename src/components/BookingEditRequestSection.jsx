@@ -7,7 +7,7 @@ import {
   applyBookingEdit
 } from '../firestoreService';
 
-export default function BookingEditRequestSection({ booking, currentUser }) {
+export default function BookingEditRequestSection({ booking, currentUser, onEditBooking }) {
   const [reason, setReason] = useState('');
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
@@ -21,6 +21,9 @@ export default function BookingEditRequestSection({ booking, currentUser }) {
       doorHand: firstLine.hand || b?.doorHand || 'LH',
       size: firstLine.size || firstLine.sizeVariant || b?.size || '',
       category: firstLine.category || b?.category || 'Standard',
+      otherProductType: firstLine.otherProductType || b?.otherProductType || '',
+      quantity: firstLine.quantity || b?.totalQuantity || 1,
+      bookingDate: b?.bookingDate || '',
       requiredByDate: b?.requiredBy || b?.requiredByDate || '',
       customerName: b?.customerName || '',
       siteAddress: b?.deliveryAddress || b?.customerAddress || b?.siteAddress || '',
@@ -99,12 +102,15 @@ export default function BookingEditRequestSection({ booking, currentUser }) {
         model: editFields.doorModel,
         hand: editFields.doorHand,
         size: editFields.size,
-        category: editFields.category
+        category: editFields.category,
+        otherProductType: editFields.otherProductType,
+        quantity: Number(editFields.quantity) || 1
       };
       await applyBookingEdit(
         booking.id,
         {
           ...editFields,
+          totalQuantity: Number(editFields.quantity) || 1,
           requiredBy: editFields.requiredByDate,
           deliveryAddress: editFields.siteAddress,
           customerAddress: editFields.siteAddress,
@@ -234,6 +240,10 @@ export default function BookingEditRequestSection({ booking, currentUser }) {
             <button
               type="button"
               onClick={() => {
+                if (onEditBooking) {
+                  onEditBooking(booking);
+                  return;
+                }
                 setEditFields(getInitialFields(booking));
                 setShowEditForm(true);
               }}
@@ -268,38 +278,75 @@ export default function BookingEditRequestSection({ booking, currentUser }) {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">STARK Door Model</label>
-                <select
-                  value={editFields.doorModel}
-                  onChange={e => {
-                    const newModel = e.target.value;
-                    const variants = getModelVariants(newModel);
-                    setEditFields({
-                      ...editFields,
-                      doorModel: newModel,
-                      size: variants[0]?.size || editFields.size
-                    });
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs bg-white"
-                >
-                  {STARK_DOOR_CATALOG.map(d => (
-                    <option key={d.model} value={d.model}>{d.model}</option>
-                  ))}
-                </select>
+                <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Booking Date</label>
+                <input
+                  type="date"
+                  value={editFields.bookingDate}
+                  onChange={e => setEditFields({ ...editFields, bookingDate: e.target.value })}
+                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs"
+                />
               </div>
               <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Door Hand (LH/RH)</label>
-                <select
-                  value={editFields.doorHand}
-                  onChange={e => setEditFields({ ...editFields, doorHand: e.target.value })}
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs bg-white"
-                >
-                  <option value="LH">LH (Left Hand)</option>
-                  <option value="RH">RH (Right Hand)</option>
-                </select>
+                <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Required-By Date *</label>
+                <input
+                  type="date"
+                  value={editFields.requiredByDate}
+                  onChange={e => setEditFields({ ...editFields, requiredByDate: e.target.value })}
+                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-900">Door #1</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">Production Active</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">STARK Door Model</label>
+                  <select
+                    value={editFields.doorModel}
+                    onChange={e => {
+                      const newModel = e.target.value;
+                      const variants = getModelVariants(newModel);
+                      setEditFields({
+                        ...editFields,
+                        doorModel: newModel,
+                        size: variants[0]?.size || editFields.size
+                      });
+                    }}
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                  >
+                    {STARK_DOOR_CATALOG.map(d => (
+                      <option key={d.model} value={d.model}>{d.model}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Door Hand</label>
+                  <select
+                    value={editFields.doorHand}
+                    onChange={e => setEditFields({ ...editFields, doorHand: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                  >
+                    <option value="LH">LH (Left Hand)</option>
+                    <option value="RH">RH (Right Hand)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Quantity (Doors)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={editFields.quantity}
+                    onChange={e => setEditFields({ ...editFields, quantity: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                  />
+                </div>
               </div>
               <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Size & Spec</label>
+                <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Size & Category Specification (Filtered for {editFields.doorModel})</label>
                 <select
                   value={editFields.size}
                   onChange={e => setEditFields({ ...editFields, size: e.target.value })}
@@ -313,27 +360,35 @@ export default function BookingEditRequestSection({ booking, currentUser }) {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Required By</label>
-                <input
-                  type="date"
-                  value={editFields.requiredByDate}
-                  onChange={e => setEditFields({ ...editFields, requiredByDate: e.target.value })}
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs"
-                />
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Category</label>
+                  <select
+                    value={editFields.category}
+                    onChange={e => setEditFields({ ...editFields, category: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                  >
+                    {['Standard', 'Premium', 'Double Door', 'Fire Rated', 'Acoustic', 'Eco', 'Custom', 'Other Product'].map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Other Product</label>
+                  <select
+                    value={editFields.otherProductType}
+                    onChange={e => setEditFields({ ...editFields, otherProductType: e.target.value })}
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                  >
+                    <option value="">None</option>
+                    <option value="Hawai">Hawai</option>
+                    <option value="Second Hand">Second Hand</option>
+                  </select>
+                </div>
               </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Category</label>
-                <select
-                  value={editFields.category}
-                  onChange={e => setEditFields({ ...editFields, category: e.target.value })}
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs bg-white"
-                >
-                  {['Standard', 'Premium', 'Double Door', 'Fire Rated', 'Acoustic', 'Eco', 'Custom', 'Other Product'].map(c => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Customer Name</label>
                 <input
