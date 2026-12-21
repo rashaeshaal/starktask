@@ -102,20 +102,66 @@ export default function DealerBookingsView({
     try {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf);
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      const headerIdx = rawRows.findIndex(r =>
+        Array.isArray(r) && r.some(c => {
+          const s = String(c).trim().toUpperCase();
+          return s === 'DOOR' || s === 'DEALER NAME';
+        })
+      );
+      const rows = headerIdx >= 0
+        ? rawRows.slice(headerIdx + 1)
+            .filter(r => Array.isArray(r) && r.some(c => String(c).trim() !== ''))
+            .map(r => {
+              const obj = {};
+              rawRows[headerIdx].forEach((h, i) => {
+                const key = String(h).trim();
+                if (key) obj[key] = r[i] ?? '';
+              });
+              return obj;
+            })
+        : XLSX.utils.sheet_to_json(ws);
+
       let created = 0;
+      let lastDealerName = '';
       for (const row of rows) {
-        const dealerName = String(row['Dealer Name'] || row.dealerName || '').trim();
+        const rawDealer = String(row['DEALER NAME'] || row['Dealer Name'] || row.dealerName || '').trim();
+        if (rawDealer) lastDealerName = rawDealer;
+        const dealerName = rawDealer || lastDealerName;
         const dealerObj = scopedDealers.find(d => d.name?.toLowerCase() === dealerName.toLowerCase()) || scopedDealers[0];
         if (!dealerObj) continue;
-        const qty = Math.max(1, parseInt(row['Quantity'] || row.quantity || 1, 10) || 1);
+
+        const qty = Math.max(1, parseInt(row['QTY'] || row['Quantity'] || row.quantity || 1, 10) || 1);
         const bDate = String(row['Booking Date'] || todayStr).slice(0, 10);
         const rDate = String(row['Required By Date'] || getDateOffset(3)).slice(0, 10);
-        const model = String(row['Door Model'] || 'SRK 001').trim();
-        const hand = String(row['Door Hand (LH/RH)'] || 'LH').toUpperCase() === 'RH' ? 'RH' : 'LH';
-        const size = String(row['Size'] || '2050X880X70X5" SL').trim();
+
+        let model = String(row['Door Model'] || '').trim();
+        let size = String(row['Size'] || '').trim();
+        let hand = String(row['RH/LH'] || row['Door Hand (LH/RH)'] || '').trim().toUpperCase();
+
+        if (row['DOOR']) {
+          const doorLines = String(row['DOOR']).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+          model = doorLines[0] || model || 'SRK 001';
+          const specText = doorLines.slice(1).join(' ');
+          if (!hand) {
+            const handMatch = specText.match(/\b(RH|LH)\b/i);
+            if (handMatch) hand = handMatch[1].toUpperCase();
+          }
+          size = specText.replace(/\b(RH|LH)\b/gi, '').trim() || size || '2050X880X70X5" SL';
+        }
+        model = model || 'SRK 001';
+        size = size || '2050X880X70X5" SL';
+        hand = hand === 'RH' ? 'RH' : 'LH';
+
         const category = String(row['Category'] || 'Standard').trim();
-        const pincode = String(row['Pincode'] || '').replace(/\D/g, '').slice(0, 6);
+        const nameAddr = String(row['NAME AND ADDRRES'] || row['NAME AND ADDRESS'] || '').trim();
+        const phoneMatch = nameAddr.match(/(?:Phone\s*:?\s*)?(\d{10})/i);
+        const pinMatch = nameAddr.match(/\b(\d{6})\b/);
+        const sitePhone = String(row['Phone Number'] || (phoneMatch ? phoneMatch[1] : '')).trim();
+        const pincode = String(row['Pincode'] || (pinMatch ? pinMatch[1] : '')).replace(/\D/g, '').slice(0, 6);
+        const addressDetail = String(row['Address'] || nameAddr).trim();
+
         for (let i = 0; i < qty; i++) {
           await createDealerBookingWithChain({
             dealerId: dealerObj.id,
@@ -123,9 +169,9 @@ export default function DealerBookingsView({
             dealerCode: dealerObj.dealerCode || dealerObj.id,
             bookingDate: bDate,
             requiredBy: rDate,
-            deliveryAddress: String(row['Site Address'] || dealerObj.address || ''),
-            siteAddressDetail: String(row['Address'] || ''),
-            sitePhone: String(row['Phone Number'] || ''),
+            deliveryAddress: String(row['Site Address'] || addressDetail || dealerObj.address || ''),
+            siteAddressDetail: addressDetail,
+            sitePhone,
             sitePincode: pincode,
             lines: [{ model, hand, size, category, quantity: 1 }],
             totalQuantity: 1,
