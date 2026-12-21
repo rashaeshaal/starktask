@@ -229,12 +229,28 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
         })}
       </div>
 
+      {/* Import Result Modal */}
+      {importMessage && (() => {
+        const isSuccess = importMessage.startsWith('Imported');
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl border border-slate-200 text-center">
+              <h3 className={`font-bold text-sm ${isSuccess ? 'text-emerald-700' : 'text-rose-700'}`}>
+                {isSuccess ? 'Import Successful' : 'Import Failed'}
+              </h3>
+              <p className="text-xs text-slate-700">{importMessage}</p>
+              <button
+                type="button"
+                onClick={() => setImportMessage('')}
+                className="w-full py-2 rounded-xl bg-[#14283F] text-white text-xs font-bold hover:bg-[#1D3854]"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        );
+      })()}
       {/* Search Bar */}
-      {activeTab === 'dealers' && importMessage && (
-        <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
-          {importMessage}
-        </div>
-      )}
       {(activeTab === 'doors' || activeTab === 'dealers') && (
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[220px] max-w-md">
