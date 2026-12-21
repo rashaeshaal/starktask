@@ -420,6 +420,56 @@ export default function LiveOperationsDashboard({
           </div>
         </section>
 
+        {/* Monthly Sales Target */}
+        <section className="ops-panel">
+          <h3 className="ops-title">Monthly Sales Target</h3>
+          <p className="mt-1 text-[10px] text-slate-500">Dealer orders month to date through {dateLabel}</p>
+          <div className="mt-4 flex items-center gap-4">
+            <ProgressRing
+              value={monthlyProgress?.percentage || 0}
+              label={monthlyProgress ? `${Math.min(monthlyProgress.percentage, 999)}%` : '—'}
+              detail="of target"
+              size={78}
+              color={monthlyProgress?.met ? '#2FA66A' : '#2282C6'}
+            />
+            <div className="min-w-0 flex-1">
+              <strong className="block text-base text-slate-900">
+                {metricValue('bookings', info.monthlyBooked)} / {monthlyProgress?.target?.toLocaleString('en-IN') || '—'} Doors
+              </strong>
+              <div className="mt-1 text-xs font-semibold text-[#0D9488]">
+                Turnover: ₹{Array.isArray(data.bookings)
+                  ? data.bookings
+                      .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 7) === String(selectedDate || '').slice(0, 7))
+                      .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
+                      .toLocaleString('en-IN')
+                  : '0'}
+              </div>
+              <p className="mt-1 text-[10px] text-slate-500">
+                {monthlyProgress
+                  ? `${monthlyProgress.remaining.toLocaleString('en-IN')} doors remaining`
+                  : targetState === 'error' || errors.bookings
+                    ? 'Sales target unavailable'
+                    : targetState === 'loading' || data.bookings === null
+                      ? 'Loading sales target and bookings…'
+                      : 'No monthly sales target configured.'}
+              </p>
+              {monthlyProgress && (
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className={`h-full rounded-full ${monthlyProgress.met ? 'bg-emerald-600' : 'bg-blue-600'}`}
+                    style={{ width: `${Math.min(monthlyProgress.percentage, 100)}%` }}
+                  />
+                </div>
+              )}
+              {monthlyProgress && (
+                <p className="mt-1 text-[9px] text-slate-500">
+                  Target: {monthlyProgress.target.toLocaleString('en-IN')} doors
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
         <section
           onClick={() => onNavigate('doo_dept_oversight')}
           className="ops-panel cursor-pointer hover:border-purple-300 transition"
@@ -529,54 +579,6 @@ export default function LiveOperationsDashboard({
           </div>
         </section>
 
-        <section className="ops-panel">
-          <h3 className="ops-title">Monthly Sales Target</h3>
-          <p className="mt-1 text-[10px] text-slate-500">Dealer orders month to date through {dateLabel}</p>
-          <div className="mt-4 flex items-center gap-4">
-            <ProgressRing
-              value={monthlyProgress?.percentage || 0}
-              label={monthlyProgress ? `${Math.min(monthlyProgress.percentage, 999)}%` : '—'}
-              detail="of target"
-              size={78}
-              color={monthlyProgress?.met ? '#2FA66A' : '#2282C6'}
-            />
-            <div className="min-w-0 flex-1">
-              <strong className="block text-base text-slate-900">
-                {metricValue('bookings', info.monthlyBooked)} / {monthlyProgress?.target?.toLocaleString('en-IN') || '—'} Doors
-              </strong>
-              <div className="mt-1 text-xs font-semibold text-[#0D9488]">
-                Turnover: ₹{Array.isArray(data.bookings)
-                  ? data.bookings
-                      .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 7) === String(selectedDate || '').slice(0, 7))
-                      .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
-                      .toLocaleString('en-IN')
-                  : '0'}
-              </div>
-              <p className="mt-1 text-[10px] text-slate-500">
-                {monthlyProgress
-                  ? `${monthlyProgress.remaining.toLocaleString('en-IN')} doors remaining`
-                  : targetState === 'error' || errors.bookings
-                    ? 'Sales target unavailable'
-                    : targetState === 'loading' || data.bookings === null
-                      ? 'Loading sales target and bookings…'
-                      : 'No monthly sales target configured.'}
-              </p>
-              {monthlyProgress && (
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full rounded-full ${monthlyProgress.met ? 'bg-emerald-600' : 'bg-blue-600'}`}
-                    style={{ width: `${Math.min(monthlyProgress.percentage, 100)}%` }}
-                  />
-                </div>
-              )}
-              {monthlyProgress && (
-                <p className="mt-1 text-[9px] text-slate-500">
-                  Target: {monthlyProgress.target.toLocaleString('en-IN')} doors
-                </p>
-              )}
-            </div>
-          </div>
-        </section>
       </div>
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
