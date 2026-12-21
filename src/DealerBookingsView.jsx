@@ -73,6 +73,7 @@ export default function DealerBookingsView({
   const [selectedDateFilter, setSelectedDateFilter] = useState(isTransportUser ? '' : todayStr);
 
   const [isImporting, setIsImporting] = useState(false);
+  const [importResultModal, setImportResultModal] = useState(null);
 
   const handleDownloadTemplate = () => {
     const sample = [{
@@ -125,11 +126,22 @@ export default function DealerBookingsView({
 
       let created = 0;
       let lastDealerName = '';
+      let lastNameAddr = '';
       for (const row of rows) {
         const rawDealer = String(row['DEALER NAME'] || row['Dealer Name'] || row.dealerName || '').trim();
         if (rawDealer) lastDealerName = rawDealer;
         const dealerName = rawDealer || lastDealerName;
-        const dealerObj = scopedDealers.find(d => d.name?.toLowerCase() === dealerName.toLowerCase()) || scopedDealers[0];
+        const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const matchedDealer =
+          scopedDealers.find(d => d.name?.toLowerCase() === dealerName.toLowerCase()) ||
+          scopedDealers.find(d => norm(d.name).includes(norm(dealerName)) || norm(dealerName).includes(norm(d.name)));
+        const dealerObj = matchedDealer || (dealerName ? {
+          id: `dlr_${norm(dealerName)}`,
+          name: dealerName,
+          dealerCode: dealerName,
+          region: '',
+          address: ''
+        } : scopedDealers[0]);
         if (!dealerObj) continue;
 
         const qty = Math.max(1, parseInt(row['QTY'] || row['Quantity'] || row.quantity || 1, 10) || 1);
@@ -141,21 +153,24 @@ export default function DealerBookingsView({
         let hand = String(row['RH/LH'] || row['Door Hand (LH/RH)'] || '').trim().toUpperCase();
 
         if (row['DOOR']) {
-          const doorLines = String(row['DOOR']).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-          model = doorLines[0] || model || 'SRK 001';
-          const specText = doorLines.slice(1).join(' ');
+          const doorText = String(row['DOOR']).replace(/\r?\n/g, ' ').trim();
+          const modelMatch = doorText.match(/^(SRK\s*\d+)/i);
+          model = modelMatch ? modelMatch[1].toUpperCase().replace(/\s+/, ' ') : doorText.split(/\s+/)[0] || 'SRK 001';
+          const rest = modelMatch ? doorText.slice(modelMatch[0].length).trim() : doorText.slice(model.length).trim();
           if (!hand) {
-            const handMatch = specText.match(/\b(RH|LH)\b/i);
+            const handMatch = rest.match(/\b(RH|LH)\b/i);
             if (handMatch) hand = handMatch[1].toUpperCase();
           }
-          size = specText.replace(/\b(RH|LH)\b/gi, '').trim() || size || '2050X880X70X5" SL';
+          size = rest.replace(/\b(RH|LH)\b/gi, '').trim() || size || '2050X880X70X5" SL';
         }
         model = model || 'SRK 001';
         size = size || '2050X880X70X5" SL';
         hand = hand === 'RH' ? 'RH' : 'LH';
 
         const category = String(row['Category'] || 'Standard').trim();
-        const nameAddr = String(row['NAME AND ADDRRES'] || row['NAME AND ADDRESS'] || '').trim();
+        const rawNameAddr = String(row['NAME AND ADDRRES'] || row['NAME AND ADDRESS'] || '').trim();
+        if (rawNameAddr) lastNameAddr = rawNameAddr;
+        const nameAddr = rawNameAddr || lastNameAddr;
         const phoneMatch = nameAddr.match(/(?:Phone\s*:?\s*)?(\d{10})/i);
         const pinMatch = nameAddr.match(/\b(\d{6})\b/);
         const sitePhone = String(row['Phone Number'] || (phoneMatch ? phoneMatch[1] : '')).trim();
@@ -181,9 +196,15 @@ export default function DealerBookingsView({
           created++;
         }
       }
-      alert(`Imported ${created} individual door booking(s).`);
+      setImportResultModal({
+        type: 'success',
+        message: `Imported ${created} individual door booking${created === 1 ? '' : 's'} successfully.`
+      });
     } catch (err) {
-      alert('Import failed: ' + err.message);
+      setImportResultModal({
+        type: 'error',
+        message: `Import failed: ${err.message || 'Invalid Excel/CSV file'}`
+      });
     } finally {
       setIsImporting(false);
       e.target.value = '';
@@ -639,6 +660,20 @@ export default function DealerBookingsView({
 
         {/* Search, Date & Dealer Dropdown */}
         <div className="flex flex-wrap items-center gap-2">
+          {filteredBookings.length > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (!window.confirm(`Delete all ${filteredBookings.length} filtered bookings?`)) return;
+                for (const b of filteredBookings) {
+                  await deleteDoc(doc(db, 'dealerBookings', b.id));
+                }
+              }}
+              className="px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100"
+            >
+              Delete Filtered ({filteredBookings.length})
+            </button>
+          )}
           <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
             <Calendar className="w-3.5 h-3.5 text-slate-500" />
             <input
@@ -1492,6 +1527,38 @@ export default function DealerBookingsView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Import Result Modal */}
+      {importResultModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl border border-slate-200 text-center">
+            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center mx-auto ${
+              importResultModal.type === 'success' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+            }`}>
+              {importResultModal.type === 'success' ? (
+                <CheckCircle2 className="w-6 h-6" />
+              ) : (
+                <AlertCircle className="w-6 h-6" />
+              )}
+            </div>
+            <div className="space-y-1">
+              <h3 className={`font-bold text-sm ${
+                importResultModal.type === 'success' ? 'text-emerald-700' : 'text-rose-700'
+              }`}>
+                {importResultModal.type === 'success' ? 'Import Successful' : 'Import Failed'}
+              </h3>
+              <p className="text-xs text-slate-600">{importResultModal.message}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setImportResultModal(null)}
+              className="w-full py-2 rounded-xl bg-[#14283F] text-white text-xs font-bold hover:bg-[#1D3854]"
+            >
+              OK
+            </button>
           </div>
         </div>
       )}

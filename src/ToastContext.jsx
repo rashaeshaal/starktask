@@ -12,8 +12,12 @@ export function ToastProvider({ children }) {
 
   // Show a toast message: type = 'success' | 'error' | 'warning' | 'info'
   const showToast = useCallback((message, type = 'success', duration = 3500) => {
+    const resolvedMessage =
+      message && typeof message === 'object' ? (message.message || '') : String(message ?? '');
+    const resolvedType =
+      message && typeof message === 'object' && message.type ? message.type : type;
     const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
-    const newToast = { id, message, type };
+    const newToast = { id, message: resolvedMessage, type: resolvedType };
 
     setToasts(prev => [...prev, newToast]);
 
