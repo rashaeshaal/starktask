@@ -73,8 +73,8 @@ const PAGE_META = {
 
 const MOBILE_FOOTER_ITEMS = [
   { id: 'doo_dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'doo_daily_report', label: 'Daily Ops', icon: FileSpreadsheet },
-  { id: 'doo_tasks', label: 'Tasks', icon: CheckSquare },
+  { id: 'doo_daily_report', label: 'Daily Operations', icon: FileSpreadsheet },
+  { id: 'doo_tasks', label: 'Schedule', icon: CheckSquare },
   { id: 'doo_department_sales', label: 'Sales', icon: Store }
 ];
 const MOBILE_FOOTER_ITEM_IDS = new Set(MOBILE_FOOTER_ITEMS.map(item => item.id));
