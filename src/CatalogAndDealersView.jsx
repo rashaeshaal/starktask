@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import * as XLSX from 'xlsx';
-import { addDoc, collection } from 'firebase/firestore';
-import { Plus, Upload } from 'lucide-react';
+import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { Plus, Upload, Trash2, Edit2, Check, X } from 'lucide-react';
 import { db } from './firebase';
 import { subscribeToDoorCatalog, saveDoorModel, deleteDoorModel } from './firestoreService';
 import { STARK_DOOR_CATALOG } from './doorCatalog';
@@ -60,6 +60,24 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
     'State': '',
     'District': ''
   });
+
+  // Dynamic Handles state (Firestore collection: doorHandles)
+  const [handlesList, setHandlesList] = useState([]);
+  const [newHandleName, setNewHandleName] = useState('');
+  const [editingHandle, setEditingHandle] = useState(null);
+  const [editingHandleVal, setEditingHandleVal] = useState('');
+  const [showAddHandleModal, setShowAddHandleModal] = useState(false);
+
+  useEffect(() => {
+    const unsub = onSnapshot(collection(db, 'doorHandles'), (snap) => {
+      const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setHandlesList(items);
+    });
+    return () => unsub();
+  }, []);
+  const [newCatInput, setNewCatInput] = useState('');
+  const [editingCat, setEditingCat] = useState(null);
+  const [editingCatVal, setEditingCatVal] = useState('');
 
   // Dynamic Categories state
   const [customCategories, setCustomCategories] = useState(() => {
@@ -295,10 +313,12 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
         </div>
       </div>
 
-      {/* Two Underline Tabs */}
-      <div className="border-b border-[#E2E8F0] flex items-center gap-6">
+      {/* Underline Tabs */}
+      <div className="border-b border-[#E2E8F0] flex items-center gap-6 overflow-x-auto no-scrollbar">
         {[
           { id: 'doors', label: 'Door models', count: catalogList.length },
+          { id: 'categories', label: 'Categories', count: allCategories.length },
+          { id: 'handles', label: 'Handles', count: handlesList.length },
           { id: 'dealers', label: 'Dealers', count: dealerList.length }
         ].map(tab => {
           const isActive = activeTab === tab.id;
@@ -342,6 +362,164 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
           onRenameCategory={handleRenameCategory}
           onDeleteCategory={handleDeleteCategory}
         />
+      ) : activeTab === 'categories' ? (
+        <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const trimmed = newCatInput.trim();
+              if (!trimmed) return;
+              handleAddCategory(trimmed);
+              setNewCatInput('');
+            }}
+            className="flex items-center gap-2 max-w-md"
+          >
+            <input
+              type="text"
+              value={newCatInput}
+              onChange={(e) => setNewCatInput(e.target.value)}
+              placeholder="New category name..."
+              className="flex-1 px-3 py-2 text-[14px] border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[#1D63D8]"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-[8px] bg-[#152440] text-white text-[13px] font-semibold hover:bg-[#1D3854]"
+            >
+              Add category
+            </button>
+          </form>
+          <div className="border border-[#E2E8F0] rounded-[12px] overflow-x-auto">
+            <table className="w-full text-left text-[14px] border-collapse">
+              <thead className="bg-[#F4F7FB] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#64748B]">
+                <tr>
+                  <th className="py-2.5 px-4 w-14">#</th>
+                  <th className="py-2.5 px-4">Category name</th>
+                  <th className="py-2.5 px-4">Models</th>
+                  <th className="py-2.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allCategories.map((cat, idx) => {
+                  const count = catalogList.filter(d => (d.category || 'Standard Series') === cat).length;
+                  const isEditing = editingCat === cat;
+                  return (
+                    <tr key={cat} className="border-b border-[#E2E8F0] last:border-b-0 hover:bg-[#F4F7FB]/60">
+                      <td className="py-2.5 px-4 text-[#64748B] tabular-nums">{idx + 1}</td>
+                      <td className="py-2.5 px-4 font-semibold text-[#0F172A]">
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editingCatVal}
+                            onChange={(e) => setEditingCatVal(e.target.value)}
+                            className="w-full max-w-xs px-2.5 py-1 text-[13px] border border-[#E2E8F0] rounded-[8px] bg-white"
+                          />
+                        ) : (
+                          cat
+                        )}
+                      </td>
+                      <td className="py-2.5 px-4 text-[#64748B] tabular-nums">{count}</td>
+                      <td className="py-2.5 px-4 text-right">
+                        {isEditing ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button type="button" onClick={() => { handleRenameCategory(cat, editingCatVal); setEditingCat(null); }} className="p-1.5 rounded-[8px] bg-[#152440] text-white" aria-label="Save"><Check className="w-3.5 h-3.5" /></button>
+                            <button type="button" onClick={() => setEditingCat(null)} className="p-1.5 rounded-[8px] border border-[#E2E8F0] bg-white" aria-label="Cancel"><X className="w-3.5 h-3.5" /></button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            <button type="button" onClick={() => { setEditingCat(cat); setEditingCatVal(cat); }} className="p-1.5 rounded-[8px] text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100" aria-label={`Edit ${cat}`}><Edit2 className="w-3.5 h-3.5" /></button>
+                            {count === 0 && (
+                              <button type="button" onClick={() => handleDeleteCategory(cat)} className="p-1.5 rounded-[8px] text-[#64748B] hover:text-rose-600 hover:bg-rose-50" aria-label={`Delete ${cat}`}><Trash2 className="w-3.5 h-3.5" /></button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : activeTab === 'handles' ? (
+        <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[14px] font-bold text-[#0F172A]">Door handles</h3>
+            <button
+              type="button"
+              onClick={() => setShowAddHandleModal(true)}
+              className="px-4 py-2 rounded-[8px] bg-[#152440] text-white text-[13px] font-semibold flex items-center gap-1.5 hover:bg-[#1D3854]"
+            >
+              <Plus className="w-4 h-4" /> Add handle
+            </button>
+          </div>
+          <div className="border border-[#E2E8F0] rounded-[12px] overflow-x-auto">
+            <table className="w-full text-left text-[14px] border-collapse">
+              <thead className="bg-[#F4F7FB] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#64748B]">
+                <tr>
+                  <th className="py-2.5 px-4 w-14">#</th>
+                  <th className="py-2.5 px-4">Handle name</th>
+                  <th className="py-2.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {handlesList.map((h, idx) => {
+                  const isEditing = editingHandle === h.id;
+                  return (
+                    <tr key={h.id} className="border-b border-[#E2E8F0] last:border-b-0 hover:bg-[#F4F7FB]/60">
+                      <td className="py-2.5 px-4 text-[#64748B] tabular-nums">{idx + 1}</td>
+                      <td className="py-2.5 px-4 font-semibold text-[#0F172A]">
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editingHandleVal}
+                            onChange={(e) => setEditingHandleVal(e.target.value)}
+                            className="w-full max-w-xs px-2.5 py-1 text-[13px] border border-[#E2E8F0] rounded-[8px] bg-white"
+                          />
+                        ) : (
+                          h.name
+                        )}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        {isEditing ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const trimmed = editingHandleVal.trim();
+                                if (!trimmed) return;
+                                await updateDoc(doc(db, 'doorHandles', h.id), { name: trimmed });
+                                setEditingHandle(null);
+                              }}
+                              className="p-1.5 rounded-[8px] bg-[#152440] text-white"
+                              aria-label="Save"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                            <button type="button" onClick={() => setEditingHandle(null)} className="p-1.5 rounded-[8px] border border-[#E2E8F0] bg-white" aria-label="Cancel"><X className="w-3.5 h-3.5" /></button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            <button type="button" onClick={() => { setEditingHandle(h.id); setEditingHandleVal(h.name); }} className="p-1.5 rounded-[8px] text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100" aria-label={`Edit ${h.name}`}><Edit2 className="w-3.5 h-3.5" /></button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deleteDoc(doc(db, 'doorHandles', h.id));
+                              }}
+                              className="p-1.5 rounded-[8px] text-[#64748B] hover:text-rose-600 hover:bg-rose-50"
+                              aria-label={`Delete ${h.name}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : (
         <DealersTab
           dealers={dealerList}
@@ -434,6 +612,71 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
       />
 
       <ImportResultModal message={importMessage} onClose={() => setImportMessage('')} />
+
+      {/* Add Handle Modal */}
+      {showAddHandleModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const trimmed = newHandleName.trim();
+              if (!trimmed) return;
+              const tempId = `local_${Date.now()}`;
+              setHandlesList(prev => {
+                if (prev.some(h => (h.name || '').toLowerCase() === trimmed.toLowerCase())) return prev;
+                const next = [...prev, { id: tempId, name: trimmed, createdAt: new Date().toISOString() }];
+                localStorage.setItem('stark_door_handles', JSON.stringify(next));
+                return next;
+              });
+              setNewHandleName('');
+              setShowAddHandleModal(false);
+              try {
+                await addDoc(collection(db, 'doorHandles'), {
+                  name: trimmed,
+                  createdAt: new Date().toISOString()
+                });
+              } catch {
+                // Already saved locally
+              }
+            }}
+            className="bg-white max-w-md w-full rounded-[12px] border border-[#E2E8F0] p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+              <h3 className="text-[16px] font-bold text-[#0F172A]">Add handle</h3>
+              <button type="button" onClick={() => setShowAddHandleModal(false)}>
+                <X className="w-4 h-4 text-[#64748B]" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">Handle name *</label>
+              <input
+                type="text"
+                required
+                autoFocus
+                value={newHandleName}
+                onChange={(e) => setNewHandleName(e.target.value)}
+                placeholder="e.g. LH (Left Hand), RH (Right Hand)"
+                className="w-full px-3 py-2 text-[14px] border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[#1D63D8]"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+              <button
+                type="button"
+                onClick={() => setShowAddHandleModal(false)}
+                className="px-4 py-2 rounded-[8px] border border-[#E2E8F0] bg-white text-[13px] font-semibold text-[#0F172A]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-[8px] bg-[#152440] text-white text-[13px] font-semibold hover:bg-[#1D3854]"
+              >
+                Save handle
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

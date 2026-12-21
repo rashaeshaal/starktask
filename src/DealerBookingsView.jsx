@@ -6,7 +6,7 @@ import {
   ShieldCheck, FileText, Truck, DollarSign, Upload, Trash2, Check,
   Layers, Lock, Sparkles, Camera, Eye, Edit3
 } from 'lucide-react';
-import { deleteDoc, doc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
 import { canAccessSales, getSalesScope, filterBookingsByScope, filterDealersByScope } from './salesPermissions';
 import { STARK_DEALER_DIRECTORY } from './dealerDirectory';
@@ -74,21 +74,23 @@ export default function DealerBookingsView({
 
   const [isImporting, setIsImporting] = useState(false);
   const [importResultModal, setImportResultModal] = useState(null);
+  const [doorHandles, setDoorHandles] = useState([]);
+
+  React.useEffect(() => {
+    const unsub = onSnapshot(collection(db, 'doorHandles'), (snap) => {
+      setDoorHandles(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+    return () => unsub();
+  }, []);
 
   const handleDownloadTemplate = () => {
     const sample = [{
-      'Dealer Name': scopedDealers[0]?.name || 'Sample Dealer',
-      'Booking Date': todayStr,
-      'Required By Date': getDateOffset(3),
-      'Door Model': 'SRK 001',
-      'Door Hand (LH/RH)': 'LH',
-      'Size': '2050X880X70X5" SL',
-      'Category': 'Standard',
-      'Quantity': 1,
-      'Site Address': '',
-      'Address': '',
-      'Phone Number': '',
-      'Pincode': ''
+      'SI': 1,
+      'DOOR': 'SRK 20 2050*1200*70*6" MO RH',
+      'RH/LH': 'RH',
+      'QTY': 1,
+      'NAME AND ADDRRES': 'Abhijith, Sobhana Mandiram, Trivandrum Phone: 8921273740 695541',
+      'DEALER NAME': scopedDealers[0]?.name || 'AZZARO EXPERIENCE CENTER'
     }];
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
@@ -660,20 +662,6 @@ export default function DealerBookingsView({
 
         {/* Search, Date & Dealer Dropdown */}
         <div className="flex flex-wrap items-center gap-2">
-          {filteredBookings.length > 0 && (
-            <button
-              type="button"
-              onClick={async () => {
-                if (!window.confirm(`Delete all ${filteredBookings.length} filtered bookings?`)) return;
-                for (const b of filteredBookings) {
-                  await deleteDoc(doc(db, 'dealerBookings', b.id));
-                }
-              }}
-              className="px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100"
-            >
-              Delete Filtered ({filteredBookings.length})
-            </button>
-          )}
           <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
             <Calendar className="w-3.5 h-3.5 text-slate-500" />
             <input
@@ -764,7 +752,12 @@ export default function DealerBookingsView({
                             {booking.requiredBy || 'Pending'}
                           </span>
                         </div>
-                        <span className="text-[10px] text-slate-400">Booked: {booking.bookingDate || booking.bookedAt?.slice(0, 10)}</span>
+                        <span className="text-[10px] text-slate-400">
+                          Booked: {booking.bookingDate || booking.bookedAt?.slice(0, 10)}
+                          {(booking.bookedAt || booking.createdAt) && (
+                            <> · {new Date(booking.bookedAt || booking.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</>
+                          )}
+                        </span>
                       </td>
 
                       {/* Status Flow */}
@@ -1332,6 +1325,19 @@ export default function DealerBookingsView({
                             onChange={(e) => updateDoorLine(line.id, 'quantity', e.target.value)}
                             className="w-full border border-slate-200 rounded-lg p-2 bg-white text-xs text-center font-bold text-slate-900"
                           />
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-semibold text-slate-500 block mb-1">Handle</span>
+                          <select
+                            value={line.handle || ''}
+                            onChange={(e) => updateDoorLine(line.id, 'handle', e.target.value)}
+                            className="w-full border border-slate-200 rounded-lg p-2 bg-white text-xs"
+                          >
+                            <option value="">Select Handle</option>
+                            {doorHandles.map(h => (
+                              <option key={h.id} value={h.name}>{h.name}</option>
+                            ))}
+                          </select>
                         </div>
                       </div>
 

@@ -24,7 +24,8 @@ const app = initializeApp(firebaseConfig);
 
 // Initialize Cloud Firestore with in-memory cache to avoid localStorage QuotaExceededError
 export const db = initializeFirestore(app, {
-  localCache: memoryLocalCache()
+  localCache: memoryLocalCache(),
+  experimentalForceLongPolling: true
 });
 export const auth = getAuth(app);
 export const storage = getStorage(app);
