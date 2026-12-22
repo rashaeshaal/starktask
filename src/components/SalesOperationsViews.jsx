@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
 import { filterBookingsByScope, filterDealersByScope } from '../salesPermissions';
+import { STARK_DEALER_DIRECTORY } from '../dealerDirectory';
 
 const Panel = ({ title, children }) => <section className="ops-panel"><h3 className="ops-title">{title}</h3><div className="mt-3">{children}</div></section>;
 const Stats = ({ items }) => <div className="flex flex-wrap gap-3">{items.map(([label,value]) => <div key={label} className="min-w-28 rounded-xl border border-slate-200 bg-white px-4 py-3"><span className="block text-xs text-slate-500">{label}</span><strong className="text-xl text-[#142444]">{value}</strong></div>)}</div>;
@@ -12,10 +14,229 @@ const quantity = b => Number(b.totalQuantity) || (b.lines || []).reduce((n,l) =>
 export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [], employees = [], onManage }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
-  const scoped = useMemo(() => filterDealersByScope(dealers, currentUser, employees), [dealers,currentUser,employees]);
+  const [selectedDate, setSelectedDate] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 9;
+  const allDealersSource = useMemo(() => {
+    try {
+      const saved = localStorage.getItem('stark_imported_dealers');
+      const imported = saved ? JSON.parse(saved) : [];
+      if (Array.isArray(imported) && imported.length > 0) {
+        return imported;
+      }
+    } catch {
+      // ignore
+    }
+    return dealers.length > 0 ? dealers : STARK_DEALER_DIRECTORY;
+  }, [dealers]);
+  const scoped = useMemo(() => {
+    const base = filterDealersByScope(allDealersSource, currentUser, employees);
+    const myName = String(currentUser?.fullName || currentUser?.name || '').trim().toLowerCase();
+    const myFirst = myName.split(/\s+/)[0] || '';
+    if (String(currentUser?.role || '').toLowerCase().includes('sales coordinator') && myName) {
+      const assigned = allDealersSource.filter(d => {
+        const sp = String(d['Sales Person'] || d.assignedStaff || d.assignedTo || '').trim().toLowerCase();
+        const spFirst = sp.split(/\s+/)[0] || '';
+        return sp && (
+          sp === myName ||
+          sp.includes(myName) ||
+          myName.includes(sp) ||
+          (myFirst.length >= 3 && spFirst.startsWith(myFirst.slice(0, 3)))
+        );
+      });
+      if (assigned.length > 0) return assigned;
+    }
+    return base;
+  }, [allDealersSource, currentUser, employees]);
   const scopedBookings = useMemo(() => filterBookingsByScope(bookings, currentUser, employees), [bookings,currentUser,employees]);
-  const visible = scoped.filter(d => `${d.name || d.firmName || ''} ${d.region || ''}`.toLowerCase().includes(search.toLowerCase()) && (status === 'all' || String(d.status || '').toLowerCase() === status));
-  return <div className="space-y-4 text-[#142444]"><div><h1 className="text-xl font-bold">Dealers</h1><p className="mt-1 text-xs text-slate-500">Dealer directory for your access scope</p></div><Stats items={[["Total dealers",scoped.length],['Active',scoped.filter(d => String(d.status || '').toLowerCase() === 'active').length],['New this month','—'],['Outstanding','Not connected']]}/><div className="flex flex-wrap items-center gap-2"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search dealer" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"/><select value={status} onChange={e => setStatus(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><button onClick={onManage} className="ml-auto rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white">Manage dealers</button></div><Panel title="Dealer list"><div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead className="border-b border-slate-200 text-[10px] uppercase text-slate-500"><tr>{['Dealer','Region','Manager','Bookings','Status'].map(h => <th key={h} className="py-3 pr-4">{h}</th>)}</tr></thead><tbody>{visible.map(d => <tr key={d.id} className="border-b border-slate-100"><td className="py-3 pr-4 font-semibold">{d.name || d.firmName || 'Unnamed dealer'}</td><td>{d.region || d.state || '—'}</td><td>{d.assignedStaff || d.assignedTo || '—'}</td><td>{scopedBookings.filter(b => b.dealerId && String(b.dealerId) === String(d.id)).length}</td><td>{d.status || '—'}</td></tr>)}</tbody></table>{!visible.length && <Placeholder>No dealers match these filters.</Placeholder>}</div></Panel><Panel title="New dealer activation"><Placeholder>Activation stage data is not connected.</Placeholder></Panel></div>;
+  const activeCount = scoped.filter(d => String(d['Status'] || d.status || 'Active').toLowerCase() === 'active').length;
+  const inactiveCount = scoped.length - activeCount;
+  const visible = scoped.filter(d => {
+    const name = `${d['Customer Name'] || d.name || d.firmName || ''} ${d['State'] || d.region || d.district || ''}`.toLowerCase();
+    const st = String(d['Status'] || d.status || 'Active').toLowerCase();
+    return name.includes(search.toLowerCase()) && (status === 'all' || st === status);
+  });
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginated = visible.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const handleExportList = () => {
+    const rows = visible.map((d, idx) => ({
+      '#': idx + 1,
+      Dealer: d['Customer Name'] || d.name || d.firmName || '',
+      Region: d['State'] || d.region || d.state || '',
+      District: d['District'] || d.district || '',
+      Phone: d['Phone'] || d.phone || '',
+      Address: d['Address'] || d.address || '',
+      'Sales person': d['Sales Person'] || d.assignedStaff || d.assignedTo || '',
+      Status: d['Status'] || d.status || 'Active'
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Dealers');
+    XLSX.writeFile(wb, 'dealers_list.xlsx');
+  };
+
+  const getInitials = (name) => {
+    const parts = String(name || 'D').trim().split(/\s+/);
+    return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : parts[0].slice(0, 2).toUpperCase();
+  };
+
+  return (
+    <div className="space-y-5 text-[#0F172A]">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[22px] font-bold">Dealers</h1>
+          <p className="text-[13px] text-[#64748B]">Dealers in your access scope</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleExportList}
+          className="px-4 py-2 rounded-[8px] bg-[#152440] text-white text-[13px] font-semibold hover:bg-[#1D3854]"
+        >
+          Export list
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: 'Total dealers', value: scoped.length, dot: 'bg-blue-600' },
+          { label: 'Active', value: activeCount, dot: 'bg-emerald-500' },
+          { label: 'New this month', value: '—', dot: 'bg-violet-500' },
+          { label: 'Outstanding', value: 'Not connected', dot: 'bg-amber-500', small: true }
+        ].map(k => (
+          <div key={k.label} className="bg-white border border-[#E2E8F0] rounded-[12px] p-4 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[12px] text-[#64748B]">
+              <span className={`w-2 h-2 rounded-full ${k.dot}`} />
+              <span>{k.label}</span>
+            </div>
+            <div className={`${k.small ? 'text-[15px]' : 'text-[22px]'} font-bold tabular-nums text-[#0F172A]`}>
+              {k.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+        <div className="p-3 border-b border-[#E2E8F0] flex flex-wrap items-center gap-3">
+          <input
+            value={search}
+            onChange={e => { setSearch(e.target.value); setPage(1); }}
+            placeholder="Search dealer or place"
+            className="flex-1 min-w-[200px] px-3 py-1.5 text-[13px] border border-[#E2E8F0] rounded-[8px] bg-white focus:outline-none focus:ring-2 focus:ring-[#1D63D8]"
+          />
+
+          <div className="flex items-center gap-2 text-[12px] text-[#64748B]">
+            <span>Added on</span>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={e => setSelectedDate(e.target.value)}
+              className="px-2.5 py-1.5 text-[12px] border border-[#E2E8F0] rounded-[8px] bg-white text-[#0F172A]"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[13px] border-collapse">
+            <thead className="border-b border-[#E2E8F0] text-[12px] text-[#64748B] bg-[#F8FAFC]">
+              <tr>
+                <th className="py-2.5 px-4 font-semibold">Dealer</th>
+                <th className="py-2.5 px-4 font-semibold">District</th>
+                <th className="py-2.5 px-4 font-semibold">Phone</th>
+                <th className="py-2.5 px-4 font-semibold">Address</th>
+                <th className="py-2.5 px-4 font-semibold">Sales person</th>
+                <th className="py-2.5 px-4 font-semibold">Bookings</th>
+                <th className="py-2.5 px-4 font-semibold">Status</th>
+                <th className="py-2.5 px-4 w-8"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {paginated.map((d, idx) => {
+                const name = d['Customer Name'] || d.name || d.firmName || 'Unnamed dealer';
+                const region = d['State'] || d.region || d.state || '—';
+                const phone = d['Phone'] || d.phone || '';
+                const sp = d['Sales Person'] || d.assignedStaff || d.assignedTo || '—';
+                const bCount = scopedBookings.filter(b =>
+                  b.dealerId && String(b.dealerId) === String(d.id) &&
+                  (!selectedDate || String(b.bookingDate || b.bookedAt || '').startsWith(selectedDate))
+                ).length;
+                const isActive = String(d['Status'] || d.status || 'Active').toLowerCase() === 'active';
+                return (
+                  <tr key={d.id || idx} className="border-b border-[#E2E8F0] last:border-b-0 hover:bg-[#F8FAFC]">
+                    <td className="py-2.5 px-4">
+                      <div className="flex items-center gap-3">
+                        <span className="w-8 h-8 rounded-[8px] bg-blue-50 text-[#1D63D8] text-[11px] font-bold flex items-center justify-center shrink-0">
+                          {getInitials(name)}
+                        </span>
+                        <div>
+                          <div className="font-semibold text-[#0F172A]">{name}</div>
+                          <div className="text-[11px] text-[#64748B]">{region}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-4 text-[#0F172A]">{d['District'] || d.district || '—'}</td>
+                    <td className="py-2.5 px-4 text-[#0F172A]">
+                      {phone || '—'}
+                    </td>
+                    <td className="py-2.5 px-4 text-[#64748B] max-w-[200px] truncate">{d['Address'] || d.address || '—'}</td>
+                    <td className="py-2.5 px-4 text-[#0F172A]">{sp}</td>
+                    <td className="py-2.5 px-4 tabular-nums">
+                      {bCount > 0 ? (
+                        <span className="px-2 py-0.5 rounded-[6px] bg-blue-50 text-[#1D63D8] font-semibold text-[12px]">{bCount}</span>
+                      ) : (
+                        <span className="text-[#64748B]">0</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                        isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                        {isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-4 text-right text-[#64748B]">›</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!visible.length && <Placeholder>No dealers match these filters.</Placeholder>}
+        </div>
+
+        <div className="px-4 py-3 border-t border-[#E2E8F0] flex items-center justify-between text-[12px] text-[#64748B]">
+          <span className="tabular-nums">
+            Showing {visible.length === 0 ? 0 : (safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, visible.length)} of {visible.length}
+          </span>
+          <div className="flex items-center gap-1">
+            {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(p => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPage(p)}
+                className={`w-7 h-7 rounded-[6px] text-[12px] font-semibold tabular-nums ${
+                  safePage === p ? 'bg-[#152440] text-white' : 'border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+            {totalPages > 1 && (
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                className="px-2.5 h-7 rounded-[6px] border border-[#E2E8F0] bg-white text-[12px] font-semibold text-[#0F172A] disabled:opacity-40"
+              >
+                Next
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function SalesOrdersOverview({ currentUser, bookings = [], employees = [], onManage }) {

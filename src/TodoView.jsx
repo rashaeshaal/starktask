@@ -223,6 +223,7 @@ export default function TodoView({ currentUser, showPageTitle = true }) {
   };
 
   const handleClearCompleted = async () => {
+    
     const doneItems = todos.filter((t) => t.status === 'done');
     for (const item of doneItems) {
       await deleteTodo(item.id);

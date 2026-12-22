@@ -539,30 +539,18 @@ export default function CompanyDashboardView({
           </div>
         </div>
 
-        {/* Action shortcuts: Update Daily Order (Sales), My Schedule, Assign Task & Team Performance */}
+        {/* Action shortcuts: Assign Task & Team Performance */}
         <div className="flex items-center gap-2 flex-wrap">
           {(currentUser?.department || '').toLowerCase() === 'sales' && (
-            <button
-              type="button"
-              onClick={() => onNavigateToTab && onNavigateToTab('bookings')}
-              className="px-3.5 py-2 rounded-xl bg-[#087F8C] hover:bg-[#14283F] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
-            >
-              <Package className="w-3.5 h-3.5 text-emerald-300" />
-              <span>Update Daily Order</span>
-            </button>
+            <div className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-right">
+              <span className="block text-[10px] font-semibold text-slate-500">Monthly Target</span>
+              <span className="text-xs font-bold text-[#14283F] tabular-nums">
+                {Number(currentUser?.salesMonthlyTarget) > 0
+                  ? `${Number(currentUser.salesMonthlyTarget).toLocaleString('en-IN')} Doors`
+                  : 'Not assigned'}
+              </span>
+            </div>
           )}
-
-          {canAccess(currentUser, PAGES.MY_TASKS) && (
-            <button
-              type="button"
-              onClick={() => onNavigateToTab && onNavigateToTab('my_tasks')}
-              className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] hover:bg-[#F3F6FA] text-[#172B40] text-xs font-semibold flex items-center gap-1.5 transition bg-white cursor-pointer"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#087F8C]" />
-              <span>My Schedule</span>
-            </button>
-          )}
-
           {onOpenAssignModal && (
             <button
               type="button"

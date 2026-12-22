@@ -206,6 +206,7 @@ export default function DealersTab({
                   <th className="py-3 px-4">District</th>
                   <th className="py-3 px-4">Contact</th>
                   <th className="py-3 px-4">Type</th>
+                  <th className="py-3 px-4">Sales person</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
@@ -238,6 +239,7 @@ export default function DealersTab({
                         {address && <div className="text-[12px] text-[#64748B] max-w-[240px] truncate">{address}</div>}
                       </td>
                       <td className="py-2.5 px-4">{renderMuted(d['Type'] || 'Dealer')}</td>
+                      <td className="py-2.5 px-4">{renderMuted(d['Sales Person'] || d.assignedStaff || d.assignedTo)}</td>
                       <td className="py-2.5 px-4">
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-[8px] text-[12px] font-semibold ${

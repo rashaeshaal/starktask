@@ -194,16 +194,18 @@ export default function DealersDirectoryView({
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            setFormAssignedStaff(currentUser?.fullName || currentUser?.name || '');
-            setIsAddModalOpen(true);
-          }}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-semibold shadow-2xs transition shrink-0"
-        >
-          <Plus className="w-4 h-4 text-emerald-300" />
-          <span>Add New Dealer</span>
-        </button>
+        {!String(currentUser?.role || '').toLowerCase().includes('sales coordinator') && (
+          <button
+            onClick={() => {
+              setFormAssignedStaff(currentUser?.fullName || currentUser?.name || '');
+              setIsAddModalOpen(true);
+            }}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#14283F] hover:bg-[#1D3854] text-white text-xs font-semibold shadow-2xs transition shrink-0"
+          >
+            <Plus className="w-4 h-4 text-emerald-300" />
+            <span>Add New Dealer</span>
+          </button>
+        )}
       </div>
 
       {/* Toolbar: Search & Scope Filters */}

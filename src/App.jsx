@@ -976,16 +976,8 @@ export default function App() {
             {activeTab === 'my_tasks' && canAccess(activeEmployee, PAGES.MY_TASKS) && (
               <>
               <GMTaskOversightView
-                tasks={tasks.filter((t) => {
-                  const myIds = new Set(
-                    [activeEmployee?.id, activeEmployee?.uid, activeEmployee?.employeeId].filter(Boolean).map(String)
-                  );
-                  return (
-                    myIds.has(String(t.assigneeId || '')) ||
-                    myIds.has(String(t.assignedTo || '')) ||
-                    myIds.has(String(t.assignedToId || ''))
-                  );
-                })}
+                tasks={tasks}
+                currentUser={activeEmployee}
                 departments={departments}
                 employees={employees}
                 onOpenAssignModal={null}

@@ -15,12 +15,15 @@ function normalizeStatus(status) {
 
 export default function GMTaskOversightView({
   tasks = [],
+  currentUser = null,
   departments = [],
   employees = [],
   crossDeptOnly = false,
   onOpenAssignModal,
   onOpenCreateModal
 }) {
+  const [scheduleTab, setScheduleTab] = useState('all');
+  const [employeeFilter, setEmployeeFilter] = useState('all');
   const [viewMode, setViewMode] = useState('kanban');
   const [dateFilter, setDateFilter] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
   const [planMonth, setPlanMonth] = useState(() => new Date().toISOString().slice(0, 7));
@@ -30,12 +33,60 @@ export default function GMTaskOversightView({
   const [search, setSearch] = useState('');
   const [selectedTask, setSelectedTask] = useState(null);
 
-  const filteredTasks = useMemo(() => {
+  const myIds = useMemo(() => new Set(
+    [currentUser?.id, currentUser?.uid, currentUser?.employeeId].filter(Boolean).map(String)
+  ), [currentUser]);
+
+  const roleLower = String(currentUser?.role || currentUser?.designation || '').toLowerCase();
+  const isDirectorOps =
+    roleLower.includes('director operations') ||
+    roleLower.includes('executive director') ||
+    roleLower.includes('general manager');
+
+  const teamIds = useMemo(() => {
+    const ids = new Set();
+    employees.forEach(emp => {
+      const mgr = String(emp.reportingManagerId || emp.managerId || '');
+      if (mgr && myIds.has(mgr)) {
+        [emp.id, emp.uid, emp.employeeId].filter(Boolean).forEach(id => ids.add(String(id)));
+      }
+    });
+    return ids;
+  }, [employees, myIds]);
+
+  const tabTasks = useMemo(() => {
     return tasks.filter((t) => {
+      const assigneeIds = [
+        t.assigneeId,
+        t.assignedTo,
+        t.assignedToId,
+        ...(Array.isArray(t.assigneeIds) ? t.assigneeIds : [])
+      ].filter(Boolean).map(String);
+      const assignerIds = [t.assignedById, t.createdById, t.assignedBy].filter(Boolean).map(String);
+
+      const isMine = assigneeIds.some(id => myIds.has(id));
+      const isAssignedByMe = assignerIds.some(id => myIds.has(id));
+      const isTeam = assigneeIds.some(id => teamIds.has(id));
+
+      if (!isDirectorOps && !isMine && !isAssignedByMe && !isTeam) {
+        return false;
+      }
+      if (scheduleTab === 'mine') return isMine;
+      if (scheduleTab === 'assigned_by_me') return isAssignedByMe;
+      return true;
+    });
+  }, [tasks, myIds, teamIds, isDirectorOps, scheduleTab]);
+
+  const filteredTasks = useMemo(() => {
+    return tabTasks.filter((t) => {
       if (crossDeptOnly && !t.isCrossDepartment && !t.crossDepartment) return false;
       if (deptFilter !== 'all') {
         const tDept = String(t.departmentId || t.department || '').toLowerCase();
         if (tDept !== deptFilter.toLowerCase()) return false;
+      }
+      if (employeeFilter !== 'all') {
+        const tEmp = String(t.assignedToId || t.assigneeId || t.assignedTo || '');
+        if (tEmp !== employeeFilter) return false;
       }
       if (statusFilter !== 'all' && normalizeStatus(t.status) !== statusFilter) return false;
       if (priorityFilter !== 'all' && String(t.priority || '').toLowerCase() !== priorityFilter) return false;
@@ -51,7 +102,7 @@ export default function GMTaskOversightView({
       }
       return true;
     });
-  }, [tasks, crossDeptOnly, deptFilter, statusFilter, priorityFilter, search]);
+  }, [tabTasks, crossDeptOnly, deptFilter, employeeFilter, statusFilter, priorityFilter, dateFilter, search]);
 
   const columns = [
     { id: 'todo', label: 'To Do', color: 'border-slate-400' },
@@ -62,7 +113,27 @@ export default function GMTaskOversightView({
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-bold text-[#142444]">{viewMode === 'kanban' ? 'Schedule' : 'All Schedule'}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold text-[#142444]">{viewMode === 'kanban' ? 'Schedule' : 'All Schedule'}</h2>
+        <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'mine', label: 'My Schedule' },
+            { id: 'assigned_by_me', label: 'Assigned by Me' }
+          ].map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setScheduleTab(tab.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                scheduleTab === tab.id ? 'bg-[#14283F] text-white' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="flex flex-wrap gap-3">{[['All tasks', tasks.length], ['Due today', tasks.filter(t => (t.deadlineDate || t.dueDate || '').slice(0, 10) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })).length], ['Pending approval', tasks.filter(t => normalizeStatus(t.status) === 'review').length], ['Completed', tasks.filter(t => normalizeStatus(t.status) === 'done').length]].map(([label, count]) => <div key={label} className="min-w-24 rounded-xl border border-slate-200 bg-white px-4 py-3"><div className="text-xs text-slate-500">{label}</div><div className="text-xl font-bold">{count}</div></div>)}</div>
       {/* Toolbar */}
       <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
@@ -88,6 +159,21 @@ export default function GMTaskOversightView({
                 {d.name}
               </option>
             ))}
+          </select>
+          <select
+            value={employeeFilter}
+            onChange={(e) => setEmployeeFilter(e.target.value)}
+            className="px-3 py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#172B40] focus:outline-none"
+          >
+            <option value="all">All Employees</option>
+            {employees.map((emp) => {
+              const eid = emp.id || emp.uid || emp.employeeId;
+              return (
+                <option key={eid} value={eid}>
+                  {emp.fullName || emp.name}
+                </option>
+              );
+            })}
           </select>
           <select
             value={statusFilter}

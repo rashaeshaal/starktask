@@ -1,5 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { X, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ENTERPRISE_EMPLOYEE_DIRECTORY } from '../employeeDirectory';
+
+const SALES_TEAM_MEMBERS = ENTERPRISE_EMPLOYEE_DIRECTORY.filter(
+  e => String(e.department || e.departmentId || '').toLowerCase() === 'sales'
+);
 
 export function ModalShell({ open, onClose, title, subtitle, children, footer, maxWidth = 'max-w-lg' }) {
   const dialogRef = useRef(null);
@@ -172,6 +177,7 @@ export function ViewDealerModal({ dealer, onClose }) {
           <div><span className="text-[12px] text-[#64748B] block">Shop name</span><span className="font-semibold">{val(dealer['Shop Name'] || dealer.name)}</span></div>
           <div><span className="text-[12px] text-[#64748B] block">Customer type</span><span className="font-semibold">{val(dealer['Customer Type'] || dealer.region)}</span></div>
           <div><span className="text-[12px] text-[#64748B] block">Type</span><span className="font-semibold">{val(dealer['Type'] || 'Dealer')}</span></div>
+          <div><span className="text-[12px] text-[#64748B] block">Sales person</span><span className="font-semibold">{val(dealer['Sales Person'] || dealer.assignedStaff || dealer.assignedTo)}</span></div>
           <div><span className="text-[12px] text-[#64748B] block">Status</span><span className="font-semibold">{val(dealer['Status'] || dealer.status || 'Active')}</span></div>
           <div><span className="text-[12px] text-[#64748B] block">State</span><span className="font-semibold">{val(dealer['State'] || dealer.state || dealer.region)}</span></div>
           <div><span className="text-[12px] text-[#64748B] block">District</span><span className="font-semibold">{val(dealer['District'] || dealer.district)}</span></div>
@@ -232,6 +238,24 @@ export function EditDealerModal({ dealer, setDealer, onClose, onSubmit }) {
           <div>
             <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">District</label>
             <input type="text" value={dealer['District']} onChange={e => setDealer({ ...dealer, 'District': e.target.value })} className="w-full px-3 py-2 text-[14px] border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[#1D63D8]" />
+          </div>
+          <div>
+            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">Sales person</label>
+            <select
+              value={dealer['Sales Person'] || ''}
+              onChange={e => setDealer({ ...dealer, 'Sales Person': e.target.value, assignedStaff: e.target.value })}
+              className="w-full px-3 py-2 text-[14px] border border-[#E2E8F0] rounded-[8px] bg-white focus:outline-none focus:ring-2 focus:ring-[#1D63D8]"
+            >
+              <option value="">Select sales person</option>
+              {SALES_TEAM_MEMBERS.map(emp => {
+                const name = emp.fullName || emp.name;
+                return (
+                  <option key={emp.id || name} value={name}>
+                    {name} ({emp.role || emp.designation})
+                  </option>
+                );
+              })}
+            </select>
           </div>
         </form>
       )}
@@ -297,6 +321,24 @@ export function AddDealerModal({ open, onClose, newDealer, setNewDealer, onSubmi
         <div>
           <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">District</label>
           <input type="text" value={newDealer['District']} onChange={e => setNewDealer({ ...newDealer, 'District': e.target.value })} className="w-full px-3 py-2 text-[14px] border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:ring-2 focus:ring-[#1D63D8]" />
+        </div>
+        <div>
+          <label className="block text-[12px] font-semibold text-[#0F172A] mb-1">Sales person</label>
+          <select
+            value={newDealer['Sales Person'] || ''}
+            onChange={e => setNewDealer({ ...newDealer, 'Sales Person': e.target.value, assignedStaff: e.target.value })}
+            className="w-full px-3 py-2 text-[14px] border border-[#E2E8F0] rounded-[8px] bg-white focus:outline-none focus:ring-2 focus:ring-[#1D63D8]"
+          >
+            <option value="">Select sales person</option>
+            {SALES_TEAM_MEMBERS.map(emp => {
+              const name = emp.fullName || emp.name;
+              return (
+                <option key={emp.id || name} value={name}>
+                  {name} ({emp.role || emp.designation})
+                </option>
+              );
+            })}
+          </select>
         </div>
       </form>
     </ModalShell>

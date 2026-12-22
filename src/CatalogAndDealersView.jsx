@@ -177,6 +177,64 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
     }
   };
 
+  const handleImportHandlesExcel = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      let headerIdx = rawRows.findIndex(r =>
+        Array.isArray(r) && r.some(c => String(c).trim().toUpperCase() === 'HANDLE NAME')
+      );
+      if (headerIdx === -1) headerIdx = 0;
+      const headers = rawRows[headerIdx].map(h => String(h).trim().toUpperCase());
+      const nameCol = headers.indexOf('HANDLE NAME');
+      const codeCol = headers.indexOf('CODE');
+      const parsed = rawRows
+        .slice(headerIdx + 1)
+        .filter(r => Array.isArray(r) && (nameCol >= 0 ? String(r[nameCol] || '').trim() !== '' : r.some(c => String(c).trim() !== '')))
+        .map((r, idx) => ({
+          id: `imp_h_${Date.now()}_${idx}`,
+          code: codeCol >= 0 ? String(r[codeCol] || '').trim() : '',
+          name: nameCol >= 0 ? String(r[nameCol] || '').trim() : String(r[0] || '').trim(),
+          createdAt: new Date().toISOString()
+        }))
+        .filter(h => h.name);
+
+      if (parsed.length === 0) {
+        setImportMessage('No handle rows found in this file.');
+        return;
+      }
+
+      setHandlesList(prev => {
+        const existingNames = new Set(prev.map(h => (h.name || '').toLowerCase()));
+        const fresh = parsed.filter(h => !existingNames.has(h.name.toLowerCase()));
+        const next = [...prev, ...fresh];
+        localStorage.setItem('stark_door_handles', JSON.stringify(next));
+        return next;
+      });
+
+      for (const h of parsed) {
+        try {
+          await addDoc(collection(db, 'doorHandles'), {
+            name: h.name,
+            code: h.code,
+            createdAt: h.createdAt
+          });
+        } catch {
+          // saved locally
+        }
+      }
+      setImportMessage(`Imported ${parsed.length} handles successfully.`);
+    } catch (err) {
+      setImportMessage(`Import failed: ${err.message || 'Invalid file'}`);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const handleImportDealersExcel = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -444,13 +502,24 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
         <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-[14px] font-bold text-[#0F172A]">Door handles</h3>
-            <button
-              type="button"
-              onClick={() => setShowAddHandleModal(true)}
-              className="px-4 py-2 rounded-[8px] bg-[#152440] text-white text-[13px] font-semibold flex items-center gap-1.5 hover:bg-[#1D3854]"
-            >
-              <Plus className="w-4 h-4" /> Add handle
-            </button>
+            <div className="flex items-center gap-2">
+              <label className="px-4 py-2 rounded-[8px] bg-white border border-[#E2E8F0] text-[#0F172A] text-[13px] font-semibold flex items-center gap-1.5 hover:bg-slate-50 cursor-pointer">
+                <Upload className="w-4 h-4" /> Import Excel
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={handleImportHandlesExcel}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowAddHandleModal(true)}
+                className="px-4 py-2 rounded-[8px] bg-[#152440] text-white text-[13px] font-semibold flex items-center gap-1.5 hover:bg-[#1D3854]"
+              >
+                <Plus className="w-4 h-4" /> Add handle
+              </button>
+            </div>
           </div>
           <div className="border border-[#E2E8F0] rounded-[12px] overflow-x-auto">
             <table className="w-full text-left text-[14px] border-collapse">
@@ -537,7 +606,8 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
               'Customer Type': d['Customer Type'] || d.region || '',
               'Type': d['Type'] || 'Dealer',
               'State': d['State'] || d.state || d.region || '',
-              'District': d['District'] || d.district || ''
+              'District': d['District'] || d.district || '',
+              'Sales Person': d['Sales Person'] || d.assignedStaff || d.assignedTo || ''
             })
           }
           onActionDealer={(dealer, idx, action) => {
