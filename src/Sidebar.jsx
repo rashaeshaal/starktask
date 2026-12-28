@@ -16,6 +16,7 @@ import {
   isQualityControlUser,
   isTransportUser
 } from './permissions';
+import { isSuperAdminUser } from './components/SuperAdminView';
 import { canAccessSales } from './salesPermissions';
 
 /**
@@ -31,6 +32,7 @@ import { canAccessSales } from './salesPermissions';
  */
 export default function Sidebar({ 
   currentUser, 
+  hiddenPages = {},
   activeTab, 
   onTabChange, 
   employeeSubFilter, 
@@ -65,7 +67,6 @@ export default function Sidebar({
   const canSeeMyTasks = canAccess(currentUser, PAGES.MY_TASKS);
   const canSeeApprovals = canAccess(currentUser, PAGES.APPROVALS);
   const canSeeEscalations = canAccess(currentUser, PAGES.ESCALATIONS);
-  const canSeeTodos = canAccess(currentUser, PAGES.TODOS);
   const canSeeTeams = canAccess(currentUser, PAGES.TEAMS);
   const canSeeEmployees = canAccess(currentUser, PAGES.ORGANIZATION);
   const canSeeDealers = canAccess(currentUser, PAGES.DEALERS);
@@ -117,6 +118,7 @@ export default function Sidebar({
 
   return (
     <>
+      <style>{Object.keys(hiddenPages).filter(key => hiddenPages[key] === false && /^[a-z0-9_]+$/.test(key)).map(key => `[data-page="${key}"] { display: none !important; }`).join("\n")}</style>
       {/* Mobile Drawer Backdrop */}
       {isMobileOpen && (
         <div 
@@ -194,7 +196,7 @@ export default function Sidebar({
               <div className="space-y-0.5">
                 {canSeeDashboard && (
                   <button
-                    onClick={() => handleNavClick('dashboard')}
+                    data-page="dashboard" onClick={() => handleNavClick('dashboard')}
                     title={isCollapsed ? 'Dashboard' : ''}
                     className={navItemClass(activeTab === 'dashboard')}
                   >
@@ -218,7 +220,7 @@ export default function Sidebar({
             <div className="space-y-0.5">
               {canSeeMyTasks && (
                 <button
-                  onClick={() => handleNavClick('my_tasks')}
+                  data-page="my_tasks" onClick={() => handleNavClick('my_tasks')}
                   title={isCollapsed ? 'My Schedule' : ''}
                   className={navItemClass(activeTab === 'my_tasks')}
                 >
@@ -238,7 +240,7 @@ export default function Sidebar({
               )}
               {canAccess(currentUser, 'team_todo') && (
                 <button
-                  onClick={() => handleNavClick('team_todo')}
+                  data-page="team_todo" onClick={() => handleNavClick('team_todo')}
                   title={isCollapsed ? 'Team To-Do' : ''}
                   className={navItemClass(activeTab === 'team_todo')}
                 >
@@ -250,7 +252,7 @@ export default function Sidebar({
 
               {canSeeAllTasks && (
                 <button
-                  onClick={() => handleNavClick('all_tasks')}
+                  data-page="all_tasks" onClick={() => handleNavClick('all_tasks')}
                   title={isCollapsed ? 'Task Directory' : ''}
                   className={navItemClass(activeTab === 'all_tasks')}
                 >
@@ -262,7 +264,7 @@ export default function Sidebar({
 
               {canSeeApprovals && (
                 <button
-                  onClick={() => handleNavClick('approvals')}
+                  data-page="approvals" onClick={() => handleNavClick('approvals')}
                   title={isCollapsed ? 'Sign-Offs' : ''}
                   className={navItemClass(activeTab === 'approvals')}
                 >
@@ -282,7 +284,7 @@ export default function Sidebar({
               )}
 
                 <button
-                  onClick={() => handleNavClick('edit_requests')}
+                  data-page="edit_requests" onClick={() => handleNavClick('edit_requests')}
                   title={isCollapsed ? 'Edit Requests' : ''}
                   className={navItemClass(activeTab === 'edit_requests')}
                 >
@@ -293,7 +295,7 @@ export default function Sidebar({
 
               {canSeeEscalations && (
                 <button
-                  onClick={() => handleNavClick('escalations')}
+                  data-page="escalations" onClick={() => handleNavClick('escalations')}
                   title={isCollapsed ? 'Blockers' : ''}
                   className={navItemClass(activeTab === 'escalations')}
                 >
@@ -324,22 +326,31 @@ export default function Sidebar({
                 </p>
               )}
               <div className="space-y-0.5">
-                {canSeeMySales && <button onClick={() => handleNavClick('my_sales')} title={isCollapsed ? 'My Sales' : ''} className={navItemClass(activeTab === 'my_sales')}>
+                {canSeeMySales && <button data-page="my_sales" onClick={() => handleNavClick('my_sales')} title={isCollapsed ? 'My Sales' : ''} className={navItemClass(activeTab === 'my_sales')}>
                   {activePill(activeTab === 'my_sales')}
                   <ChartColumn className={`w-4 h-4 shrink-0 ${activeTab === 'my_sales' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
                   {!isCollapsed && <span>My Sales</span>}
                 </button>}
-                {canSeeReturns && <button onClick={() => handleNavClick('door_returns')} title={isCollapsed ? 'Door Returns' : ''} className={navItemClass(activeTab === 'door_returns')}>
+                {canSeeReturns && <button data-page="door_returns" onClick={() => handleNavClick('door_returns')} title={isCollapsed ? 'Door Returns' : ''} className={navItemClass(activeTab === 'door_returns')}>
                   {activePill(activeTab === 'door_returns')}<Package className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Door Returns</span>}
                 </button>}
-                {isCso && <button onClick={() => handleNavClick('sales_staff_targets')} title={isCollapsed ? 'Sales Staff Targets' : ''} className={navItemClass(activeTab === 'sales_staff_targets')}>
+                {['cso', 'chief sales officer', 'general manager', 'gm', 'managing director', 'md', 'admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && <button data-page="asm_settings" onClick={() => handleNavClick('asm_settings')} title={isCollapsed ? 'ASM Settings' : ''} className={navItemClass(activeTab === 'asm_settings')}>
+                  {activePill(activeTab === 'asm_settings')}<ClipboardCheck className="w-4 h-4 shrink-0" />{!isCollapsed && <span>ASM Settings</span>}
+                </button>}
+                {(isCso || ['asm', 'ssm', 'asst sales manager', 'assistant sales manager', 'area sales manager'].includes(String(currentUser?.role || '').trim().toLowerCase())) && <button data-page="sales_staff_targets" onClick={() => handleNavClick('sales_staff_targets')} title={isCollapsed ? 'Sales Staff Targets' : ''} className={navItemClass(activeTab === 'sales_staff_targets')}>
                   {activePill(activeTab === 'sales_staff_targets')}
                   <ChartColumn className={`w-4 h-4 shrink-0 ${activeTab === 'sales_staff_targets' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
                   {!isCollapsed && <span>Sales Staff Targets</span>}
                 </button>}
+                {['asm', 'asst sales manager', 'assistant sales manager', 'area sales manager'].includes(String(currentUser?.role || '').trim().toLowerCase()) && <button data-page="asm_coordinators" onClick={() => handleNavClick('asm_coordinators')} title={isCollapsed ? 'Coordinator Follow-up' : ''} className={navItemClass(activeTab === 'asm_coordinators')}>
+                  {activePill(activeTab === 'asm_coordinators')}<Users className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Coordinator Follow-up</span>}
+                </button>}
+                {['asm', 'asst sales manager', 'assistant sales manager', 'area sales manager'].includes(String(currentUser?.role || '').trim().toLowerCase()) && <button data-page="asm_weekly_calls" onClick={() => handleNavClick('asm_weekly_calls')} title={isCollapsed ? 'Weekly Dealer Calls' : ''} className={navItemClass(activeTab === 'asm_weekly_calls')}>
+                  {activePill(activeTab === 'asm_weekly_calls')}<Users className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Weekly Dealer Calls</span>}
+                </button>}
                 {canSeeDealers && (
                   <button
-                    onClick={() => handleNavClick('dealers')}
+                    data-page="dealers" onClick={() => handleNavClick('dealers')}
                     title={isCollapsed ? 'Dealers' : ''}
                     className={navItemClass(activeTab === 'dealers')}
                   >
@@ -351,7 +362,7 @@ export default function Sidebar({
 
                 {canSeeBookings && (
                   <button
-                    onClick={() => handleNavClick('bookings')}
+                    data-page="bookings" onClick={() => handleNavClick('bookings')}
                     title={isCollapsed ? (accountsUser || qualityControlUser || transportUser ? 'Orders' : 'Door Orders') : ''}
                     className={navItemClass(activeTab === 'bookings')}
                   >
@@ -376,7 +387,7 @@ export default function Sidebar({
                 {canSeeEmployees && (
                   <>
                   <button
-                    onClick={() => handleNavClick('organization')}
+                    data-page="organization" onClick={() => handleNavClick('organization')}
                     title={isCollapsed ? 'Employees' : ''}
                     className={navItemClass(activeTab === 'organization')}
                   >
@@ -385,7 +396,7 @@ export default function Sidebar({
                     {!isCollapsed && <span>Employees</span>}
                   </button>
                   <button
-                    onClick={() => handleNavClick('order_routing')}
+                    data-page="order_routing" onClick={() => handleNavClick('order_routing')}
                     title={isCollapsed ? 'Order Chain Routing' : ''}
                     className={navItemClass(activeTab === 'order_routing')}
                   >
@@ -394,7 +405,7 @@ export default function Sidebar({
                     {!isCollapsed && <span>Order Chain Routing</span>}
                   </button>
                   <button
-                    onClick={() => handleNavClick('catalog_dealers')}
+                    data-page="catalog_dealers" onClick={() => handleNavClick('catalog_dealers')}
                     title={isCollapsed ? 'Doors & Dealers' : ''}
                     className={navItemClass(activeTab === 'catalog_dealers')}
                   >
@@ -408,12 +419,144 @@ export default function Sidebar({
             </div>
           )}
 
-          {String(currentUser?.role || '').trim().toLowerCase() === 'leads coordinator' && <div className="space-y-0.5"><button onClick={() => handleNavClick('lead_followups')} title={isCollapsed ? 'Lead Follow-ups' : ''} className={navItemClass(activeTab === 'lead_followups')}>{activePill(activeTab === 'lead_followups')}<Users className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Lead Follow-ups</span>}</button></div>}
-          <div className="space-y-0.5"><button onClick={() => handleNavClick('daily_report')} title={isCollapsed ? 'Daily Report' : ''} className={navItemClass(activeTab === 'daily_report')}>{activePill(activeTab === 'daily_report')}<FileCheck className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Daily Report</span>}</button></div>
+          {String(currentUser?.role || '').trim().toLowerCase() === 'leads coordinator' && <div className="space-y-0.5"><button data-page="lead_followups" onClick={() => handleNavClick('lead_followups')} title={isCollapsed ? 'Lead Follow-ups' : ''} className={navItemClass(activeTab === 'lead_followups')}>{activePill(activeTab === 'lead_followups')}<Users className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Lead Follow-ups</span>}</button></div>}
+          {String(currentUser?.role || '').trim().toLowerCase().includes('sales coordinator') && (
+            <div className="space-y-0.5">
+              <button
+                data-page="dealer_calls" onClick={() => handleNavClick('dealer_calls')}
+                title={isCollapsed ? 'Dealer Calls' : ''}
+                className={navItemClass(activeTab === 'dealer_calls')}
+              >
+                {activePill(activeTab === 'dealer_calls')}
+                <Users className={`w-4 h-4 shrink-0 ${activeTab === 'dealer_calls' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>Dealer Calls</span>}
+              </button>
+              <button
+                data-page="sc_targets" onClick={() => handleNavClick('sc_targets')}
+                title={isCollapsed ? 'Dealer Targets' : ''}
+                className={navItemClass(activeTab === 'sc_targets')}
+              >
+                {activePill(activeTab === 'sc_targets')}
+                <ChartColumn className={`w-4 h-4 shrink-0 ${activeTab === 'sc_targets' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>Dealer Targets</span>}
+              </button>
+              <button
+                data-page="sc_evening_report" onClick={() => handleNavClick('sc_evening_report')}
+                title={isCollapsed ? 'Evening Report' : ''}
+                className={navItemClass(activeTab === 'sc_evening_report')}
+              >
+                {activePill(activeTab === 'sc_evening_report')}
+                <FileCheck className={`w-4 h-4 shrink-0 ${activeTab === 'sc_evening_report' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>Evening Report</span>}
+              </button>
+            </div>
+          )}
+          {['asm', 'asst sales manager', 'area sales manager', 'ssm', 'cso', 'chief sales officer', 'admin'].some((r) => String(currentUser?.role || '').trim().toLowerCase().includes(r)) && (
+            <div className="space-y-0.5">
+              <button
+                data-page="asm_followup" onClick={() => handleNavClick('asm_followup')}
+                title={isCollapsed ? 'ASM Follow-up' : ''}
+                className={navItemClass(activeTab === 'asm_followup')}
+              >
+                {activePill(activeTab === 'asm_followup')}
+                <Users className={`w-4 h-4 shrink-0 ${activeTab === 'asm_followup' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>ASM Follow-up</span>}
+              </button>
+              <button
+                data-page="asm_weekly_calls" onClick={() => handleNavClick('asm_weekly_calls')}
+                title={isCollapsed ? 'Weekly Calls' : ''}
+                className={navItemClass(activeTab === 'asm_weekly_calls')}
+              >
+                {activePill(activeTab === 'asm_weekly_calls')}
+                <ClipboardCheck className={`w-4 h-4 shrink-0 ${activeTab === 'asm_weekly_calls' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>Weekly Calls</span>}
+              </button>
+              <button
+                data-page="asm_new_dealers" onClick={() => handleNavClick('asm_new_dealers')}
+                title={isCollapsed ? 'New Dealers' : ''}
+                className={navItemClass(activeTab === 'asm_new_dealers')}
+              >
+                {activePill(activeTab === 'asm_new_dealers')}
+                <Briefcase className={`w-4 h-4 shrink-0 ${activeTab === 'asm_new_dealers' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>New Dealers</span>}
+              </button>
+              <button
+                data-page="asm_notices_reports" onClick={() => handleNavClick('asm_notices_reports')}
+                title={isCollapsed ? 'Notices & SSM' : ''}
+                className={navItemClass(activeTab === 'asm_notices_reports')}
+              >
+                {activePill(activeTab === 'asm_notices_reports')}
+                <FileCheck className={`w-4 h-4 shrink-0 ${activeTab === 'asm_notices_reports' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>Notices & SSM</span>}
+              </button>
+            </div>
+          )}
+          {['ssm', 'state sales manager', 'cso', 'chief sales officer', 'admin'].some((r) => String(currentUser?.role || '').trim().toLowerCase().includes(r)) && (
+            <div className="space-y-0.5">
+              <button
+                data-page="ssm_showrooms" onClick={() => handleNavClick('ssm_showrooms')}
+                title={isCollapsed ? 'SSM Showrooms' : ''}
+                className={navItemClass(activeTab === 'ssm_showrooms')}
+              >
+                {activePill(activeTab === 'ssm_showrooms')}
+                <Briefcase className={`w-4 h-4 shrink-0 ${activeTab === 'ssm_showrooms' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>SSM Showrooms</span>}
+              </button>
+              <button
+                data-page="ssm_visits" onClick={() => handleNavClick('ssm_visits')}
+                title={isCollapsed ? 'Dealer Visits' : ''}
+                className={navItemClass(activeTab === 'ssm_visits')}
+              >
+                {activePill(activeTab === 'ssm_visits')}
+                <ClipboardCheck className={`w-4 h-4 shrink-0 ${activeTab === 'ssm_visits' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>Dealer Visits</span>}
+              </button>
+              <button
+                data-page="ssm_materials_needs" onClick={() => handleNavClick('ssm_materials_needs')}
+                title={isCollapsed ? 'Materials & Needs' : ''}
+                className={navItemClass(activeTab === 'ssm_materials_needs')}
+              >
+                {activePill(activeTab === 'ssm_materials_needs')}
+                <Package className={`w-4 h-4 shrink-0 ${activeTab === 'ssm_materials_needs' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>Materials & Needs</span>}
+              </button>
+              <button
+                data-page="ssm_reports_expenses" onClick={() => handleNavClick('ssm_reports_expenses')}
+                title={isCollapsed ? 'SSM Reports' : ''}
+                className={navItemClass(activeTab === 'ssm_reports_expenses')}
+              >
+                {activePill(activeTab === 'ssm_reports_expenses')}
+                <FileCheck className={`w-4 h-4 shrink-0 ${activeTab === 'ssm_reports_expenses' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>SSM Reports</span>}
+              </button>
+            </div>
+          )}
+          {isSuperAdminUser(currentUser) && (
+            <div className="space-y-0.5">
+              <button data-page="super_admin" onClick={() => handleNavClick('super_admin')} title={isCollapsed ? 'Super Admin' : ''} className={navItemClass(activeTab === 'super_admin')}>
+                {activePill(activeTab === 'super_admin')}
+                <ShieldAlert className={`w-4 h-4 shrink-0 ${activeTab === 'super_admin' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>Super Admin</span>}
+              </button>
+            </div>
+          )}
+          <div className="space-y-0.5">
+            <button data-page="staff_messages" onClick={() => handleNavClick('staff_messages')} title={isCollapsed ? 'Staff Messages' : ''} className={navItemClass(activeTab === 'staff_messages')}>
+              {activePill(activeTab === 'staff_messages')}
+              <Users className={`w-4 h-4 shrink-0 ${activeTab === 'staff_messages' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+              {!isCollapsed && <span>Staff Messages</span>}
+            </button>
+            <button data-page="staff_self_service" onClick={() => handleNavClick('staff_self_service')} title={isCollapsed ? 'My Portal' : ''} className={navItemClass(activeTab === 'staff_self_service')}>
+              {activePill(activeTab === 'staff_self_service')}
+              <ContactRound className={`w-4 h-4 shrink-0 ${activeTab === 'staff_self_service' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+              {!isCollapsed && <span>My Portal</span>}
+            </button>
+          </div>
+          <div className="space-y-0.5"><button data-page="daily_report" onClick={() => handleNavClick('daily_report')} title={isCollapsed ? 'Daily Report' : ''} className={navItemClass(activeTab === 'daily_report')}>{activePill(activeTab === 'daily_report')}<FileCheck className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Daily Report</span>}</button></div>
           {(qualityControlUser || transportUser || accountsUser) && (
             <div className="space-y-0.5">
               <button
-                onClick={() => handleNavClick('route_reports')}
+                data-page="route_reports" onClick={() => handleNavClick('route_reports')}
                 title={isCollapsed ? 'Route Reports' : ''}
                 className={navItemClass(activeTab === 'route_reports')}
               >
@@ -433,7 +576,7 @@ export default function Sidebar({
               )}
               <div className="space-y-0.5">
                 <button
-                  onClick={() => handleNavClick('reports')}
+                  data-page="reports" onClick={() => handleNavClick('reports')}
                   title={isCollapsed ? 'Reports' : ''}
                   className={navItemClass(activeTab === 'reports')}
                 >

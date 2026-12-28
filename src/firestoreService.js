@@ -237,7 +237,7 @@ export function subscribeToTeamMembers(callback, user) {
  * Filters strictly by role scope (company, department, downline, self).
  * For downline/in-queries, chunks at 30 to comply with Firestore 'in' limits.
  */
-export function subscribeToTasks(currentUser, callback, allEmployees = []) {
+export function subscribeToTasks(currentUser, callback, allEmployees = [], onError = () => {}) {
   if (!currentUser) return () => {};
 
   const configuredScope = getScope(currentUser);
@@ -259,7 +259,7 @@ export function subscribeToTasks(currentUser, callback, allEmployees = []) {
         const list = [];
         fallbackSnap.forEach(d => list.push({ id: d.id, ...d.data() }));
         callback(list);
-      });
+      }, onError);
     });
   }
 
@@ -285,7 +285,7 @@ export function subscribeToTasks(currentUser, callback, allEmployees = []) {
         const list = [];
         altSnap.forEach(d => list.push({ id: d.id, ...d.data() }));
         callback(list);
-      });
+      }, onError);
     });
   }
 
@@ -352,6 +352,7 @@ export function subscribeToTasks(currentUser, callback, allEmployees = []) {
           emitAggregated();
         }, (err) => {
           console.error(`Downline task chunk ${idx} error:`, err);
+          onError(err);
         })
       );
     });
@@ -368,6 +369,7 @@ export function subscribeToTasks(currentUser, callback, allEmployees = []) {
           emitAggregated();
         }, (err) => {
           console.warn('Downline assignedById error:', err);
+          onError(err);
         })
       );
     }
@@ -402,6 +404,7 @@ export function subscribeToTasks(currentUser, callback, allEmployees = []) {
         emitSelfTasks();
       }, (err) => {
         console.warn('assignedToId query error, falling back:', err);
+        onError(err);
       })
     );
   }
@@ -416,6 +419,7 @@ export function subscribeToTasks(currentUser, callback, allEmployees = []) {
         emitSelfTasks();
       }, (err) => {
         console.warn('assignedDriverId query error:', err);
+        onError(err);
       })
     );
   }
@@ -430,6 +434,7 @@ export function subscribeToTasks(currentUser, callback, allEmployees = []) {
         emitSelfTasks();
       }, (err) => {
         console.warn('assigneeIds query error:', err);
+        onError(err);
       })
     );
   }
@@ -444,6 +449,7 @@ export function subscribeToTasks(currentUser, callback, allEmployees = []) {
         emitSelfTasks();
       }, (err) => {
         console.warn('assignedById query error:', err);
+        onError(err);
       })
     );
   }
@@ -610,7 +616,7 @@ export async function createFirestoreTask(taskData, creator) {
 /**
  * Updates an existing task with audit logging (or creates it if taskId is missing)
  */
-export async function updateFirestoreTask(taskId, updateData, user) {
+export async function updateFirestoreTask(taskId, updateData, user, options = {}) {
   if (!taskId) {
     return createFirestoreTask(updateData, user);
   }
@@ -622,7 +628,7 @@ export async function updateFirestoreTask(taskId, updateData, user) {
 
   // Check 11:59 PM daily lock on existing task date
   const targetDate = existingData.taskDate || existingData.date || existingData.deadlineDate || updateData.taskDate || updateData.date;
-  if (isDailyWorkLogLocked(targetDate)) {
+  if ((!options.scheduleStatusUpdate || existingData.isWorkLog || existingData.selfLogged) && isDailyWorkLogLocked(targetDate)) {
     throw new Error("Today's work log is locked. Entries can no longer be modified.");
   }
 
@@ -801,7 +807,7 @@ export async function updateFirestoreTask(taskId, updateData, user) {
 /**
  * Deletes a task from Firestore with strict 11:59 PM daily lock validation and audit logging
  */
-export async function deleteFirestoreTask(taskId, user) {
+export async function deleteFirestoreTask(taskId, user, options = {}) {
   if (!taskId) throw new Error('Task ID is required for deletion');
 
   const taskRef = doc(db, TASKS_COL, taskId);
@@ -815,7 +821,7 @@ export async function deleteFirestoreTask(taskId, user) {
   const targetDate = existingData.taskDate || existingData.date || existingData.deadlineDate;
 
   // Strict 11:59 PM daily lock check
-  if (isDailyWorkLogLocked(targetDate)) {
+  if ((!options.personalSchedule || existingData.isWorkLog || existingData.selfLogged) && isDailyWorkLogLocked(targetDate)) {
     throw new Error("Today's work log is locked. Entries can no longer be modified.");
   }
 

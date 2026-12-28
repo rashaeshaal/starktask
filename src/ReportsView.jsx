@@ -378,6 +378,7 @@ export default function ReportsView({ tasks = [], employees = [], currentUser })
             ))}
           </div>
 
+          {userRole !== 'operations head' && (
           <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
             <div className="p-4 border-b border-[#E2E8F0]">
               <h2 className="text-sm font-bold text-[#172B40]">
@@ -431,6 +432,7 @@ export default function ReportsView({ tasks = [], employees = [], currentUser })
               </table>
             </div>
           </div>
+          )}
 
           {reportingLevel >= 3 && (
             <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-2xs space-y-4">

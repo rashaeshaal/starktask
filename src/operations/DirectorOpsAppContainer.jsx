@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { addDoc, updateDoc, doc, collection, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
+import SuperAdminView, { isSuperAdminUser } from '../components/SuperAdminView';
 import DirectorOpsShell from './DirectorOpsShell';
 import {
   DOODailyOperationsReportView,
@@ -20,7 +21,7 @@ import DailySalesStaffProgressView from './DailySalesStaffProgressView';
 import ApprovalsInbox from './ApprovalsInbox';
 import SupervisorApprovalModal from '../SupervisorApprovalModal';
 import { canApproveTask } from '../permissions';
-import { updateFirestoreTask } from '../firestoreService';
+import { deleteFirestoreTask, updateFirestoreTask } from '../firestoreService';
 import LiveOperationsDashboard from './LiveOperationsDashboard';
 import DailyDepartmentReport from '../components/DailyDepartmentReport';
 import TaskAssignmentModal from '../TaskAssignmentModal';
@@ -32,9 +33,11 @@ import { useHierarchyReports } from './useHierarchyReports';
 export default function DirectorOpsAppContainer({
   currentUser,
   tasks = [],
+  scheduleLoadState = 'ready',
   employees = [],
   departments = [],
   dealerBookings = [],
+  dealers = [],
   teams = [],
   teamMembers = [],
   onSignOut,
@@ -52,6 +55,7 @@ export default function DirectorOpsAppContainer({
   const [approvalTask, setApprovalTask] = useState(null);
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
   const [createTaskPreset, setCreateTaskPreset] = useState(null);
+  const [editingSchedule, setEditingSchedule] = useState(null);
   const pendingApprovals = useMemo(() => tasks.filter(t => ['pending review', 'pending sign-off', 'completed'].includes(String(t.status || '').toLowerCase()) && t.approvalStatus !== 'approved' && canApproveTask(currentUser, t, employees)), [tasks, currentUser, employees]);
 
   useEffect(() => {
@@ -122,6 +126,7 @@ export default function DirectorOpsAppContainer({
       onDateChange={setSelectedDate}
       badges={badges}
     >
+      {activePage === 'doo_super_admin' && isSuperAdminUser(currentUser) && <SuperAdminView currentUser={currentUser} employees={employees} dealers={dealers} bookings={dealerBookings} />}
       {activePage === 'doo_dashboard' && (
         <LiveOperationsDashboard
           selectedDate={selectedDate}
@@ -182,20 +187,16 @@ export default function DirectorOpsAppContainer({
 
       {activePage === 'doo_tasks' && (
         <GMTaskOversightView
-          tasks={tasks.filter((t) => {
-            const myIds = new Set(
-              [currentUser?.id, currentUser?.uid, currentUser?.employeeId].filter(Boolean).map(String)
-            );
-            return (
-              myIds.has(String(t.assigneeId || '')) ||
-              myIds.has(String(t.assignedTo || '')) ||
-              myIds.has(String(t.assignedToId || ''))
-            );
-          })}
+          tasks={tasks}
+          currentUser={currentUser}
+          loadState={scheduleLoadState}
+          onUpdateStatus={(task, status) => updateFirestoreTask(task.id, { status: ({ todo: 'Pending', in_progress: 'In Progress', review: 'Review', done: 'Completed' })[status] }, currentUser, { scheduleStatusUpdate: true })}
+          onEditSchedule={(task) => { setEditingSchedule(task); setIsCreateTaskOpen(true); }}
+          onDeleteSchedule={(task) => deleteFirestoreTask(task.id, currentUser, { personalSchedule: true })}
           departments={departments}
           employees={employees}
-          onOpenAssignModal={() => setActivePage('doo_assign_task')}
           onOpenCreateModal={(preset) => {
+            setEditingSchedule(null);
             setCreateTaskPreset(preset || null);
             setIsCreateTaskOpen(true);
           }}
@@ -207,11 +208,18 @@ export default function DirectorOpsAppContainer({
         isOpen={isCreateTaskOpen}
         currentUser={currentUser}
         initialPreset={createTaskPreset}
+        initialTask={editingSchedule}
         onClose={() => {
           setIsCreateTaskOpen(false);
           setCreateTaskPreset(null);
+          setEditingSchedule(null);
         }}
-        onSave={onCreateTask}
+        onSave={(task) => {
+          if (editingSchedule) return updateFirestoreTask(editingSchedule.id, task, currentUser, { scheduleStatusUpdate: true });
+          const id = currentUser?.id || currentUser?.uid || currentUser?.employeeId;
+          const name = currentUser?.fullName || currentUser?.name || '';
+          return onCreateTask({ ...task, assignedToId: id, assignedTo: id, assigneeIds: [id], assignedToName: name, assigneeName: name });
+        }}
       />
 
       {activePage === 'doo_todo' && <TodoView currentUser={currentUser} showPageTitle={false} />}

@@ -9,7 +9,7 @@ import { COMPANY_DEPARTMENTS, ORG_TREE, getRoleLevel, getParentRole } from './or
 import { can, PERMISSIONS, isCompanyHead, COMPANY_HEAD_ROLES } from './permissions';
 import { writeAuditLog } from './firestoreService';
 import { useDepartments } from './useDepartments';
-import { doc, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, query, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 
 export default function EditEmployeeModal({ 
@@ -33,6 +33,7 @@ export default function EditEmployeeModal({
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [department, setDepartment] = useState('');
+  const [salesState, setSalesState] = useState('');
   const [designation, setDesignation] = useState('');
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('active');
@@ -55,6 +56,7 @@ export default function EditEmployeeModal({
       setEmail(employee.email || '');
       setPhone(employee.phone || '');
       setDepartment(employee.department || employee.departmentId || 'operations');
+      setSalesState(employee.state || '');
       setDesignation(employee.designation || employee.role || '');
       setRole(employee.role || employee.designation || '');
       setStatus(employee.status || employee.employmentStatus || 'active');
@@ -124,13 +126,16 @@ export default function EditEmployeeModal({
       fullName: fullName.trim(),
       name: fullName.trim(),
       employeeId: employeeId.trim(),
+      email: email.trim(),
       phone: phone.trim(),
+      state: salesState.trim(),
       department: department,
       departmentId: department,
       designation: designation,
       role: role.trim() || designation,
       reportsTo: reportsTo || null,
       reportingManagerId: reportsTo || null,
+      reportingManagerName: existingUsers.find(u => String(u.id || u.employeeId) === String(reportsTo))?.fullName || null,
       canAssignTask: canAssignTask,
       status: status,
       employmentStatus: status
@@ -138,7 +143,13 @@ export default function EditEmployeeModal({
 
     try {
       // 1. Update in Firestore
-      await updateDoc(doc(db, 'users', employee.id), updatedData);
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'employees', employee.id), updatedData, { merge: true });
+      if (employee.email) {
+        const matchingUsers = await getDocs(query(collection(db, 'users'), where('email', '==', employee.email)));
+        matchingUsers.forEach(user => batch.set(user.ref, updatedData, { merge: true }));
+      }
+      await batch.commit();
 
       // 2. If status changed, call setEmployeeStatus to also toggle Auth disabled flag
       if (status !== (employee.status || employee.employmentStatus)) {
@@ -352,6 +363,13 @@ export default function EditEmployeeModal({
               />
             </div>
           </div>
+
+          {String(department).toLowerCase() === 'sales' && (
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1" htmlFor="employee-sales-state">Sales state</label>
+              <input id="employee-sales-state" type="text" value={salesState} onChange={(e) => setSalesState(e.target.value)} placeholder="Enter the assigned state" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#14283F]" />
+            </div>
+          )}
 
           {/* Reports To */}
           <div>

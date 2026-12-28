@@ -1,37 +1,77 @@
-import React, { useState, useMemo } from 'react';
+﻿import React, { useState, useMemo } from 'react';
 import {
   Kanban, Table2, List, Calendar as CalendarIcon, Search, X, PlusCircle
 } from 'lucide-react';
 import { PriorityBadge } from '../components/ui/EnterpriseUI';
+import { getTodayDateString } from '../dateUtils';
 
 function normalizeStatus(status) {
   const s = String(status || '').toLowerCase();
   if (s === 'done' || s === 'completed' || s === 'approved') return 'done';
   if (['review', 'awaiting_review', 'pending review', 'pending_review', 'pending approval'].includes(s)) return 'review';
   if (s === 'in_progress' || s === 'in progress' || s === 'doing') return 'in_progress';
-  if (s === 'blocked' || s === 'returned') return 'blocked';
+  if (s === 'blocked' || s === 'returned') return 'todo';
   return 'todo';
+}
+
+const statusStyles = {
+  todo: { label: 'To Do', badge: 'bg-slate-100 text-slate-700', card: 'bg-slate-50 border-slate-200' },
+  in_progress: { label: 'In Progress', badge: 'bg-emerald-100 text-emerald-800', card: 'bg-emerald-50 border-emerald-200' },
+  review: { label: 'Review', badge: 'bg-amber-100 text-amber-800', card: 'bg-amber-50 border-amber-200' },
+  done: { label: 'Done', badge: 'bg-sky-100 text-sky-800', card: 'bg-sky-50 border-sky-200' }
+};
+
+function StatusBadge({ status }) {
+  const style = statusStyles[normalizeStatus(status)];
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${style.badge}`}>{style.label}</span>;
+}
+
+function scheduleDate(task) {
+  const value = task.deadlineDate || task.dueDate || task.startDate || task.taskDate || task.date || task.createdAt;
+  return value?.toDate ? getTodayDateString(value.toDate()) : String(value || '').slice(0, 10);
+}
+
+function dueDate(task) {
+  const value = task.deadlineDate || task.dueDate;
+  return value?.toDate ? getTodayDateString(value.toDate()) : String(value || '').slice(0, 10);
+}
+
+function formatScheduleDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'No date';
+  const [year, month, day] = value.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 export default function GMTaskOversightView({
   tasks = [],
+  loadState = 'ready',
   currentUser = null,
   departments = [],
   employees = [],
   crossDeptOnly = false,
   onOpenAssignModal,
-  onOpenCreateModal
+  onOpenCreateModal,
+  onUpdateStatus,
+  onEditSchedule,
+  onDeleteSchedule
 }) {
   const [scheduleTab, setScheduleTab] = useState('all');
   const [employeeFilter, setEmployeeFilter] = useState('all');
   const [viewMode, setViewMode] = useState('kanban');
-  const [dateFilter, setDateFilter] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
-  const [planMonth, setPlanMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [dateFilter, setDateFilter] = useState(getTodayDateString);
+  const [planMonth, setPlanMonth] = useState(() => getTodayDateString().slice(0, 7));
   const [deptFilter, setDeptFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [selectedTask, setSelectedTask] = useState(null);
+  const [draggedTask, setDraggedTask] = useState(null);
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [statusError, setStatusError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [summaryFilter, setSummaryFilter] = useState('all');
+  const today = getTodayDateString();
+  const isOverdue = task => Boolean(dueDate(task) && dueDate(task) < today && normalizeStatus(task.status) !== 'done');
 
   const myIds = useMemo(() => new Set(
     [currentUser?.id, currentUser?.uid, currentUser?.employeeId].filter(Boolean).map(String)
@@ -68,11 +108,9 @@ export default function GMTaskOversightView({
       const isAssignedByMe = assignerIds.some(id => myIds.has(id));
       const isTeam = assigneeIds.some(id => teamIds.has(id));
 
-      if (!isDirectorOps && !isMine && !isAssignedByMe && !isTeam) {
+      if (!isMine && !(assigneeIds.length === 0 && isAssignedByMe)) {
         return false;
       }
-      if (scheduleTab === 'mine') return isMine;
-      if (scheduleTab === 'assigned_by_me') return isAssignedByMe;
       return true;
     });
   }, [tasks, myIds, teamIds, isDirectorOps, scheduleTab]);
@@ -89,10 +127,15 @@ export default function GMTaskOversightView({
         if (tEmp !== employeeFilter) return false;
       }
       if (statusFilter !== 'all' && normalizeStatus(t.status) !== statusFilter) return false;
+      if (summaryFilter === 'today' && dueDate(t) !== today) return false;
+      if (summaryFilter === 'overdue' && !isOverdue(t)) return false;
+      if (summaryFilter === 'completed' && normalizeStatus(t.status) !== 'done') return false;
       if (priorityFilter !== 'all' && String(t.priority || '').toLowerCase() !== priorityFilter) return false;
       if (dateFilter) {
-        const dVal = t.deadlineDate || t.dueDate || t.taskDate || t.date || t.createdAt;
-        const dStr = dVal?.toDate ? dVal.toDate().toISOString().slice(0, 10) : String(dVal || '').slice(0, 10);
+        const dVal = t.deadlineDate || t.dueDate || t.startDate || t.taskDate || t.date || t.createdAt;
+        const dStr = dVal?.toDate
+          ? dVal.toDate().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+          : String(dVal || '').slice(0, 10);
         if (dStr !== dateFilter) return false;
       }
       if (search.trim()) {
@@ -102,95 +145,83 @@ export default function GMTaskOversightView({
       }
       return true;
     });
-  }, [tabTasks, crossDeptOnly, deptFilter, employeeFilter, statusFilter, priorityFilter, dateFilter, search]);
+  }, [tabTasks, crossDeptOnly, deptFilter, employeeFilter, statusFilter, priorityFilter, dateFilter, search, summaryFilter, today]);
 
   const columns = [
     { id: 'todo', label: 'To Do', color: 'border-slate-400' },
     { id: 'in_progress', label: 'In Progress', color: 'border-emerald-500' },
-    { id: 'review', label: 'Pending Approval', color: 'border-amber-500' },
+    { id: 'review', label: 'Review', color: 'border-amber-400' },
     { id: 'done', label: 'Done', color: 'border-sky-500' }
   ];
 
+  const moveTask = async (task, status) => {
+    if (!onUpdateStatus || savingStatus || normalizeStatus(task.status) === status) return;
+    setStatusError('');
+    setSavingStatus(true);
+    try {
+      await onUpdateStatus(task, status);
+      setSelectedTask(current => current?.id === task.id ? { ...current, status } : current);
+    } catch (error) {
+      setStatusError(error?.message || 'Could not update the schedule status. Please try again.');
+    } finally {
+      setSavingStatus(false);
+    }
+  };
+
+  const canManageSchedule = task => task && !task.isWorkLog && !task.selfLogged && [task.createdById, task.assignedById].filter(Boolean).some(id => myIds.has(String(id))) && ![task.assigneeId, task.assignedTo, task.assignedToId, ...(Array.isArray(task.assigneeIds) ? task.assigneeIds : [])].filter(Boolean).some(id => !myIds.has(String(id)));
+
+  const deleteSchedule = async () => {
+    if (!onDeleteSchedule || !window.confirm('Delete this schedule? This cannot be undone.')) return;
+    setStatusError('');
+    setDeleting(true);
+    try {
+      await onDeleteSchedule(selectedTask);
+      setSelectedTask(null);
+    } catch (error) {
+      setStatusError(error?.message || 'Could not delete the schedule. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const statusControl = task => onUpdateStatus ? <select aria-label={`Status for ${task.title}`} value={normalizeStatus(task.status)} disabled={savingStatus} onClick={event => event.stopPropagation()} onChange={event => { event.stopPropagation(); moveTask(task, event.target.value); }} className={`min-h-11 max-w-full rounded-lg border border-transparent px-2 text-xs font-semibold ${statusStyles[normalizeStatus(task.status)].badge}`}>{columns.map(col => <option key={col.id} value={col.id}>{col.label}</option>)}</select> : <StatusBadge status={task.status} />;
+  const dateLabel = task => <span className={isOverdue(task) ? 'font-semibold text-red-700' : 'text-slate-500'}>{formatScheduleDate(dueDate(task))}</span>;
+  const scheduleCard = task => <div key={task.id} className="rounded-xl border border-slate-200 bg-white p-3"><button type="button" onClick={() => setSelectedTask(task)} className="min-h-11 w-full text-left text-sm font-semibold text-[#142444]">{task.title}</button><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><PriorityBadge priority={task.priority} />{statusControl(task)}</div><div className="mt-2 text-xs">Due {dateLabel(task)}</div></div>;
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold text-[#142444]">{viewMode === 'kanban' ? 'Schedule' : 'All Schedule'}</h2>
-        <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
-          {[
-            { id: 'all', label: 'All' },
-            { id: 'mine', label: 'My Schedule' },
-            { id: 'assigned_by_me', label: 'Assigned by Me' }
-          ].map(tab => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setScheduleTab(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                scheduleTab === tab.id ? 'bg-[#14283F] text-white' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-3">{[['All tasks', tasks.length], ['Due today', tasks.filter(t => (t.deadlineDate || t.dueDate || '').slice(0, 10) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })).length], ['Pending approval', tasks.filter(t => normalizeStatus(t.status) === 'review').length], ['Completed', tasks.filter(t => normalizeStatus(t.status) === 'done').length]].map(([label, count]) => <div key={label} className="min-w-24 rounded-xl border border-slate-200 bg-white px-4 py-3"><div className="text-xs text-slate-500">{label}</div><div className="text-xl font-bold">{count}</div></div>)}</div>
+      <div className="grid grid-cols-4 gap-2 sm:gap-3">{[['all', 'All', tabTasks.length], ['today', 'Due today', tabTasks.filter(t => dueDate(t) === today).length], ['overdue', 'Overdue', tabTasks.filter(isOverdue).length], ['completed', 'Completed', tabTasks.filter(t => normalizeStatus(t.status) === 'done').length]].map(([id, label, count]) => <button type="button" key={id} aria-pressed={summaryFilter === id} onClick={() => { setSummaryFilter(id); setDateFilter(''); setStatusFilter('all'); }} className={`min-w-0 min-h-16 rounded-xl border bg-white px-2 py-2 text-left sm:px-4 ${summaryFilter === id ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200'}`}><div className="text-[10px] sm:text-xs text-slate-500">{label}</div><div className={`text-lg sm:text-xl font-bold ${id === 'overdue' && count ? 'text-red-700' : 'text-[#142444]'}`}>{count}</div></button>)}</div>
       {/* Toolbar */}
-      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full xl:w-auto min-w-0">
+          <div className="relative col-span-2 sm:col-span-1">
             <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search tasks..."
-              className="pl-9 pr-3 py-1.5 text-xs bg-[#F3F6FA] border border-[#E2E8F0] rounded-xl w-48"
+              placeholder="Search schedules..."
+              aria-label="Search schedules"
+              className="min-h-11 w-full sm:w-48 pl-9 pr-3 text-sm bg-[#F3F6FA] border border-[#E2E8F0] rounded-xl"
             />
           </div>
           <select
-            value={deptFilter}
-            onChange={(e) => setDeptFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs border border-[#E2E8F0] rounded-xl bg-white"
-          >
-            <option value="all">All Departments</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={employeeFilter}
-            onChange={(e) => setEmployeeFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-[#172B40] focus:outline-none"
-          >
-            <option value="all">All Employees</option>
-            {employees.map((emp) => {
-              const eid = emp.id || emp.uid || emp.employeeId;
-              return (
-                <option key={eid} value={eid}>
-                  {emp.fullName || emp.name}
-                </option>
-              );
-            })}
-          </select>
-          <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs border border-[#E2E8F0] rounded-xl bg-white"
+            aria-label="Filter by status"
+            className="min-w-0 min-h-11 px-3 text-sm border border-[#E2E8F0] rounded-xl bg-white"
           >
             <option value="all">All Statuses</option>
             <option value="todo">To Do</option>
             <option value="in_progress">In Progress</option>
             <option value="review">Review</option>
             <option value="done">Done</option>
-            <option value="blocked">Blocked</option>
           </select>
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs border border-[#E2E8F0] rounded-xl bg-white"
+            aria-label="Filter by priority"
+            className="min-w-0 min-h-11 px-3 text-sm border border-[#E2E8F0] rounded-xl bg-white"
           >
             <option value="all">All Priorities</option>
             <option value="urgent">Urgent</option>
@@ -203,15 +234,15 @@ export default function GMTaskOversightView({
             aria-label="Filter schedule by date"
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-[#142444]"
+            className="col-span-2 sm:col-span-1 min-w-0 w-full sm:w-auto min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-[#142444]"
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 w-full xl:w-auto">
           <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F3F6FA] p-1">
             {[
-              { id: 'month_plan', icon: CalendarIcon, label: 'Month Plan' },
-              { id: 'kanban', icon: Kanban, label: 'Kanban' },
+              { id: 'month_plan', icon: CalendarIcon, label: 'Calendar' },
+              { id: 'kanban', icon: Kanban, label: 'Board' },
               { id: 'table', icon: Table2, label: 'Table' },
               { id: 'list', icon: List, label: 'List' }
             ].map((m) => {
@@ -219,9 +250,11 @@ export default function GMTaskOversightView({
               return (
                 <button
                   key={m.id}
-                  onClick={() => setViewMode(m.id)}
+                  onClick={() => { if (m.id === 'month_plan' && viewMode !== 'month_plan') setPlanMonth(getTodayDateString().slice(0, 7)); setViewMode(m.id); }}
                   title={m.label}
-                  className={`p-1.5 rounded-lg text-xs ${
+                  aria-label={`${m.label} view`}
+                  aria-pressed={viewMode === m.id}
+                  className={`grid h-11 w-11 place-items-center rounded-lg text-xs ${
                     viewMode === m.id ? 'bg-[#14283F] text-white' : 'text-[#64748B]'
                   }`}
                 >
@@ -233,14 +266,16 @@ export default function GMTaskOversightView({
           <button
             type="button"
             onClick={() => onOpenCreateModal?.()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#14283F] bg-white text-[#14283F] text-xs font-semibold"
+            className="fixed z-40 bottom-20 right-4 md:static inline-flex min-h-11 items-center justify-center gap-2 px-4 rounded-full md:rounded-xl bg-[#0877C9] text-white text-sm font-semibold shadow-lg md:shadow-none"
           >
             <PlusCircle className="w-3.5 h-3.5" /> Add Schedule
           </button>
         </div>
       </div>
 
-      {viewMode === 'month_plan' && (() => {
+      {loadState === 'loading' && <div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading schedulesâ€¦</div>}
+      {loadState === 'error' && <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Some schedules could not be loaded. Check your connection and refresh the page.</div>}
+      {loadState !== 'loading' && viewMode === 'month_plan' && (() => {
         const [yr, mo] = planMonth.split('-').map(Number);
         const daysInMonth = new Date(yr, mo, 0).getDate();
         const dates = Array.from({ length: daysInMonth }, (_, i) => {
@@ -258,13 +293,23 @@ export default function GMTaskOversightView({
                 className="px-3 py-1.5 text-xs border border-[#E5ECE7] rounded-xl bg-[#F5F7F6] font-semibold"
               />
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
+            <div className="flex flex-wrap gap-1.5" aria-label="Schedule status colors">
+              {columns.map(col => <StatusBadge key={col.id} status={col.id} />)}
+            </div>
+            <div className="md:hidden space-y-3">
+              {dates.map(iso => {
+                const dayTasks = filteredTasks.filter(t => scheduleDate(t) === iso);
+                return dayTasks.length ? <section key={iso}><h3 className="mb-2 text-xs font-semibold text-slate-600">{formatScheduleDate(iso)}{iso === today ? ' Â· Today' : ''}</h3><div className="space-y-2">{dayTasks.map(scheduleCard)}</div></section> : null;
+              })}
+              {!filteredTasks.some(t => scheduleDate(t).startsWith(planMonth)) && <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">No schedules for this month with the current filters.</p>}
+            </div>
+            <div className="hidden md:grid grid-cols-7 gap-2.5">
               {dates.map((iso) => {
                 const dayTasks = filteredTasks.filter((t) => (t.dueDate || t.taskDate || '').slice(0, 10) === iso);
                 return (
-                  <div key={iso} className="p-2.5 rounded-xl border border-[#E5ECE7] bg-[#F5F7F6]/60 flex flex-col justify-between min-h-[96px]">
+                  <div key={iso} className={`p-2.5 rounded-xl border flex flex-col justify-between min-h-[96px] ${iso === getTodayDateString() ? 'border-sky-500 bg-sky-50 ring-1 ring-sky-500' : 'border-[#E5ECE7] bg-[#F5F7F6]/60'}`}>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-xs font-bold text-[#17251E]">{iso.slice(8)}</span>
+                      <span className="text-xs font-bold text-[#17251E]">{iso.slice(8)}{iso === getTodayDateString() && <span className="ml-1 text-[10px] text-sky-700">Today</span>}</span>
                       <button
                         type="button"
                         onClick={() => onOpenCreateModal?.({ dueDate: iso })}
@@ -275,13 +320,14 @@ export default function GMTaskOversightView({
                     </div>
                     <div className="space-y-1">
                       {dayTasks.length === 0 ? (
-                        <div className="text-[10px] text-[#718078]">No tasks</div>
+                        <div className="text-[10px] text-[#718078]">No schedules</div>
                       ) : (
                         dayTasks.slice(0, 2).map((t) => (
                           <button
                             key={t.id}
                             onClick={() => setSelectedTask(t)}
-                            className="w-full text-left px-1.5 py-1 rounded bg-white border border-[#E5ECE7] text-[10px] font-medium text-[#17251E] truncate"
+                            title={`${t.title} â€” ${statusStyles[normalizeStatus(t.status)].label}`}
+                            className={`w-full text-left px-1.5 py-1 rounded border text-[10px] font-semibold truncate ${statusStyles[normalizeStatus(t.status)].card} ${statusStyles[normalizeStatus(t.status)].badge}`}
                           >
                             {t.title}
                           </button>
@@ -299,32 +345,36 @@ export default function GMTaskOversightView({
         );
       })()}
 
+      {statusError && <div role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{statusError}</div>}
       {/* Views */}
-      {viewMode === 'kanban' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      {loadState !== 'loading' && viewMode === 'kanban' && (
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 md:grid md:grid-cols-2 xl:grid-cols-4 md:overflow-visible">
           {columns.map((col) => {
             const colTasks = filteredTasks.filter((t) => normalizeStatus(t.status) === col.id);
             return (
-              <div key={col.id} className="bg-white border border-[#E2E8F0] rounded-2xl p-3.5">
+              <div key={col.id} onDragOver={event => { if (onUpdateStatus) event.preventDefault(); }} onDrop={event => { event.preventDefault(); if (draggedTask) moveTask(draggedTask, col.id); setDraggedTask(null); }} className="w-[85%] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none bg-white border border-[#E2E8F0] rounded-2xl p-3.5">
                 <div className={`pb-2 mb-3 border-b-2 ${col.color} flex items-center justify-between`}>
-                  <span className="text-xs font-bold text-[#172B40]">{col.label}</span>
-                  <span className="text-[11px] font-semibold text-[#64748B]">{colTasks.length}</span>
+                  <StatusBadge status={col.id} />
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusStyles[col.id].badge}`}>{colTasks.length}</span>
                 </div>
                 <div className="space-y-2.5 max-h-[520px] overflow-y-auto">
                   {colTasks.length === 0 ? (
                     <div className="text-xs text-[#64748B] text-center py-6 border border-dashed border-[#E2E8F0] rounded-xl">
-                      No tasks
+                      No schedules
                     </div>
                   ) : (
                     colTasks.map((t) => (
                       <button
                         key={t.id}
+                        draggable={Boolean(onUpdateStatus) && !savingStatus}
+                        onDragStart={() => setDraggedTask(t)}
+                        onDragEnd={() => setDraggedTask(null)}
                         onClick={() => setSelectedTask(t)}
-                        className="w-full text-left p-3 rounded-xl bg-[#F3F6FA] hover:bg-emerald-50/50 border border-transparent hover:border-[#087F8C]/30 transition-all"
+                        className={`w-full text-left p-3 rounded-xl border ${statusStyles[col.id].card} hover:brightness-95 transition-all`}
                       >
                         <div className="text-xs font-semibold text-[#172B40] line-clamp-2">{t.title}</div>
                         <div className="text-[11px] text-[#64748B] mt-1">
-                          {t.assignedToName || t.assigneeName || 'Unassigned'} · {(t.deadlineDate || t.dueDate || '').slice(0, 10) || 'No date'}
+                          {dateLabel(t)}
                         </div>
                       </button>
                     ))
@@ -336,15 +386,14 @@ export default function GMTaskOversightView({
         </div>
       )}
 
-      {viewMode === 'table' && (
-        <div className="bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
+      {loadState !== 'loading' && viewMode === 'table' && (
+        <div>
+          <div className="space-y-2 md:hidden">{filteredTasks.length ? filteredTasks.map(scheduleCard) : <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">No schedules match the current filters.</p>}</div>
+          <div className="hidden md:block bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F3F6FA] text-[#64748B] border-b border-[#E2E8F0]">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Task</th>
-                  <th className="px-4 py-3 font-semibold">Assignee</th>
-                  <th className="px-4 py-3 font-semibold">Department</th>
+                  <th className="px-4 py-3 font-semibold">Schedule</th>
                   <th className="px-4 py-3 font-semibold">Priority</th>
                   <th className="px-4 py-3 font-semibold">Due Date</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
@@ -353,8 +402,8 @@ export default function GMTaskOversightView({
               <tbody className="divide-y divide-[#E2E8F0]">
                 {filteredTasks.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-[#64748B]">
-                      No tasks match the current filters.
+                    <td colSpan={4} className="px-4 py-8 text-center text-[#64748B]">
+                      No schedules match the current filters.
                     </td>
                   </tr>
                 ) : (
@@ -365,11 +414,9 @@ export default function GMTaskOversightView({
                       className="hover:bg-[#F3F6FA]/60 cursor-pointer"
                     >
                       <td className="px-4 py-3 font-semibold text-[#172B40]">{t.title}</td>
-                      <td className="px-4 py-3 text-[#64748B]">{t.assigneeName || 'Unassigned'}</td>
-                      <td className="px-4 py-3 text-[#64748B]">{t.department || t.departmentId || '—'}</td>
                       <td className="px-4 py-3"><PriorityBadge priority={t.priority} /></td>
-                      <td className="px-4 py-3 text-[#64748B]">{t.dueDate?.slice(0, 10) || '—'}</td>
-                      <td className="px-4 py-3 capitalize">{t.status || 'todo'}</td>
+                      <td className="px-4 py-3">{dateLabel(t)}</td>
+                      <td className="px-4 py-3">{statusControl(t)}</td>
                     </tr>
                   ))
                 )}
@@ -379,10 +426,10 @@ export default function GMTaskOversightView({
         </div>
       )}
 
-      {(viewMode === 'list' || viewMode === 'calendar') && (
+      {loadState !== 'loading' && (viewMode === 'list' || viewMode === 'calendar') && (
         <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 space-y-2">
           {filteredTasks.length === 0 ? (
-            <p className="text-xs text-[#64748B] text-center py-6">No tasks to display.</p>
+            <p className="text-xs text-[#64748B] text-center py-6">No schedules to display.</p>
           ) : (
             filteredTasks.map((t) => (
               <div
@@ -392,13 +439,10 @@ export default function GMTaskOversightView({
               >
                 <div>
                   <div className="font-semibold text-[#172B40]">{t.title}</div>
-                  <div className="text-[#64748B]">
-                    {t.assigneeName || 'Unassigned'} · {t.department || t.departmentId || 'General'}
-                  </div>
                 </div>
                 <div className="text-right">
-                  <div className="font-medium text-[#172B40]">{t.dueDate?.slice(0, 10) || 'No due date'}</div>
-                  <div className="text-[#64748B] capitalize">{t.status || 'todo'}</div>
+                  <div className="font-medium">{dateLabel(t)}</div>
+                  <div className="mt-1"><StatusBadge status={t.status} /></div>
                 </div>
               </div>
             ))
@@ -414,7 +458,7 @@ export default function GMTaskOversightView({
               <div>
                 <h3 className="text-base font-bold text-[#172B40]">{selectedTask.title}</h3>
                 <p className="text-xs text-[#64748B] mt-1">
-                  {selectedTask.department || selectedTask.departmentId || 'General'} · {selectedTask.priority || 'Medium'}
+                  {selectedTask.priority || 'Medium'} priority
                 </p>
               </div>
               <button onClick={() => setSelectedTask(null)} className="p-1.5 rounded-lg hover:bg-[#F3F6FA]">
@@ -422,26 +466,20 @@ export default function GMTaskOversightView({
               </button>
             </div>
             <div className="mt-4 space-y-3 text-xs">
+              {statusError && <div role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{statusError}</div>}
+              {canManageSchedule(selectedTask) && (onEditSchedule || onDeleteSchedule) && <div className="flex gap-2">{onEditSchedule && <button type="button" onClick={() => { onEditSchedule(selectedTask); setSelectedTask(null); }} className="rounded-lg border border-slate-300 px-3 py-2 font-semibold text-slate-700">Edit schedule</button>}{onDeleteSchedule && <button type="button" disabled={deleting} onClick={deleteSchedule} className="rounded-lg border border-red-200 px-3 py-2 font-semibold text-red-700 disabled:opacity-50">{deleting ? 'Deletingâ€¦' : 'Delete schedule'}</button>}</div>}
               <div>
                 <span className="font-semibold text-[#64748B]">Description:</span>
                 <p className="text-[#172B40] mt-1">{selectedTask.description || 'No description provided.'}</p>
               </div>
               <div className="grid grid-cols-2 gap-3 bg-[#F3F6FA] p-3 rounded-xl">
                 <div>
-                  <div className="text-[#64748B]">Assignee</div>
-                  <div className="font-semibold text-[#172B40]">{selectedTask.assigneeName || 'Unassigned'}</div>
-                </div>
-                <div>
                   <div className="text-[#64748B]">Status</div>
-                  <div className="font-semibold text-[#172B40] capitalize">{selectedTask.status || 'todo'}</div>
+                  {onUpdateStatus ? <select aria-label="Schedule status" value={normalizeStatus(selectedTask.status)} disabled={savingStatus} onChange={event => moveTask(selectedTask, event.target.value)} className={`mt-1 w-full rounded border border-slate-300 p-1 font-semibold ${statusStyles[normalizeStatus(selectedTask.status)].badge}`}>{columns.map(col => <option key={col.id} value={col.id}>{col.label}</option>)}</select> : <StatusBadge status={selectedTask.status} />}
                 </div>
                 <div>
                   <div className="text-[#64748B]">Due Date</div>
-                  <div className="font-semibold text-[#172B40]">{selectedTask.dueDate?.slice(0, 10) || '—'}</div>
-                </div>
-                <div>
-                  <div className="text-[#64748B]">Assigned By</div>
-                  <div className="font-semibold text-[#172B40]">{selectedTask.assignedByName || 'Manager'}</div>
+                  <div className="font-semibold">{dateLabel(selectedTask)}</div>
                 </div>
               </div>
             </div>

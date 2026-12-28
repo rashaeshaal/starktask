@@ -61,7 +61,6 @@ import MyTasksPage from './components/tasks/MyTasksPage';
 import AddEmployeeModal from './AddEmployeeModal';
 import SopTemplatesView from './SopTemplatesView';
 import EscalationsView from './EscalationsView';
-import TodoReminderView from './TodoReminderView';
 import TodoReminders from './TodoReminders';
 import { useToast } from './ToastContext';
 import TeamPerformanceView from './TeamPerformanceView';
@@ -86,6 +85,26 @@ import ApprovalsInbox from './operations/ApprovalsInbox';
 import { SalesAreaDesign, SalesExecutiveMobile } from './components/SalesDesignViews';
 import { SalesDirectoryOverview, SalesOrdersOverview } from './components/SalesOperationsViews';
 import DailyDepartmentReport from './components/DailyDepartmentReport';
+import SalesCoordinatorDutiesView from './salesCoordinator/SalesCoordinatorDutiesView';
+import SalesCoordinatorCallsView from './salesCoordinator/SalesCoordinatorCallsView';
+import SalesCoordinatorOrderView from './salesCoordinator/SalesCoordinatorOrderView';
+import SalesCoordinatorTargetsView from './salesCoordinator/SalesCoordinatorTargetsView';
+import AsmWeeklyCalls from './asm/AsmWeeklyCalls';
+import AsmCoordinatorFollowup from './asm/AsmCoordinatorFollowup';
+import AsmSettings from './asm/AsmSettings';
+import SalesCoordinatorEveningReportView from './salesCoordinator/SalesCoordinatorEveningReportView';
+import SalesCoordinatorMediaLibraryView from './salesCoordinator/SalesCoordinatorMediaLibraryView';
+import AsmFollowUpView from './asm/AsmFollowUpView';
+import AsmWeeklyCallsView from './asm/AsmWeeklyCallsView';
+import AsmNewDealersView from './asm/AsmNewDealersView';
+import AsmNoticesAndReportsView from './asm/AsmNoticesAndReportsView';
+import SsmShowroomView from './ssm/SsmShowroomView';
+import SsmDealerVisitsView from './ssm/SsmDealerVisitsView';
+import SsmMaterialsAndNeedsView from './ssm/SsmMaterialsAndNeedsView';
+import SsmReportsAndExpensesView from './ssm/SsmReportsAndExpensesView';
+import StaffMessagesView from './components/StaffMessagesView';
+import StaffSelfServiceView from './components/StaffSelfServiceView';
+import SuperAdminView, { isSuperAdminUser } from './components/SuperAdminView';
 
 export default function App() {
   const { currentUser, userProfile, loading: authLoading, logout } = useAuth();
@@ -101,6 +120,7 @@ export default function App() {
   const [teams, setTeams] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [scheduleLoadState, setScheduleLoadState] = useState('loading');
   const [departmentOrderTasks, setDepartmentOrderTasks] = useState([]);
   const [notifications, setNotifications] = useState([]);
 
@@ -146,6 +166,12 @@ export default function App() {
     role: 'Employee',
     department: 'operations'
   };
+  const [pageVisibility, setPageVisibility] = useState({});
+  useEffect(() => {
+    if (!currentUser?.uid) return undefined;
+    return onSnapshot(doc(db, 'orgSettings', 'pageVisibility'), snap => setPageVisibility(snap.data()?.roles || {}), () => setPageVisibility({}));
+  }, [currentUser?.uid]);
+  const hiddenPages = pageVisibility[activeEmployee?.role] || {};
   const workflowTasks = useMemo(() => {
     const byId = new Map();
     [...tasks, ...departmentOrderTasks].forEach(task => byId.set(task.id, task));
@@ -160,13 +186,20 @@ export default function App() {
   const canOpenLeads = String(activeEmployee?.role || '').trim().toLowerCase() === 'leads coordinator';
   const isSalesEmployee = String(activeEmployee?.department || activeEmployee?.departmentId || '').trim().toLowerCase() === 'sales' &&
     !['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase());
-  const canOpenTab = tab => (tab === 'order_routing' || tab === 'catalog_dealers') ? canAccess(activeEmployee, PAGES.ORGANIZATION) : tab === 'edit_requests' ? true : tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
-    ? ['cso', 'chief sales officer'].includes(String(activeEmployee?.role || '').trim().toLowerCase())
+  const isSalesCoordinatorTab = ['daily_duties', 'dealer_calls', 'sc_new_order', 'sc_targets', 'sc_evening_report', 'sc_door_photos'].includes;
+  const canOpenSalesCoordinator = String(activeEmployee?.role || '').trim().toLowerCase().includes('sales coordinator') || ['admin', 'gm', 'general manager', 'md', 'managing director', 'cso', 'chief sales officer', 'asm', 'ssm'].some((r) => String(activeEmployee?.role || '').toLowerCase().includes(r));
+  const isAsmUser = ['asm', 'asst sales manager', 'assistant sales manager', 'area sales manager'].includes(String(activeEmployee?.role || '').trim().toLowerCase());
+  const canManageAsmSettings = ['cso', 'chief sales officer', 'general manager', 'gm', 'managing director', 'md', 'admin'].includes(String(activeEmployee?.role || '').trim().toLowerCase());
+  const salesRole = String(activeEmployee?.role || '').trim().toLowerCase();
+  const canOpenAsmViews = isAsmUser || ['ssm', 'state sales manager', 'cso', 'chief sales officer', 'admin'].includes(salesRole);
+  const canOpenSsmViews = ['ssm', 'state sales manager', 'cso', 'chief sales officer', 'admin'].includes(salesRole);
+  const canOpenTab = tab => tab === 'super_admin' ? isSuperAdminUser({ email: currentUser?.email }) : hiddenPages[tab] === false ? false : tab === 'asm_settings' ? canManageAsmSettings : tab === 'asm_coordinators' ? isAsmUser : ['asm_followup', 'asm_weekly_calls', 'asm_new_dealers', 'asm_notices_reports'].includes(tab) ? canOpenAsmViews : ['ssm_showrooms', 'ssm_visits', 'ssm_materials_needs', 'ssm_reports_expenses'].includes(tab) ? canOpenSsmViews : ['daily_duties', 'dealer_calls', 'sc_new_order', 'sc_targets', 'sc_evening_report', 'sc_door_photos'].includes(tab) ? canOpenSalesCoordinator : (tab === 'order_routing' || tab === 'catalog_dealers') ? canAccess(activeEmployee, PAGES.ORGANIZATION) : tab === 'edit_requests' ? true : tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
+    ? ['cso', 'chief sales officer', 'asm', 'ssm', 'asst sales manager', 'assistant sales manager', 'area sales manager'].includes(String(activeEmployee?.role || '').trim().toLowerCase())
     : canAccess(activeEmployee, tab);
 
   // Route Guard Helper with Toast Notification
   const navigateToTabSafe = (targetTab, subFilter = null) => {
-    if (targetTab !== 'daily_report' && !canOpenTab(targetTab)) {
+    if (!canOpenTab(targetTab) && targetTab !== 'daily_report') {
       showToast("Access Restricted: You don't have permission to view that page.", "warning");
       setActiveTab('dashboard');
       return;
@@ -181,7 +214,7 @@ export default function App() {
       showToast("Access Restricted: You don't have permission to view that page.", "warning");
       setActiveTab('dashboard');
     }
-  }, [activeTab, activeEmployee]);
+  }, [activeTab, activeEmployee, pageVisibility]);
 
   // 1. Master Data Listeners
   useEffect(() => {
@@ -223,7 +256,9 @@ export default function App() {
     if (!currentUser?.uid || !userProfile) return;
 
     // Use current activeEmployee identifier as stable trigger to prevent re-attaching listeners
-    const unsubTasks = subscribeToTasks(userProfile, setTasks, employees);
+    setScheduleLoadState('loading');
+    let listenerFailed = false;
+    const unsubTasks = subscribeToTasks(userProfile, list => { setTasks(list); if (!listenerFailed) setScheduleLoadState('ready'); }, employees, () => { listenerFailed = true; setScheduleLoadState('error'); });
     const unsubOrderTasks = subscribeToOrderWorkflowTasks(setDepartmentOrderTasks, userProfile);
     const unsubNotifs = subscribeToNotifications(
       [currentUser.uid, activeEmployee?.id, activeEmployee?.employeeId].filter(Boolean),
@@ -535,8 +570,9 @@ export default function App() {
     return (
       <>
         <DirectorOpsAppContainer
-          currentUser={activeEmployee}
+          currentUser={{ ...activeEmployee, email: currentUser?.email }}
           tasks={tasks}
+          scheduleLoadState={scheduleLoadState}
           employees={employees}
           departments={departments}
           dealers={dealers}
@@ -623,6 +659,7 @@ export default function App() {
         <DirectorOpsAppContainer
           currentUser={activeEmployee}
           tasks={tasks}
+          scheduleLoadState={scheduleLoadState}
           employees={employees}
           departments={departments}
           teams={teams}
@@ -663,7 +700,8 @@ export default function App() {
       {/* 1. Left Navigation Sidebar (In-flow fixed width column on desktop, NO double margin) */}
       <AppUpdateModal />
       <Sidebar
-        currentUser={activeEmployee}
+        currentUser={{ ...activeEmployee, email: currentUser?.email }}
+        hiddenPages={hiddenPages}
         activeTab={activeTab}
         onTabChange={(tab, sub) => {
           navigateToTabSafe(tab, sub);
@@ -917,24 +955,6 @@ export default function App() {
               />
             )}
 
-            {/* VIEW 6: To-Do & Reminders (Personal Planner) */}
-            {activeTab === 'todos' && canAccess(activeEmployee, PAGES.TODOS) && (
-              <TodoReminderView
-                currentUser={activeEmployee}
-                departments={departments}
-                employees={employees}
-                onConvertToOfficialTask={(preset) => {
-                  setAssignModalPreset({
-                    title: preset.title,
-                    description: preset.description,
-                    priority: preset.priority || TASK_PRIORITIES.MEDIUM,
-                    deadlineDate: preset.deadlineDate || getTodayDateString()
-                  });
-                  setIsAssignModalOpen(true);
-                }}
-              />
-            )}
-
             {/* VIEW 7: Operational Reports (Company & Dept scopes) */}
             {activeTab === 'route_reports' && (
               <DispatchRoutes
@@ -943,6 +963,27 @@ export default function App() {
               />
             )}
             {activeTab === 'daily_report' && <DailyDepartmentReport currentUser={activeEmployee} employees={employees} tasks={tasks} />}
+            {activeTab === 'asm_settings' && canManageAsmSettings && <AsmSettings currentUser={activeEmployee} />}
+            {activeTab === 'asm_coordinators' && isAsmUser && <AsmCoordinatorFollowup currentUser={activeEmployee} />}
+            {activeTab === 'asm_weekly_calls' && isAsmUser && <AsmWeeklyCalls currentUser={activeEmployee} />}
+            {activeTab === 'daily_duties' && <SalesCoordinatorDutiesView currentUser={activeEmployee} />}
+            {activeTab === 'dealer_calls' && <SalesCoordinatorCallsView currentUser={activeEmployee} dealers={dealers} />}
+            {activeTab === 'sc_targets' && <SalesCoordinatorTargetsView currentUser={activeEmployee} dealers={dealers} employees={employees} />}
+            {activeTab === 'sc_evening_report' && <SalesCoordinatorEveningReportView currentUser={activeEmployee} dealers={dealers} />}
+            {activeTab === 'sc_door_photos' && <SalesCoordinatorMediaLibraryView currentUser={activeEmployee} />}
+            {activeTab === 'asm_followup' && <AsmFollowUpView currentUser={activeEmployee} employees={employees} bookings={dealerBookings} />}
+            {activeTab === 'asm_weekly_calls' && !isAsmUser && <AsmWeeklyCallsView currentUser={activeEmployee} dealers={dealers} />}
+            {activeTab === 'asm_new_dealers' && <AsmNewDealersView currentUser={activeEmployee} dealers={dealers} employees={employees} />}
+            {activeTab === 'asm_notices_reports' && <AsmNoticesAndReportsView currentUser={activeEmployee} bookings={dealerBookings} />}
+            {activeTab === 'ssm_showrooms' && <SsmShowroomView currentUser={activeEmployee} />}
+            {activeTab === 'ssm_visits' && <SsmDealerVisitsView currentUser={activeEmployee} dealers={dealers} />}
+            {activeTab === 'ssm_materials_needs' && <SsmMaterialsAndNeedsView currentUser={activeEmployee} dealers={dealers} />}
+            {activeTab === 'ssm_reports_expenses' && <SsmReportsAndExpensesView currentUser={activeEmployee} />}
+            {activeTab === 'staff_messages' && <StaffMessagesView currentUser={activeEmployee} employees={employees} />}
+            {activeTab === 'staff_self_service' && <StaffSelfServiceView currentUser={activeEmployee} />}
+            {activeTab === 'super_admin' && isSuperAdminUser({ email: currentUser?.email }) && (
+              <SuperAdminView currentUser={activeEmployee} employees={employees} dealers={dealers} bookings={bookings} onNavigate={navigateToTabSafe} />
+            )}
             {activeTab === 'reports' && canAccess(activeEmployee, PAGES.REPORTS) && (
               <ReportsView
                 tasks={tasks}
@@ -988,6 +1029,27 @@ export default function App() {
                 isOpen={isCreateScheduleOpen}
                 onClose={() => setIsCreateScheduleOpen(false)}
                 currentUser={activeEmployee}
+                onSave={async (data) => {
+                  const myId = activeEmployee?.id || activeEmployee?.uid || '';
+                  const payload = {
+                    ...data,
+                    assigneeId: myId,
+                    assignedToId: myId,
+                    assignedTo: myId,
+                    assigneeIds: myId ? [myId] : [],
+                    assigneeName: activeEmployee?.fullName || activeEmployee?.name || '',
+                    department: activeEmployee?.department || activeEmployee?.departmentId || '',
+                    departmentId: activeEmployee?.departmentId || activeEmployee?.department || '',
+                    assignedById: myId,
+                    createdById: myId,
+                    status: 'Pending',
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                  };
+                  const docRef = await addDoc(collection(db, 'tasks'), payload);
+                  setTasks(prev => prev.some(t => t.id === docRef.id) ? prev : [{ id: docRef.id, ...payload }, ...prev]);
+                  setIsCreateScheduleOpen(false);
+                }}
               />
               </>
             )}

@@ -8,6 +8,7 @@ export default function TaskCreateModal({
   onClose,
   currentUser,
   initialPreset = null,
+  initialTask = null,
   onSave
 }) {
   const [title, setTitle] = useState('');
@@ -20,12 +21,15 @@ export default function TaskCreateModal({
 
   useEffect(() => {
     if (isOpen) {
-      const presetDate = initialPreset?.dueDate || getTodayDateString();
-      setStartDate(initialPreset?.startDate || presetDate);
+      const presetDate = initialTask?.dueDate || initialTask?.deadlineDate || initialPreset?.dueDate || getTodayDateString();
+      setTitle(initialTask?.title || '');
+      setDescription(initialTask?.description || '');
+      setPriority(initialTask?.priority || TASK_PRIORITIES.MEDIUM);
+      setStartDate(initialTask?.startDate || initialTask?.taskDate || initialPreset?.startDate || presetDate);
       setDueDate(presetDate);
       setError('');
     }
-  }, [isOpen, initialPreset?.startDate, initialPreset?.dueDate]);
+  }, [isOpen, initialTask, initialPreset?.startDate, initialPreset?.dueDate]);
 
   if (!isOpen) return null;
 
@@ -53,7 +57,9 @@ export default function TaskCreateModal({
     try {
       const departmentId = currentUser?.departmentId || currentUser?.department || 'operations';
       const departmentName = currentUser?.department || currentUser?.departmentName || 'Operations';
-      await onSave({
+      const scheduleFields = { title: title.trim(), description: description.trim(), priority, startDate, taskDate: startDate, date: startDate, deadlineDate: dueDate, dueDate };
+      await onSave(initialTask ? scheduleFields : {
+        ...scheduleFields,
         title: title.trim(),
         description: description.trim(),
         department: currentUser?.department || departmentId,
@@ -97,8 +103,8 @@ export default function TaskCreateModal({
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
-            <h2 id="create-task-title" className="text-lg font-bold text-slate-900">Add Schedule</h2>
-            <p className="mt-1 text-xs text-slate-500">Create a schedule for your plans. Use Assign Task to assign work to an employee.</p>
+            <h2 id="create-task-title" className="text-lg font-bold text-slate-900">{initialTask ? 'Edit Schedule' : 'Add Schedule'}</h2>
+            <p className="mt-1 text-xs text-slate-500">Create a schedule for your plans.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
             <X className="h-4 w-4" />

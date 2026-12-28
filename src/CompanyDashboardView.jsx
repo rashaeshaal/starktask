@@ -27,6 +27,7 @@ import DirectorTodayTimeline from './components/common/DirectorTodayTimeline';
 import LogDoorUpdateModal from './components/common/LogDoorUpdateModal';
 import GMCommandCenterView from './components/gm/GMCommandCenterView';
 import { useDoorEvents } from './hooks/useDoorEvents';
+import { useSalesMonthlyTarget } from './components/SalesStaffTargets';
 
 function getGreeting(name) {
   const hour = new Date().getHours();
@@ -58,6 +59,7 @@ export default function CompanyDashboardView({
   onToggleTodoDone
 }) {
   const todayStr = getTodayDateString();
+  const monthlySalesTarget = useSalesMonthlyTarget(todayStr.slice(0, 7), (currentUser?.department || '').toLowerCase() === 'sales');
   const yesterdayStr = getDateOffset(-1);
   const [dashQuickTodo, setDashQuickTodo] = useState('');
   const [isLogDoorModalOpen, setIsLogDoorModalOpen] = useState(false);
@@ -545,8 +547,9 @@ export default function CompanyDashboardView({
             <div className="px-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-right">
               <span className="block text-[10px] font-semibold text-slate-500">Monthly Target</span>
               <span className="text-xs font-bold text-[#14283F] tabular-nums">
-                {Number(currentUser?.salesMonthlyTarget) > 0
-                  ? `${Number(currentUser.salesMonthlyTarget).toLocaleString('en-IN')} Doors`
+                {monthlySalesTarget.status === 'loading' ? 'Loading...'
+                  : monthlySalesTarget.status === 'error' ? 'Unavailable'
+                  : monthlySalesTarget.status === 'ready' ? `${Number(monthlySalesTarget.target).toLocaleString('en-IN')} Doors`
                   : 'Not assigned'}
               </span>
             </div>

@@ -278,3 +278,5 @@ exports.onTaskWritten = functions.firestore
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
   });
+
+exports.submitCoordinatorEveningReports = require('./submitCoordinatorEveningReports').submitCoordinatorEveningReports;

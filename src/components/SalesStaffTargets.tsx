@@ -1,16 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
 import { isConfiguredSalesReport } from '../salesReportingChain';
+import { normalizeRole } from '../orgTree';
+import { ENTERPRISE_EMPLOYEE_DIRECTORY, getEmployeeProfileByEmail } from '../employeeDirectory';
 
-type Person = { id?: string; uid?: string; authUid?: string; employeeId?: string; fullName?: string; name?: string; role?: string; department?: string; departmentId?: string; reportingManagerId?: string; reportsTo?: string; status?: string; employmentStatus?: string };
+type Person = { id?: string; uid?: string; authUid?: string; employeeId?: string; fullName?: string; name?: string; role?: string; email?: string; department?: string; departmentId?: string; reportingManagerId?: string; reportsTo?: string; reportingManagerName?: string; status?: string; employmentStatus?: string };
 type Manager = Person & { downline?: string[] };
 const EMPTY_PEOPLE: (Person & { targetId: string })[] = [];
 
 export function SalesStaffTargets({ currentUser, employees = [] }: { currentUser: Manager; employees: Person[] }) {
   const [month, setMonth] = useState(getTodayDateString().slice(0, 7));
   const today = getTodayDateString();
+  const isAsm = ['asm', 'ssm', 'asst sales manager', 'assistant sales manager', 'area sales manager'].includes(String(currentUser.role || '').trim().toLowerCase());
+  const ownTarget = useSalesMonthlyTarget(month, isAsm);
+  const [directoryEmployees, setDirectoryEmployees] = useState<Person[]>([]);
+  useEffect(() => {
+    if (!isAsm) return undefined;
+    return onSnapshot(query(collection(db, 'employees'), where('department', '==', 'sales')), snap => {
+      setDirectoryEmployees(snap.docs.map(item => ({ ...item.data(), id: item.id } as Person)));
+    });
+  }, [isAsm]);
   const [personId, setPersonId] = useState('');
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -34,16 +45,45 @@ export function SalesStaffTargets({ currentUser, employees = [] }: { currentUser
     ? todaySalesData
     : { status: personId ? 'loading' : 'idle' };
   useEffect(() => {
-    return onSnapshot(query(collection(db, 'users'), where('department', '==', 'sales')), snapshot => {
-      const users = snapshot.docs.map(item => ({ ...item.data(), id: item.id, targetId: item.id } as Person & { targetId: string }));
-      const allPeople = [currentUser, ...users];
+    return onSnapshot(isAsm ? collection(db, 'users') : query(collection(db, 'users'), where('department', '==', 'sales')), snapshot => {
+      const liveUsers = snapshot.docs.map(item => ({ ...item.data(), id: item.id, targetId: item.id } as Person & { targetId: string }));
+      const roster = ENTERPRISE_EMPLOYEE_DIRECTORY.map(person => ({ ...person, ...directoryEmployees.find(e => e.id === person.id || (e.email && e.email.toLowerCase() === person.email?.toLowerCase())) }));
+      const users = isAsm ? [
+        ...liveUsers.map(user => ({ ...getEmployeeProfileByEmail(user.email), ...user, ...directoryEmployees.find(e => e.email && e.email.toLowerCase() === user.email?.toLowerCase()), id: user.id, targetId: user.targetId })),
+        ...roster.filter(person => !liveUsers.some(user => user.email && user.email.toLowerCase() === person.email?.toLowerCase())).map(person => ({ ...person, targetId: person.id }))
+      ] : liveUsers;
+      const allPeople = [currentUser, ...users, ...employees];
+      const managerDirectory = getEmployeeProfileByEmail(currentUser.email || auth.currentUser?.email);
+      const managerIds = new Set([currentUser.id, currentUser.uid, currentUser.authUid, currentUser.employeeId, managerDirectory?.id, managerDirectory?.employeeId].filter(Boolean).map(String));
+      const matchesAssignedManager = (person: Person) => {
+        const ref = String(person.reportingManagerId || person.reportsTo || '').trim();
+        if (!ref) return false;
+        if (managerIds.has(ref)) return true;
+        const manager = [...directoryEmployees, ...employees, ...ENTERPRISE_EMPLOYEE_DIRECTORY].find(e => [e.id, e.employeeId, e.uid, e.authUid].some(id => id && String(id) === ref));
+        return Boolean(manager?.email && manager.email.toLowerCase() === String(currentUser.email || auth.currentUser?.email || '').toLowerCase());
+      };
+      const matchesAsmRole = (person: Person) => {
+        const ref = String(person.reportingManagerId || person.reportsTo || '').trim();
+        const label = String(person.reportingManagerName || '').trim();
+        const managerRole = normalizeRole(currentUser.role || '').toLowerCase();
+        const isRole = (value: string) => value && normalizeRole(value).toLowerCase() === managerRole;
+        return Boolean((!ref || isRole(ref)) && (isRole(ref) || isRole(label)));
+      };
       const scopedUsers = users
-        .filter(person => (currentUser.downline || []).map(String).includes(person.targetId))
-        .filter(person => isConfiguredSalesReport(currentUser, person, allPeople))
+        .filter(person => isAsm || (currentUser.downline || []).map(String).includes(person.targetId))
+        .filter(person => isConfiguredSalesReport(currentUser, person, allPeople) || (isAsm && (matchesAssignedManager(person) || matchesAsmRole(person))))
         .filter(person => !['inactive', 'disabled', 'resigned'].includes(String(person.status || person.employmentStatus || '').toLowerCase()))
         .sort((a, b) => String(a.fullName || a.name || '').localeCompare(String(b.fullName || b.name || '')));
       const myId = String(currentUser.id || currentUser.uid || currentUser.employeeId || '');
-      const finalPeople = scopedUsers.length > 0
+      const uniqueCoordinators = scopedUsers.filter(p => String(p.role || '').toLowerCase().includes('sales coordinator')).filter((person, index, list) => {
+        const email = String(person.email || '').trim().toLowerCase();
+        const employeeId = String(person.employeeId || '').trim().toLowerCase().replace(/^emp_/, '');
+        return !list.slice(0, index).some(other =>
+          (email && String(other.email || '').trim().toLowerCase() === email) ||
+          (employeeId && String(other.employeeId || '').trim().toLowerCase().replace(/^emp_/, '') === employeeId)
+        );
+      });
+      const finalPeople = isAsm ? uniqueCoordinators : scopedUsers.length > 0
         ? scopedUsers
         : (employees || [])
             .filter(p => String(p.department || p.departmentId || '').toLowerCase() === 'sales')
@@ -53,7 +93,7 @@ export function SalesStaffTargets({ currentUser, employees = [] }: { currentUser
             .sort((a, b) => String(a.fullName || a.name || '').localeCompare(String(b.fullName || b.name || '')));
       setPeopleData({ key: managerKey, status: 'ready', people: finalPeople });
     }, () => setPeopleData({ key: managerKey, status: 'error', people: [] }));
-  }, [currentUser, managerKey]);
+  }, [currentUser, managerKey, employees, isAsm, directoryEmployees]);
   useEffect(() => {
     if (!personId || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return undefined;
     return onSnapshot(doc(db, 'users', personId, 'salesTargets', month), snapshot => {
@@ -72,6 +112,11 @@ export function SalesStaffTargets({ currentUser, employees = [] }: { currentUser
   async function save(event: FormEvent) {
     event.preventDefault(); const amount = Number(draft);
     if (!auth.currentUser || !people.some(person => person.targetId === personId) || !Number.isSafeInteger(amount) || amount <= 0) { setMessage('Select a team member and enter a positive whole number.'); return; }
+    if (isAsm) {
+      if (ownTarget.status !== 'ready') { setMessage('A monthly target must be assigned to you before you can allocate it.'); return; }
+      const allocated = Object.entries(savedTargets).reduce((sum, [id, value]) => sum + (id === personId ? 0 : value), 0);
+      if (allocated + amount > Number(ownTarget.target)) { setMessage('Coordinator targets cannot exceed your monthly target.'); return; }
+    }
     setSaving(true); setMessage('');
     try { await setDoc(doc(db, 'users', personId, 'salesTargets', month), { userId: personId, month, targetDoors: amount, updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp() }); setMessage('Target saved.'); }
     catch { setMessage('Could not save the target. Check access and connection.'); }
@@ -115,7 +160,8 @@ export function SalesStaffTargets({ currentUser, employees = [] }: { currentUser
   return <div className="space-y-4">
   <section className="ops-panel">
     <h2 className="ops-title">Set staff monthly target</h2>
-    <p className="mt-1 text-xs text-slate-500">Assign a monthly door target to a sales employee in your reporting chain.</p>
+    <p className="mt-1 text-xs text-slate-500">{isAsm ? "Allocate your monthly target to sales coordinators in your reporting chain." : "Assign a monthly door target to a sales employee in your reporting chain."}</p>
+    {isAsm && <p className="mt-2 text-xs font-semibold">Your target: {ownTarget.status === 'ready' ? `${ownTarget.target} doors` : ownTarget.status === 'loading' ? 'Loading...' : 'Not assigned'} | Allocated: {Object.values(savedTargets).reduce((sum, value) => sum + value, 0)} doors</p>}
     {peopleState === 'loading' ? <p className="mt-4 text-sm text-slate-500">Loading your sales team…</p>
       : peopleState === 'error' ? <p role="alert" className="mt-4 text-sm text-red-700">Unable to load sales employees. Check your access and connection.</p>
         : !people.length ? <p className="mt-4 text-sm text-slate-500">No active sales employees found in your configured reporting chain.</p>
@@ -185,26 +231,64 @@ export function SalesStaffTargets({ currentUser, employees = [] }: { currentUser
   </div>;
 }
 
+export function useSalesMonthlyTarget(month: string, enabled = true) {
+  const uid = auth.currentUser?.uid;
+  const targetKey = `${uid || ''}:${month}`;
+  const [targetData, setTargetData] = useState<{ key: string; status: string; target?: number }>({ key: '', status: 'loading' });
+  useEffect(() => {
+    if (!enabled || !uid || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return undefined;
+    let unsubAsm: (() => void) | undefined;
+    let unsubEmailDoc: (() => void) | undefined;
+    const unsubUser = onSnapshot(doc(db, 'users', uid, 'salesTargets', month), snapshot => {
+      if (snapshot.exists()) {
+        setTargetData({ key: targetKey, status: 'ready', target: Number(snapshot.data().targetDoors) });
+      } else {
+        unsubAsm = onSnapshot(doc(db, 'salesAsmTargets', `${uid}_${month}`), async asmSnap => {
+          if (asmSnap.exists()) {
+            setTargetData({ key: targetKey, status: 'ready', target: Number(asmSnap.data().monthlyTarget) });
+            return;
+          }
+          const email = auth.currentUser?.email;
+          try {
+          if (email) {
+            const q = query(collection(db, 'users'), where('email', '==', email));
+            const userSnaps = await getDocs(q);
+            const matchedDoc = userSnaps.docs.find((d) => d.id !== uid);
+            const alternateId = matchedDoc?.id || getEmployeeProfileByEmail(email)?.id;
+            if (alternateId && alternateId !== uid) {
+              unsubEmailDoc = onSnapshot(doc(db, 'users', alternateId, 'salesTargets', month), (mSnap) => {
+                setTargetData(mSnap.exists()
+                  ? { key: targetKey, status: 'ready', target: Number(mSnap.data().targetDoors) }
+                  : { key: targetKey, status: 'empty' });
+              }, () => setTargetData({ key: targetKey, status: 'error' }));
+              return;
+            }
+          }
+          setTargetData({ key: targetKey, status: 'empty' });
+          } catch { setTargetData({ key: targetKey, status: 'error' }); }
+        }, () => setTargetData({ key: targetKey, status: 'error' }));
+      }
+    }, () => setTargetData({ key: targetKey, status: 'error' }));
+    return () => {
+      unsubUser();
+      unsubAsm?.();
+      unsubEmailDoc?.();
+    };
+  }, [uid, month, targetKey, enabled]);
+  return targetData.key === targetKey ? targetData : { key: targetKey, status: 'loading' };
+}
+
 export function MySalesTarget() {
   const [month, setMonth] = useState(getTodayDateString().slice(0, 7));
   const today = getTodayDateString();
   const uid = auth.currentUser?.uid;
-  const targetKey = `${uid || ''}:${month}`;
-  const [targetData, setTargetData] = useState<{ key: string; status: string; target?: number }>({ key: '', status: 'loading' });
+  const targetData = useSalesMonthlyTarget(month);
   const dailyKey = `${uid || ''}:${today}`;
   const [dailyData, setDailyData] = useState<{ key: string; status: string; doors?: number; targetDoors?: number }>({ key: '', status: 'loading' });
   const [dailyDraft, setDailyDraft] = useState('');
   const [dailyTargetDraft, setDailyTargetDraft] = useState('');
   const [savingDaily, setSavingDaily] = useState(false);
   const [dailyMessage, setDailyMessage] = useState('');
-  useEffect(() => {
-    if (!uid || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return undefined;
-    return onSnapshot(doc(db, 'users', uid, 'salesTargets', month), snapshot => {
-      setTargetData(snapshot.exists()
-        ? { key: targetKey, status: 'ready', target: Number(snapshot.data().targetDoors) }
-        : { key: targetKey, status: 'empty' });
-    }, () => setTargetData({ key: targetKey, status: 'error' }));
-  }, [uid, month, targetKey]);
   useEffect(() => {
     if (!uid) return undefined;
     return onSnapshot(doc(db, 'users', uid, 'dailySales', today), snapshot => {
@@ -215,7 +299,7 @@ export function MySalesTarget() {
       setDailyTargetDraft(targetDoors === undefined ? '' : String(targetDoors));
     }, () => setDailyData({ key: dailyKey, status: 'error' }));
   }, [uid, today, dailyKey]);
-  const targetState = targetData.key === targetKey ? targetData.status : 'loading';
+  const targetState = targetData.status;
   const dailyState = dailyData.key === dailyKey ? dailyData.status : 'loading';
 
   async function saveDailySales(event: FormEvent) {

@@ -1348,6 +1348,7 @@ export default function OrganizationManagementView({
         existingUsers={employees}
         currentUser={currentUser}
         onEmployeeUpdated={(updated) => {
+          setProfileDrawerEmployee(previous => previous && String(previous.id || previous.employeeId) === String(updated.id || updated.employeeId) ? { ...previous, ...updated } : previous);
           if (onEmployeeUpdated) onEmployeeUpdated(updated);
           showToast('Employee profile updated successfully.');
         }}

@@ -7,6 +7,7 @@ import {
   ChevronLeft, ChevronRight, Menu, X
 } from 'lucide-react';
 import { getTodayDateString } from '../dateUtils';
+import { isSuperAdminUser } from '../components/SuperAdminView';
 import { DIRECTOR_DEPARTMENTS } from './departmentData';
 
 export const DIRECTOR_OPS_NAV = [
@@ -14,7 +15,8 @@ export const DIRECTOR_OPS_NAV = [
     label: 'OVERVIEW',
     items: [
       { id: 'doo_dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'doo_departments', label: 'All Departments', icon: Settings2 }
+      { id: 'doo_departments', label: 'All Departments', icon: Settings2 },
+      { id: 'doo_super_admin', label: 'Super Admin', icon: Settings2, superAdminOnly: true }
     ]
   },
   {
@@ -48,6 +50,7 @@ export const DIRECTOR_OPS_NAV = [
 ];
 
 const PAGE_META = {
+  doo_super_admin: { title: 'Super Admin', subtitle: 'Role page visibility' },
   doo_dashboard: { title: 'Director of Operations', subtitle: 'Operations Control | Performance | Execution' },
   doo_daily_report: { title: 'Daily Operations', subtitle: 'CSO, Operations Manager and CFO → General Manager → Managing Director' },
   doo_role_report: { title: 'My Daily Report', subtitle: 'Daily reporting checklist' },
@@ -58,7 +61,7 @@ const PAGE_META = {
   doo_finance_overview: { title: 'Finance Overview', subtitle: 'CFO Financial Performance Summary' },
   doo_dept_oversight: { title: 'Department Performance', subtitle: 'CSO, Operations Head & CFO organizational oversight' },
   doo_departments: { title: 'Departments', subtitle: 'Department tasks, people and reports' },
-  doo_tasks: { title: 'Schedule', subtitle: '1-month schedule plan, assignments & status' },
+  doo_tasks: { title: 'Schedule', subtitle: '1-month schedule plan and status' },
   doo_assign_task: { title: 'Assign Task', subtitle: 'Pick the person, set priority and due time' },
   doo_approvals: { title: 'Approvals Inbox', subtitle: 'Everything waiting for your decision' },
   doo_todo: { title: 'My To-Do', subtitle: 'Personal action list for Director of Operations' },
@@ -96,7 +99,7 @@ export default function DirectorOpsShell({
 
   const department = DIRECTOR_DEPARTMENTS.find(item => activePage === `doo_department_${item.id}`);
   const meta = department ? { title: department.name, subtitle: 'Department tasks, people and reports' } : PAGE_META[activePage] || PAGE_META.doo_dashboard;
-  const userName = currentUser?.name || currentUser?.employeeName || 'Director of Operations';
+  const userName = currentUser?.fullName || currentUser?.name || currentUser?.employeeName || 'Director of Operations';
   const initials = userName
     .split(' ')
     .filter(Boolean)
@@ -126,7 +129,7 @@ export default function DirectorOpsShell({
           )}
         </div>
         {isMobile ? (
-          <button onClick={() => setMobileOpen(false)} className="p-1 rounded-lg hover:bg-white/10">
+          <button aria-label="Close menu" onClick={() => setMobileOpen(false)} className="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/10">
             <X className="w-4 h-4" />
           </button>
         ) : (
@@ -145,7 +148,7 @@ export default function DirectorOpsShell({
               </div>
             )}
             <div className="space-y-0.5">
-              {sec.items.map((item) => {
+              {sec.items.filter(item => !item.superAdminOnly || isSuperAdminUser(currentUser)).map((item) => {
                 const Icon = item.icon;
                 const active = activePage === item.id;
                 const badgeCount = item.badgeKey ? badges[item.badgeKey] || 0 : 0;
@@ -153,7 +156,7 @@ export default function DirectorOpsShell({
                   <button
                     key={item.id}
                     onClick={() => handleNav(item)}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[12px] font-medium transition-colors ${
+                    className={`w-full min-h-11 flex items-center justify-between px-2.5 py-2 rounded-lg text-[12px] font-medium transition-colors ${
                       active
                         ? 'bg-[#0877C9] text-white'
                         : item.isDanger
@@ -194,12 +197,12 @@ export default function DirectorOpsShell({
 
   return (
     <div className="min-h-screen flex bg-[#f0f3f8] text-[#172033]">
-      <aside className={`hidden lg:block shrink-0 ${collapsed ? 'w-[68px]' : 'w-[232px]'} sticky top-0 h-screen z-30`}>
+      <aside className={`hidden md:block shrink-0 ${collapsed ? 'w-[68px]' : 'w-[232px]'} sticky top-0 h-screen z-30`}>
         {renderSidebar(false)}
       </aside>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 md:hidden flex">
           <div className="fixed inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
           <div className="relative w-68 max-w-[85vw] h-full z-10">{renderSidebar(true)}</div>
         </div>
@@ -209,15 +212,15 @@ export default function DirectorOpsShell({
         <header className="sticky top-0 z-20 bg-white border-b border-[#E4E7EC] px-4 sm:px-6 py-2.5">
           <div className="flex items-center justify-between gap-3 max-w-[1600px] mx-auto">
             <div className="flex items-center gap-3 min-w-0">
-
+              <button type="button" aria-label="Open menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} className="md:hidden grid h-11 w-11 shrink-0 place-items-center rounded-lg text-[#14283F] hover:bg-slate-100"><Menu className="h-5 w-5" /></button>
               <div className="min-w-0">
                 <h1 className="text-lg sm:text-2xl leading-tight font-bold text-[#172033] truncate">{meta.title}</h1>
-                <div className="text-[11px] text-[#64748B] truncate">{meta.subtitle}</div>
+                <div className="hidden md:block text-[11px] text-[#64748B] truncate">{meta.subtitle}</div>
               </div>
             </div>
 
             <div className="flex items-center gap-2.5">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#E4E7EC] bg-[#F3F6FA]">
+              <div className="hidden md:flex items-center gap-1.5 min-h-11 px-2.5 py-1 rounded-lg border border-[#E4E7EC] bg-[#F3F6FA]">
                 <Calendar className="w-3.5 h-3.5 text-[#64748B]" />
                 <input
                   type="date"
@@ -228,7 +231,7 @@ export default function DirectorOpsShell({
               </div>
               <button
                 onClick={() => onNavigate('doo_reminders')}
-                className="relative p-1.5 rounded-lg border border-[#E4E7EC] hover:bg-[#F3F6FA]"
+                className="relative grid h-11 w-11 place-items-center rounded-lg border border-[#E4E7EC] hover:bg-[#F3F6FA]"
                 aria-label="Notifications"
               >
                 <Bell className="w-4 h-4 text-[#64748B]" />
@@ -238,15 +241,16 @@ export default function DirectorOpsShell({
                   </span>
                 )}
               </button>
-              <div className="hidden sm:flex items-center gap-2 pl-2"><span className="grid h-9 w-9 place-items-center rounded-full bg-[#0c2548] text-xs font-bold text-white">{initials}</span><span className="text-xs font-medium text-[#172033]">{userName}</span></div>
+              <div className="flex items-center gap-2"><span aria-label={userName} className="grid h-11 w-11 place-items-center rounded-full bg-[#0c2548] text-xs font-bold text-white">{initials}</span><span className="hidden lg:inline text-xs font-medium text-[#172033]">{userName}</span></div>
             </div>
           </div>
+          <div className="md:hidden mt-2 flex items-center gap-2 rounded-lg border border-[#E4E7EC] bg-[#F3F6FA] px-3"><Calendar className="h-4 w-4 text-[#64748B]" /><input aria-label="Header date" type="date" value={selectedDate || getTodayDateString()} onChange={e => onDateChange?.(e.target.value)} className="min-h-11 min-w-0 w-full bg-transparent text-sm text-[#172033]" /></div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-5 pb-20 lg:pb-5 max-w-[1600px] w-full mx-auto">{children}</main>
+        <main className="flex-1 min-w-0 p-4 sm:p-5 pb-24 md:pb-5 max-w-[1600px] w-full mx-auto">{children}</main>
 
         {/* Mobile Bottom Navigation Footer */}
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E4E7EC] px-2 py-1.5 flex items-center justify-around safe-pb">
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E4E7EC] px-2 py-1.5 flex items-center justify-around safe-pb">
           {MOBILE_FOOTER_ITEMS.map((tab) => {
             const Icon = tab.icon;
             const active = activePage === tab.id;
