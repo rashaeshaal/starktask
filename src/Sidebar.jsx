@@ -18,6 +18,7 @@ import {
 } from './permissions';
 import { isSuperAdminUser } from './components/SuperAdminView';
 import { canAccessSales } from './salesPermissions';
+import { GRANTABLE_PAGES, hasExplicitPageGrant } from './pageVisibility';
 
 /**
  * Premium Deep Forest Green Sidebar for STARK STEEL Task Management System
@@ -33,6 +34,7 @@ import { canAccessSales } from './salesPermissions';
 export default function Sidebar({ 
   currentUser, 
   hiddenPages = {},
+  personVisibility = {},
   activeTab, 
   onTabChange, 
   employeeSubFilter, 
@@ -564,6 +566,16 @@ export default function Sidebar({
                 <Package className="w-4 h-4 shrink-0" />
                 {!isCollapsed && <span>Route Reports</span>}
               </button>
+            </div>
+          )}
+          {Object.entries(GRANTABLE_PAGES).some(([id]) => hasExplicitPageGrant(personVisibility, id) && hiddenPages[id] !== false) && (
+            <div className="space-y-0.5">
+              {!isCollapsed && <p className="px-3 mb-1 text-[10px] font-semibold uppercase text-slate-400">Additional pages</p>}
+              {Object.entries(GRANTABLE_PAGES).filter(([id]) => hasExplicitPageGrant(personVisibility, id) && hiddenPages[id] !== false).map(([id, label]) => (
+                <button key={id} data-page={id} onClick={() => handleNavClick(id)} title={isCollapsed ? label : ''} className={navItemClass(activeTab === id)}>
+                  <FileCheck className="w-4 h-4 shrink-0" />{!isCollapsed && <span>{label}</span>}
+                </button>
+              ))}
             </div>
           )}
           {/* GROUP 5: ANALYTICS */}

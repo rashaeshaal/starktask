@@ -26,7 +26,7 @@ export const ENTERPRISE_EMPLOYEE_DIRECTORY = [
     "id": "emp_101",
     "email": "ihjas.k@starkdoors.com",
     "fullName": "IHJAS K",
-    "role": "Genaral Manager",
+    "role": "Director Operations",
     "department": "operations",
     "employeeId": "101",
     "reportingManagerId": null,

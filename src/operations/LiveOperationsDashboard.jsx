@@ -97,7 +97,8 @@ export default function LiveOperationsDashboard({
   hierarchyReports = [],
   pendingApprovals = [],
   onNavigate,
-  onReviewTask
+  onReviewTask,
+  showMonthlyDetails = false
 }) {
   const [sourceState, setSourceState] = useState({ date: '', data: EMPTY_SOURCE_DATA, errors: {} });
   const [taskTab, setTaskTab] = useState('Today');
@@ -276,6 +277,7 @@ export default function LiveOperationsDashboard({
       booked: todaysBookings.reduce((sum, booking) => sum + quantity(booking), 0),
       bookingCount: todaysBookings.length,
       monthlyBooked: monthBookings.reduce((sum, booking) => sum + quantity(booking), 0),
+      monthBookings,
       dispatch: dispatched(selectedEvents),
       monthlyDispatch: dispatched(monthEvents),
       myTasks,
@@ -343,6 +345,32 @@ export default function LiveOperationsDashboard({
     if (data[key] === null) return 'Loading…';
     return `${Number(value).toLocaleString('en-IN')}${suffix}`;
   };
+
+  if (showMonthlyDetails) {
+    const bookings = [...info.monthBookings].sort((a, b) => dateKey(b.bookingDate || b.bookedAt).localeCompare(dateKey(a.bookingDate || a.bookedAt)));
+    return (
+      <div className="space-y-4">
+        <section className="ops-panel">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 className="ops-title">Monthly Sales Target</h2><p className="mt-1 text-xs text-slate-500">Dealer orders from the start of the month through {dateLabel}.</p></div>
+            <button type="button" onClick={() => onNavigate('doo_dashboard')} className="ops-link text-xs">Back to dashboard</button>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Booked doors</p><p className="mt-1 text-xl font-bold">{metricValue('bookings', info.monthlyBooked)}</p></div>
+            <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Monthly target</p><p className="mt-1 text-xl font-bold">{targetState === 'loading' ? 'Loading...' : targetState === 'error' ? 'Unavailable' : salesTarget == null ? 'Not configured' : Number(salesTarget).toLocaleString('en-IN')}</p></div>
+            <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Remaining doors</p><p className="mt-1 text-xl font-bold">{monthlyProgress ? monthlyProgress.remaining.toLocaleString('en-IN') : '—'}</p></div>
+            <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Target achieved</p><p className="mt-1 text-xl font-bold">{monthlyProgress ? `${monthlyProgress.percentage}%` : '—'}</p></div>
+          </div>
+        </section>
+        <section className="ops-panel">
+          <h3 className="ops-title">Orders included in this month</h3>
+          {errors.bookings ? <p role="alert" className="mt-3 text-xs text-red-700">Could not load bookings.</p> : data.bookings === null ? <p className="mt-3 text-xs text-slate-500">Loading bookings...</p> : bookings.length === 0 ? <p className="mt-3 text-xs text-slate-500">No orders found for this period.</p> : (
+            <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs"><thead className="text-slate-500"><tr><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Dealer</th><th className="py-2 pr-3">Status</th><th className="py-2 text-right">Doors</th></tr></thead><tbody>{bookings.map(booking => <tr key={booking.id} className="border-t border-slate-100"><td className="py-2 pr-3">{dateKey(booking.bookingDate || booking.bookedAt) || '—'}</td><td className="py-2 pr-3">{booking.dealerName || booking.customerName || 'Dealer'}</td><td className="py-2 pr-3">{booking.status || '—'}</td><td className="py-2 text-right">{quantity(booking).toLocaleString('en-IN')}</td></tr>)}</tbody></table></div>
+          )}
+        </section>
+      </div>
+    );
+  }
   const priorityClass = priority => ({
     Critical: 'bg-rose-100 text-rose-700',
     High: 'bg-rose-50 text-rose-700',
@@ -422,7 +450,12 @@ export default function LiveOperationsDashboard({
 
         {/* Monthly Sales Target */}
         <section className="ops-panel">
-          <h3 className="ops-title">Monthly Sales Target</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="ops-title">Monthly Sales Target</h3>
+            <button type="button" onClick={() => onNavigate('doo_monthly_sales_details')} className="ops-link text-xs">
+              View details <ArrowRight size={13} />
+            </button>
+          </div>
           <p className="mt-1 text-[10px] text-slate-500">Dealer orders month to date through {dateLabel}</p>
           <div className="mt-4 flex items-center gap-4">
             <ProgressRing
@@ -686,42 +719,6 @@ export default function LiveOperationsDashboard({
         </div>
       </section>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(300px,1fr)]">
-        <section className="ops-panel">
-          <SectionHeading title={<>My Schedule <span className="font-normal text-slate-400">— Director Operations</span></>} action="View tasks" onAction={() => onNavigate('doo_tasks')} />
-          <div className="mt-3 flex gap-5 border-b border-slate-200">
-            {['Today', 'This Week', 'Overdue'].map(tab => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setTaskTab(tab)}
-                className={`pb-2 text-[10px] font-semibold ${taskTab === tab ? 'border-b-2 border-blue-600 text-blue-700' : 'text-slate-500'}`}
-              >
-                {tab} {taskTab === tab && `(${info.myTasks.length})`}
-              </button>
-            ))}
-          </div>
-          <div className="mt-1">
-            {info.myTasks.length ? info.myTasks.slice(0, 5).map(task => (
-              <div key={task.id} className="flex items-center gap-2 border-b border-slate-100 py-2.5 text-[10px] last:border-0">
-                <span className={`h-3.5 w-3.5 shrink-0 rounded border ${String(task.status || '').toLowerCase() === 'completed' ? 'border-emerald-600 bg-emerald-600' : 'border-slate-300 bg-white'}`} />
-                <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{task.title || 'Untitled task'}</span>
-                <span className={`rounded px-1.5 py-1 text-[8px] font-bold ${priorityClass(task.priority)}`}>{task.priority || 'Medium'}</span>
-                <span className="hidden shrink-0 text-slate-500 sm:block">
-                  {taskDateKey(task)}{task.deadlineTime ? `, ${task.deadlineTime}` : ''}
-                </span>
-              </div>
-            )) : (
-              <p className="py-7 text-center text-xs text-slate-500">No {taskTab.toLowerCase()} tasks assigned to you.</p>
-            )}
-            {info.myTasks.length > 5 && (
-              <button type="button" onClick={() => onNavigate('doo_tasks')} className="mt-2 text-[10px] font-semibold text-blue-700 hover:underline">
-                View all {info.myTasks.length} tasks
-              </button>
-            )}
-          </div>
-        </section>
-
         <section className="ops-panel">
           <div className="flex items-center justify-between gap-2">
             <SectionHeading title="Monthly KPI Summary" />
@@ -767,7 +764,6 @@ export default function LiveOperationsDashboard({
             ))}
           </div>
         </section>
-      </div>
     </div>
   );
 }

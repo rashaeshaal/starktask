@@ -41,6 +41,7 @@ import {
 } from './permissions';
 import { canAccessSales } from './salesPermissions';
 import { db } from './firebase';
+import { employeeVisibilityKey, hasExplicitPageGrant } from './pageVisibility';
 import { 
   collection, query, where, onSnapshot, addDoc, updateDoc, 
   doc, serverTimestamp, Timestamp 
@@ -69,7 +70,6 @@ import DealersDirectoryView from './DealersDirectoryView';
 import DealerBookingsView from './DealerBookingsView';
 import DispatchRoutes from './DispatchRoutes';
 import OrderWorkflowView from './OrderWorkflowView';
-import DevRoleSwitcher, { TEST_PERSONAS } from './DevRoleSwitcher';
 import { MySalesTarget, SalesStaffTargets } from './components/SalesStaffTargets';
 import DoorReturnsPage from './components/DoorReturnsPage';
 import LeadsPage from './components/LeadsPage';
@@ -110,8 +110,6 @@ export default function App() {
   const { currentUser, userProfile, loading: authLoading, logout } = useAuth();
   const todayStr = getTodayDateString();
 
-  // Dev override persona for testing RBAC live in the UI
-  const [devOverrideUser, setDevOverrideUser] = useState(null);
 
   // Master Data from Live Firestore
   const [departments, setDepartments] = useState([]);
@@ -158,8 +156,8 @@ export default function App() {
   // Announcements Banner state
   const [announcements, setAnnouncements] = useState([]);
 
-  // Active user: dev override or authenticated user profile
-  const activeEmployee = devOverrideUser || userProfile || {
+  // Active user: authenticated user profile
+  const activeEmployee = userProfile || {
     id: currentUser?.uid,
     uid: currentUser?.uid,
     fullName: currentUser?.displayName || currentUser?.email,
@@ -169,9 +167,12 @@ export default function App() {
   const [pageVisibility, setPageVisibility] = useState({});
   useEffect(() => {
     if (!currentUser?.uid) return undefined;
-    return onSnapshot(doc(db, 'orgSettings', 'pageVisibility'), snap => setPageVisibility(snap.data()?.roles || {}), () => setPageVisibility({}));
+    return onSnapshot(doc(db, 'orgSettings', 'pageVisibility'), snap => setPageVisibility(snap.data() || {}), () => setPageVisibility({}));
   }, [currentUser?.uid]);
-  const hiddenPages = pageVisibility[activeEmployee?.role] || {};
+  const roleVisibility = pageVisibility.roles?.[activeEmployee?.role] || {};
+  const personVisibility = pageVisibility.users?.[employeeVisibilityKey(activeEmployee)] || {};
+  const personGrants = pageVisibility.grants?.[employeeVisibilityKey(activeEmployee)] || {};
+  const hiddenPages = useMemo(() => Object.fromEntries(Object.entries({ ...roleVisibility, ...personVisibility, ...personGrants }).filter(([, visible]) => visible === false)), [roleVisibility, personVisibility, personGrants]);
   const workflowTasks = useMemo(() => {
     const byId = new Map();
     [...tasks, ...departmentOrderTasks].forEach(task => byId.set(task.id, task));
@@ -193,7 +194,7 @@ export default function App() {
   const salesRole = String(activeEmployee?.role || '').trim().toLowerCase();
   const canOpenAsmViews = isAsmUser || ['ssm', 'state sales manager', 'cso', 'chief sales officer', 'admin'].includes(salesRole);
   const canOpenSsmViews = ['ssm', 'state sales manager', 'cso', 'chief sales officer', 'admin'].includes(salesRole);
-  const canOpenTab = tab => tab === 'super_admin' ? isSuperAdminUser({ email: currentUser?.email }) : hiddenPages[tab] === false ? false : tab === 'asm_settings' ? canManageAsmSettings : tab === 'asm_coordinators' ? isAsmUser : ['asm_followup', 'asm_weekly_calls', 'asm_new_dealers', 'asm_notices_reports'].includes(tab) ? canOpenAsmViews : ['ssm_showrooms', 'ssm_visits', 'ssm_materials_needs', 'ssm_reports_expenses'].includes(tab) ? canOpenSsmViews : ['daily_duties', 'dealer_calls', 'sc_new_order', 'sc_targets', 'sc_evening_report', 'sc_door_photos'].includes(tab) ? canOpenSalesCoordinator : (tab === 'order_routing' || tab === 'catalog_dealers') ? canAccess(activeEmployee, PAGES.ORGANIZATION) : tab === 'edit_requests' ? true : tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
+  const canOpenTab = tab => tab === 'super_admin' ? isSuperAdminUser({ email: currentUser?.email }) : hiddenPages[tab] === false ? false : hasExplicitPageGrant(personGrants, tab) ? true : ['staff_messages', 'staff_self_service'].includes(tab) ? true : tab === 'asm_settings' ? canManageAsmSettings : tab === 'asm_coordinators' ? isAsmUser : ['asm_followup', 'asm_weekly_calls', 'asm_new_dealers', 'asm_notices_reports'].includes(tab) ? canOpenAsmViews : ['ssm_showrooms', 'ssm_visits', 'ssm_materials_needs', 'ssm_reports_expenses'].includes(tab) ? canOpenSsmViews : ['daily_duties', 'dealer_calls', 'sc_new_order', 'sc_targets', 'sc_evening_report', 'sc_door_photos'].includes(tab) ? canOpenSalesCoordinator : (tab === 'order_routing' || tab === 'catalog_dealers') ? canAccess(activeEmployee, PAGES.ORGANIZATION) : tab === 'edit_requests' ? true : tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
     ? ['cso', 'chief sales officer', 'asm', 'ssm', 'asst sales manager', 'assistant sales manager', 'area sales manager'].includes(String(activeEmployee?.role || '').trim().toLowerCase())
     : canAccess(activeEmployee, tab);
 
@@ -571,6 +572,7 @@ export default function App() {
       <>
         <DirectorOpsAppContainer
           currentUser={{ ...activeEmployee, email: currentUser?.email }}
+          hiddenPages={hiddenPages}
           tasks={tasks}
           scheduleLoadState={scheduleLoadState}
           employees={employees}
@@ -702,6 +704,7 @@ export default function App() {
       <Sidebar
         currentUser={{ ...activeEmployee, email: currentUser?.email }}
         hiddenPages={hiddenPages}
+        personVisibility={personGrants}
         activeTab={activeTab}
         onTabChange={(tab, sub) => {
           navigateToTabSafe(tab, sub);
@@ -982,7 +985,7 @@ export default function App() {
             {activeTab === 'staff_messages' && <StaffMessagesView currentUser={activeEmployee} employees={employees} />}
             {activeTab === 'staff_self_service' && <StaffSelfServiceView currentUser={activeEmployee} />}
             {activeTab === 'super_admin' && isSuperAdminUser({ email: currentUser?.email }) && (
-              <SuperAdminView currentUser={activeEmployee} employees={employees} dealers={dealers} bookings={bookings} onNavigate={navigateToTabSafe} />
+              <SuperAdminView currentUser={activeEmployee} employees={employees} dealers={dealers} bookings={dealerBookings} onNavigate={navigateToTabSafe} />
             )}
             {activeTab === 'reports' && canAccess(activeEmployee, PAGES.REPORTS) && (
               <ReportsView

@@ -131,25 +131,6 @@ export default function LoginScreen() {
                   className="w-full bg-[#F3F6FA] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-xs text-[#0F172A] placeholder-[#64748B]/60 outline-none transition focus:bg-white focus:border-[#14283F] focus:ring-1 focus:ring-[#14283F]"
                 />
               </div>
-
-              <div>
-                <label className="block font-medium text-[#0F172A] mb-1.5">
-                  Initial Role / Designation
-                </label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  className="w-full bg-[#F3F6FA] border border-[#E2E8F0] rounded-xl px-3 py-2.5 text-xs text-[#0F172A] outline-none transition focus:bg-white focus:border-[#14283F] focus:ring-1 focus:ring-[#14283F]"
-                >
-                  {designations.length === 0 ? (
-                    <option value="">Loading designations...</option>
-                  ) : (
-                    designations.map(d => (
-                      <option key={d} value={d}>{d}</option>
-                    ))
-                  )}
-                </select>
-              </div>
             </>
           )}
 

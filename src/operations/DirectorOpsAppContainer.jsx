@@ -32,6 +32,7 @@ import { useHierarchyReports } from './useHierarchyReports';
 
 export default function DirectorOpsAppContainer({
   currentUser,
+  hiddenPages = {},
   tasks = [],
   scheduleLoadState = 'ready',
   employees = [],
@@ -46,6 +47,17 @@ export default function DirectorOpsAppContainer({
   showToast
 }) {
   const [activePage, setActivePage] = useState('doo_dashboard');
+  const isPageVisible = (page) => {
+    const key = page.startsWith('doo_department_') ? 'doo_departments' : page;
+    return ['doo_dashboard', 'doo_super_admin'].includes(key) || hiddenPages[key] !== false;
+  };
+  const navigateToPage = (page) => {
+    if (isPageVisible(page)) setActivePage(page);
+    else showToast?.('This page is hidden for your role.', 'warning');
+  };
+  useEffect(() => {
+    if (!isPageVisible(activePage)) setActivePage('doo_dashboard');
+  }, [activePage, hiddenPages]);
   const [selectedDate, setSelectedDate] = useState(getTodayDateString());
   const hierarchyReports = useHierarchyReports(selectedDate);
   const [deptTab, setDeptTab] = useState('cso');
@@ -118,8 +130,9 @@ export default function DirectorOpsAppContainer({
   return (
     <DirectorOpsShell
       currentUser={currentUser}
+      hiddenPages={hiddenPages}
       activePage={activePage}
-      onNavigate={setActivePage}
+      onNavigate={navigateToPage}
       onSignOut={onSignOut}
       onOpenAssignModal={onOpenAssignModal}
       selectedDate={selectedDate}
@@ -127,6 +140,9 @@ export default function DirectorOpsAppContainer({
       badges={badges}
     >
       {activePage === 'doo_super_admin' && isSuperAdminUser(currentUser) && <SuperAdminView currentUser={currentUser} employees={employees} dealers={dealers} bookings={dealerBookings} />}
+      {activePage === 'doo_monthly_sales_details' && (
+        <LiveOperationsDashboard selectedDate={selectedDate} tasks={tasks} currentUser={currentUser} onNavigate={navigateToPage} showMonthlyDetails />
+      )}
       {activePage === 'doo_dashboard' && (
         <LiveOperationsDashboard
           selectedDate={selectedDate}
@@ -136,15 +152,15 @@ export default function DirectorOpsAppContainer({
           pendingApprovals={pendingApprovals}
           tasks={tasks}
           currentUser={currentUser}
-          onNavigate={setActivePage}
+          onNavigate={navigateToPage}
           onReviewTask={setApprovalTask}
         />
       )}
 
-      {(activePage === 'doo_departments' || activePage.startsWith('doo_department_')) && <DepartmentWorkspace selectedDepartment={activePage.startsWith('doo_department_') ? activePage.slice('doo_department_'.length) : null} selectedDate={selectedDate} tasks={tasks} employees={employees} bookings={dealerBookings} departmentReports={departmentReports} departmentReportsStatus={departmentReportsStatus} onSelect={id => setActivePage(id ? `doo_department_${id}` : 'doo_departments')} onNavigate={setActivePage} />}
+      {(activePage === 'doo_departments' || activePage.startsWith('doo_department_')) && <DepartmentWorkspace selectedDepartment={activePage.startsWith('doo_department_') ? activePage.slice('doo_department_'.length) : null} selectedDate={selectedDate} tasks={tasks} employees={employees} bookings={dealerBookings} departmentReports={departmentReports} departmentReportsStatus={departmentReportsStatus} onSelect={id => navigateToPage(id ? `doo_department_${id}` : 'doo_departments')} onNavigate={navigateToPage} />}
 
       {['doo_daily_report', 'doo_dept_reports', 'doo_submission_status'].includes(activePage) && (
-        <HierarchyOperationsView reports={hierarchyReports} selectedDate={selectedDate} onNavigate={setActivePage} />
+        <HierarchyOperationsView reports={hierarchyReports} selectedDate={selectedDate} onNavigate={navigateToPage} />
       )}
       {activePage === 'doo_role_report' && <DailyDepartmentReport currentUser={currentUser} employees={employees} tasks={tasks} />}
 

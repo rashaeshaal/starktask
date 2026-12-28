@@ -50,6 +50,7 @@ export const DIRECTOR_OPS_NAV = [
 ];
 
 const PAGE_META = {
+  doo_monthly_sales_details: { title: 'Monthly Sales Target', subtitle: 'Monthly bookings and target progress' },
   doo_super_admin: { title: 'Super Admin', subtitle: 'Role page visibility' },
   doo_dashboard: { title: 'Director of Operations', subtitle: 'Operations Control | Performance | Execution' },
   doo_daily_report: { title: 'Daily Operations', subtitle: 'CSO, Operations Manager and CFO → General Manager → Managing Director' },
@@ -84,6 +85,7 @@ const MOBILE_FOOTER_ITEM_IDS = new Set(MOBILE_FOOTER_ITEMS.map(item => item.id))
 
 export default function DirectorOpsShell({
   currentUser,
+  hiddenPages = {},
   activePage,
   onNavigate,
   onSignOut,
@@ -148,7 +150,7 @@ export default function DirectorOpsShell({
               </div>
             )}
             <div className="space-y-0.5">
-              {sec.items.filter(item => !item.superAdminOnly || isSuperAdminUser(currentUser)).map((item) => {
+              {sec.items.filter(item => (!item.superAdminOnly || isSuperAdminUser(currentUser)) && (['doo_dashboard', 'doo_super_admin', 'doo_signout'].includes(item.id) || hiddenPages[item.id] !== false)).map((item) => {
                 const Icon = item.icon;
                 const active = activePage === item.id;
                 const badgeCount = item.badgeKey ? badges[item.badgeKey] || 0 : 0;
@@ -220,6 +222,15 @@ export default function DirectorOpsShell({
             </div>
 
             <div className="flex items-center gap-2.5">
+              {isSuperAdminUser(currentUser) && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate(activePage === 'doo_super_admin' ? 'doo_dashboard' : 'doo_super_admin')}
+                  className="min-h-11 rounded-lg bg-[#0877C9] px-3 text-xs font-semibold text-white hover:bg-[#0663a8]"
+                >
+                  {activePage === 'doo_super_admin' ? 'Director Dashboard' : 'Super Admin'}
+                </button>
+              )}
               <div className="hidden md:flex items-center gap-1.5 min-h-11 px-2.5 py-1 rounded-lg border border-[#E4E7EC] bg-[#F3F6FA]">
                 <Calendar className="w-3.5 h-3.5 text-[#64748B]" />
                 <input
@@ -251,7 +262,7 @@ export default function DirectorOpsShell({
 
         {/* Mobile Bottom Navigation Footer */}
         <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E4E7EC] px-2 py-1.5 flex items-center justify-around safe-pb">
-          {MOBILE_FOOTER_ITEMS.map((tab) => {
+          {MOBILE_FOOTER_ITEMS.filter(tab => hiddenPages[tab.id === 'doo_department_sales' ? 'doo_departments' : tab.id] !== false).map((tab) => {
             const Icon = tab.icon;
             const active = activePage === tab.id;
             return (
@@ -291,7 +302,7 @@ export default function DirectorOpsShell({
               </div>
               <div className="grid grid-cols-3 gap-2.5">
                 {DIRECTOR_OPS_NAV.flatMap((s) => s.items)
-                  .filter((item) => !MOBILE_FOOTER_ITEM_IDS.has(item.id))
+                  .filter((item) => !MOBILE_FOOTER_ITEM_IDS.has(item.id) && (!item.superAdminOnly || isSuperAdminUser(currentUser)) && (['doo_dashboard', 'doo_super_admin', 'doo_signout'].includes(item.id) || hiddenPages[item.id] !== false))
                   .map((item, idx) => {
                     const Icon = item.icon;
                     const active = activePage === item.id;
