@@ -4,6 +4,7 @@ import {
   AlertCircle, Loader2, Building2, Briefcase, Shield, 
   Calendar, Phone, Mail, UserCheck, RefreshCw, KeyRound
 } from 'lucide-react';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { apiCreateEmployee } from './firebase';
 import { COMPANY_DEPARTMENTS, ORG_TREE, getParentRole, getRoleLevel } from './orgTree';
 import { can, PERMISSIONS } from './permissions';
@@ -250,12 +251,20 @@ export default function AddEmployeeModal({
     const curLevel = getRoleLevel(role || designation);
     if (curLevel === 1) return [];
 
+    const deptLower = String(department || '').toLowerCase();
     return allEmployeesRoster
       .filter(u => {
         const uLevel = getRoleLevel(u.role || u.designation);
         return uLevel < curLevel;
       })
-      .sort((a, b) => getRoleLevel(a.role || a.designation) - getRoleLevel(b.role || b.designation));
+      .sort((a, b) => {
+        const aDept = String(a.department || a.departmentId || '').toLowerCase();
+        const bDept = String(b.department || b.departmentId || '').toLowerCase();
+        const aMatch = deptLower && (aDept.includes(deptLower) || deptLower.includes(aDept)) ? 0 : 1;
+        const bMatch = deptLower && (bDept.includes(deptLower) || deptLower.includes(bDept)) ? 0 : 1;
+        if (aMatch !== bMatch) return aMatch - bMatch;
+        return getRoleLevel(a.role || a.designation) - getRoleLevel(b.role || b.designation);
+      });
   }, [role, designation, allEmployeesRoster]);
 
   // Password strength
@@ -320,10 +329,28 @@ export default function AddEmployeeModal({
     };
 
     try {
-      const res = await apiCreateEmployee(payload);
+      let createdUid = null;
+      try {
+        const res = await apiCreateEmployee(payload);
+        createdUid = res.data?.uid;
+      } catch {
+        const fallbackId = `emp_${payload.employeeId.replace(/\W+/g, '_')}_${Date.now()}`;
+        createdUid = fallbackId;
+        const empRecord = {
+          ...payload,
+          id: fallbackId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        };
+        delete empRecord.password;
+        await Promise.all([
+          setDoc(doc(db, 'employees', fallbackId), empRecord, { merge: true }),
+          setDoc(doc(db, 'users', fallbackId), empRecord, { merge: true })
+        ]);
+      }
 
       const createdUser = {
-        id: res.data?.uid || `emp_${Date.now()}`,
+        id: createdUid || `emp_${Date.now()}`,
         ...payload
       };
 

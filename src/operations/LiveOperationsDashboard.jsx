@@ -8,6 +8,8 @@ import {
 import { db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
 import { calculateSalesProgress } from './salesProgress';
+import { buildSalesEmployeeBreakdown } from './salesEmployeeBreakdown';
+import { ENTERPRISE_EMPLOYEE_DIRECTORY } from '../employeeDirectory';
 import { dailyTaskSummary, DIRECTOR_DEPARTMENTS, matchesDepartment, taskDateKey } from './departmentData';
 
 const dateKey = value => {
@@ -103,6 +105,7 @@ export default function LiveOperationsDashboard({
   const [sourceState, setSourceState] = useState({ date: '', data: EMPTY_SOURCE_DATA, errors: {} });
   const [taskTab, setTaskTab] = useState('Today');
   const [targetStateData, setTargetStateData] = useState({ month: '', target: null, dailyTarget: null, status: 'loading' });
+  const [salesPeopleData, setSalesPeopleData] = useState({ month: '', status: 'loading', people: [] });
   const targetMonth = selectedDate.slice(0, 7);
   const targetState = targetStateData.month === targetMonth ? targetStateData.status : 'loading';
   const salesTarget = targetStateData.month === targetMonth ? targetStateData.target : null;
@@ -121,6 +124,12 @@ export default function LiveOperationsDashboard({
       usersSnap => {
         targetUnsubs.forEach(fn => fn());
         targetUnsubs = [];
+        Object.keys(totalsByUser).forEach(key => delete totalsByUser[key]);
+        Object.keys(dailyTotalsByUser).forEach(key => delete dailyTotalsByUser[key]);
+        const people = usersSnap.docs.map(item => ({ ...item.data(), id: item.id }));
+        const targetDetails = Object.fromEntries(people.map(person => [person.id, { status: 'loading', target: null }]));
+        const updatePeople = () => setSalesPeopleData({ month: targetMonth, status: 'ready', people: people.map(person => ({ ...person, ...targetDetails[person.id] })) });
+        updatePeople();
         if (usersSnap.empty) {
           setTargetStateData({ month: targetMonth, target: null, dailyTarget: null, status: 'ready' });
           return;
@@ -141,10 +150,14 @@ export default function LiveOperationsDashboard({
               doc(db, 'users', uDoc.id, 'salesTargets', targetMonth),
               snap => {
                 totalsByUser[uDoc.id] = snap.exists() ? (Number(snap.data()?.targetDoors) || 0) : 0;
+                targetDetails[uDoc.id] = { status: 'ready', target: snap.exists() && snap.data()?.targetDoors != null ? Number(snap.data().targetDoors) : null, assignedBy: snap.exists() ? (snap.data()?.updatedBy || snap.data()?.assignedById || '') : '' };
+                updatePeople();
                 recompute();
               },
               () => {
                 totalsByUser[uDoc.id] = 0;
+                targetDetails[uDoc.id] = { status: 'error', target: null };
+                updatePeople();
                 recompute();
               }
             )
@@ -164,7 +177,7 @@ export default function LiveOperationsDashboard({
           );
         });
       },
-      () => setTargetStateData({ month: targetMonth, target: null, dailyTarget: null, status: 'error' })
+      () => { setTargetStateData({ month: targetMonth, target: null, dailyTarget: null, status: 'error' }); setSalesPeopleData({ month: targetMonth, status: 'error', people: [] }); }
     );
     return () => {
       unsubUsers();
@@ -347,26 +360,27 @@ export default function LiveOperationsDashboard({
   };
 
   if (showMonthlyDetails) {
-    const bookings = [...info.monthBookings].sort((a, b) => dateKey(b.bookingDate || b.bookedAt).localeCompare(dateKey(a.bookingDate || a.bookedAt)));
+    const peopleState = salesPeopleData.month === targetMonth ? salesPeopleData.status : 'loading';
+    const { rows, unassignedDoors } = buildSalesEmployeeBreakdown(salesPeopleData.month === targetMonth ? salesPeopleData.people : [], info.monthBookings, ENTERPRISE_EMPLOYEE_DIRECTORY);
+    const allocationsComplete = rows.every(person => person.status === 'ready');
+    rows.sort((a, b) => String(a.fullName || a.name || a.email || '').localeCompare(String(b.fullName || b.name || b.email || '')));
     return (
       <div className="space-y-4">
         <section className="ops-panel">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><h2 className="ops-title">Monthly Sales Target</h2><p className="mt-1 text-xs text-slate-500">Dealer orders from the start of the month through {dateLabel}.</p></div>
+            <div><h2 className="ops-title">Sales employee targets and bookings</h2><p className="mt-1 text-xs text-slate-500">Monthly targets and booked doors through {dateLabel}.</p></div>
             <button type="button" onClick={() => onNavigate('doo_dashboard')} className="ops-link text-xs">Back to dashboard</button>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Booked doors</p><p className="mt-1 text-xl font-bold">{metricValue('bookings', info.monthlyBooked)}</p></div>
-            <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Monthly target</p><p className="mt-1 text-xl font-bold">{targetState === 'loading' ? 'Loading...' : targetState === 'error' ? 'Unavailable' : salesTarget == null ? 'Not configured' : Number(salesTarget).toLocaleString('en-IN')}</p></div>
-            <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Remaining doors</p><p className="mt-1 text-xl font-bold">{monthlyProgress ? monthlyProgress.remaining.toLocaleString('en-IN') : '—'}</p></div>
-            <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Target achieved</p><p className="mt-1 text-xl font-bold">{monthlyProgress ? `${monthlyProgress.percentage}%` : '—'}</p></div>
-          </div>
-        </section>
-        <section className="ops-panel">
-          <h3 className="ops-title">Orders included in this month</h3>
-          {errors.bookings ? <p role="alert" className="mt-3 text-xs text-red-700">Could not load bookings.</p> : data.bookings === null ? <p className="mt-3 text-xs text-slate-500">Loading bookings...</p> : bookings.length === 0 ? <p className="mt-3 text-xs text-slate-500">No orders found for this period.</p> : (
-            <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs"><thead className="text-slate-500"><tr><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Dealer</th><th className="py-2 pr-3">Status</th><th className="py-2 text-right">Doors</th></tr></thead><tbody>{bookings.map(booking => <tr key={booking.id} className="border-t border-slate-100"><td className="py-2 pr-3">{dateKey(booking.bookingDate || booking.bookedAt) || '—'}</td><td className="py-2 pr-3">{booking.dealerName || booking.customerName || 'Dealer'}</td><td className="py-2 pr-3">{booking.status || '—'}</td><td className="py-2 text-right">{quantity(booking).toLocaleString('en-IN')}</td></tr>)}</tbody></table></div>
-          )}
+          {peopleState === 'loading' || (data.bookings === null && !errors.bookings) ? <p className="mt-4 text-xs text-slate-500">Loading sales employees and bookings...</p>
+            : peopleState === 'error' || errors.bookings ? <p role="alert" className="mt-4 text-xs text-red-700">Could not load sales employees or bookings. Check your access and connection.</p>
+            : rows.length === 0 ? <p className="mt-4 text-xs text-slate-500">No sales employee accounts found.</p>
+            : <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-xs"><thead className="text-slate-500"><tr><th className="py-2 pr-3">Sales employee</th><th className="py-2 pr-3">Role</th><th className="py-2 pr-3 text-right">Monthly target</th><th className="py-2 pr-3 text-right">Allocated to team</th><th className="py-2 pr-3 text-right">Remaining target</th><th className="py-2 pr-3 text-right">Own booked doors</th><th className="py-2 text-right">Own progress</th></tr></thead><tbody>{rows.map(person => {
+              const remainingTarget = allocationsComplete && person.status === 'ready' && person.target != null ? Math.max(0, person.target - person.allocatedTarget) : null;
+              const progress = remainingTarget != null ? calculateSalesProgress(remainingTarget, person.bookedDoors) : null;
+              return <tr key={person.id} className="border-t border-slate-100"><td className="py-3 pr-3 font-semibold">{person.fullName || person.name || person.email || 'Sales employee'}</td><td className="py-3 pr-3">{person.role || 'Sales'}</td><td className="py-3 pr-3 text-right">{person.status === 'loading' ? 'Loading...' : person.status === 'error' ? 'Unavailable' : person.status === 'conflict' ? 'Conflicting targets' : person.target == null ? 'Not set' : person.target.toLocaleString('en-IN')}</td><td className="py-3 pr-3 text-right">{allocationsComplete && person.target != null ? person.allocatedTarget.toLocaleString('en-IN') : '-'} </td><td className="py-3 pr-3 text-right">{remainingTarget == null ? '-' : remainingTarget.toLocaleString('en-IN')}</td><td className="py-3 pr-3 text-right">{person.bookedDoors.toLocaleString('en-IN')}</td><td className="py-3 text-right">{progress ? `${progress.percentage}%` : '?'}</td></tr>;
+            })}</tbody></table></div>}
+          <p className="mt-4 text-xs text-slate-500">Allocated targets are based on the employee who last assigned each target. Remaining target is the monthly target minus targets assigned to team members. Own progress uses the remaining target.</p>
+          {peopleState === 'ready' && !errors.bookings && data.bookings !== null && unassignedDoors > 0 && <p className="mt-4 text-xs text-slate-500">{unassignedDoors.toLocaleString('en-IN')} booked doors could not be matched to a sales employee.</p>}
         </section>
       </div>
     );
