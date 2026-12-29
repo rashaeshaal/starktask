@@ -343,10 +343,7 @@ export default function AddEmployeeModal({
           updatedAt: serverTimestamp()
         };
         delete empRecord.password;
-        await Promise.all([
-          setDoc(doc(db, 'employees', fallbackId), empRecord, { merge: true }),
-          setDoc(doc(db, 'users', fallbackId), empRecord, { merge: true })
-        ]);
+        await setDoc(doc(db, 'users', fallbackId), empRecord, { merge: true });
       }
 
       const createdUser = {
