@@ -38,7 +38,7 @@ const PAYMENT_STATUSES = [
 ];
 
 export default function SalesCoordinatorCallsView({ currentUser, dealers: propDealers = [] }) {
-  const today = getTodayDateString();
+  const [today, setToday] = useState(getTodayDateString);
   const uid = String(currentUser?.uid || currentUser?.id || currentUser?.employeeId || 'unknown');
   const userRegion = String(currentUser?.region || currentUser?.state || '').trim().toLowerCase();
   const isManager = ['asm', 'ssm', 'cso', 'chief sales officer', 'gm', 'general manager', 'md', 'managing director', 'admin'].some((r) =>
@@ -47,6 +47,7 @@ export default function SalesCoordinatorCallsView({ currentUser, dealers: propDe
 
   const [dealers, setDealers] = useState(() => coordinatorDealers(propDealers, currentUser));
   const [callLogs, setCallLogs] = useState([]);
+  const [yesterdayCalledIds, setYesterdayCalledIds] = useState(new Set());
   const [dealerTargets, setDealerTargets] = useState({});
   const [bookedDoors, setBookedDoors] = useState({});
   const [progressError, setProgressError] = useState(false);
@@ -100,6 +101,30 @@ export default function SalesCoordinatorCallsView({ currentUser, dealers: propDe
       setCallLogs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
     return () => unsub();
+  }, [uid, today, isManager]);
+
+  useEffect(() => {
+    if (!uid || !today) return undefined;
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    const yesterday = d.toISOString().slice(0, 10);
+    const q = isManager
+      ? query(collection(db, 'salesCoordinatorCallLogs'), where('date', '==', yesterday))
+      : query(
+          collection(db, 'salesCoordinatorCallLogs'),
+          where('userId', '==', uid),
+          where('date', '==', yesterday)
+        );
+    return onSnapshot(q, (snap) => {
+      const ids = new Set();
+      snap.docs.forEach((docSnap) => {
+        const data = docSnap.data();
+        if (data.callResult === 'spoke' || data.callResult === 'not_called') {
+          ids.add(String(data.dealerId));
+        }
+      });
+      setYesterdayCalledIds(ids);
+    });
   }, [uid, today, isManager]);
 
   useEffect(() => {
@@ -184,9 +209,15 @@ export default function SalesCoordinatorCallsView({ currentUser, dealers: propDe
       const logsB = callsByDealer[String(b.id)] || [];
       const doneA = logsA.some((l) => l.callResult === 'spoke' || l.callResult === 'not_called') ? 1 : 0;
       const doneB = logsB.some((l) => l.callResult === 'spoke' || l.callResult === 'not_called') ? 1 : 0;
-      return doneA - doneB;
+      if (doneA !== doneB) return doneA - doneB;
+      if (yesterdayCalledIds.size > 0) {
+        const missedA = yesterdayCalledIds.has(String(a.id)) ? 1 : 0;
+        const missedB = yesterdayCalledIds.has(String(b.id)) ? 1 : 0;
+        if (missedA !== missedB) return missedA - missedB;
+      }
+      return 0;
     });
-  }, [dealers, search, filterMode, callsByDealer]);
+  }, [dealers, search, filterMode, callsByDealer, yesterdayCalledIds]);
 
   const openCallModal = (dealer) => {
     setSelectedDealer(dealer);
@@ -341,14 +372,22 @@ export default function SalesCoordinatorCallsView({ currentUser, dealers: propDe
             {today} · {currentUser?.region || currentUser?.state || 'All Regions'}
           </p>
         </div>
-        <button
-          type="button"
-          disabled={remainingDealers.length === 0}
-          onClick={() => remainingDealers[0] && openCallModal(remainingDealers[0])}
-          className="rounded-xl bg-[#1D63D8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1552B8] disabled:opacity-50 cursor-pointer"
-        >
-          Start calling next dealer
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="date"
+            value={today}
+            onChange={(e) => setToday(e.target.value || getTodayDateString())}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs"
+          />
+          <button
+            type="button"
+            disabled={remainingDealers.length === 0}
+            onClick={() => remainingDealers[0] && openCallModal(remainingDealers[0])}
+            className="rounded-xl bg-[#1D63D8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1552B8] disabled:opacity-50 cursor-pointer"
+          >
+            Start calling next dealer
+          </button>
+        </div>
       </header>
 
       {/* Dark Navy Hero Banner */}

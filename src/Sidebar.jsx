@@ -544,7 +544,6 @@ export default function Sidebar({
               </button>
             )}
           </div>
-          <div className="space-y-0.5"><button data-page="daily_report" onClick={() => handleNavClick('daily_report')} title={isCollapsed ? 'Daily Report' : ''} className={navItemClass(activeTab === 'daily_report')}>{activePill(activeTab === 'daily_report')}<FileCheck className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Daily Report</span>}</button></div>
           {(qualityControlUser || transportUser || accountsUser) && (
             <div className="space-y-0.5">
               <button

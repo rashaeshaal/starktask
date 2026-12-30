@@ -5,24 +5,38 @@ import { db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
 import { useReportBookings } from './useReportBookings';
 import { dealerDailySales } from './dealerDailySales';
+import { bookingsForSalesManager } from './salesReportScope';
 
 export default function DailyDealerSalesReport({ currentUser }) {
   const [date, setDate] = useState(getTodayDateString);
   const [employees, setEmployees] = useState([]);
+  const [accounts, setAccounts] = useState([]);
+  const [staffLoadState, setStaffLoadState] = useState('loading');
   const [selectedAsmId, setSelectedAsmId] = useState('all');
   const bookings = useReportBookings(currentUser);
 
   useEffect(() => {
-    getDocs(collection(db, 'employees'))
-      .then(snap => setEmployees(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
-      .catch(() => setEmployees([]));
+    let active = true;
+    Promise.all([getDocs(collection(db, 'employees')), getDocs(collection(db, 'users'))])
+      .then(([staff, users]) => { if (active) { setEmployees(staff.docs.map(d => ({ ...d.data(), id: d.id }))); setAccounts(users.docs.map(d => ({ ...d.data(), id: d.id }))); setStaffLoadState('ready'); } })
+      .catch(() => { if (active) setStaffLoadState('error'); });
+    return () => { active = false; };
   }, []);
 
   const asms = useMemo(() => {
+    const managerIds = new Set(
+      employees.map(e => e.reportingManagerId || e.reportsTo).filter(Boolean)
+    );
     return employees
       .filter(emp => {
         const r = String(emp.role || emp.designation || '').toLowerCase();
-        return r.includes('asm') || r.includes('area sales manager');
+        const dept = String(emp.department || emp.departmentId || '').toLowerCase();
+        return (
+          r.includes('asm') ||
+          r.includes('area sales') ||
+          r.includes('sales manager') ||
+          (dept === 'sales' && (managerIds.has(emp.id) || managerIds.has(emp.employeeId)))
+        );
       })
       .sort((a, b) => String(a.fullName || a.name || '').localeCompare(String(b.fullName || b.name || '')));
   }, [employees]);
@@ -30,22 +44,8 @@ export default function DailyDealerSalesReport({ currentUser }) {
   const filteredBookings = useMemo(() => {
     if (selectedAsmId === 'all') return bookings.items;
     const asm = asms.find(a => a.id === selectedAsmId);
-    if (!asm) return bookings.items;
-    const asmIds = new Set([asm.id, asm.uid, asm.employeeId].filter(Boolean));
-    const allowedUserIds = new Set(asmIds);
-    employees.forEach(emp => {
-      const mgr = emp.reportingManagerId || emp.reportsTo || '';
-      if (asmIds.has(mgr)) {
-        [emp.id, emp.uid, emp.employeeId].filter(Boolean).forEach(id => allowedUserIds.add(id));
-      }
-    });
-    return bookings.items.filter(b =>
-      allowedUserIds.has(b.createdByUid) ||
-      allowedUserIds.has(b.assignedToId) ||
-      allowedUserIds.has(b.salesExecutiveId) ||
-      allowedUserIds.has(b.createdBy)
-    );
-  }, [bookings.items, selectedAsmId, asms, employees]);
+    return bookingsForSalesManager(bookings.items, employees, accounts, asm);
+  }, [bookings.items, selectedAsmId, asms, employees, accounts]);
 
   const rows = useMemo(() => dealerDailySales(filteredBookings, date), [filteredBookings, date]);
   const total = rows.reduce((sum, row) => sum + row.doors, 0);
@@ -76,7 +76,10 @@ export default function DailyDealerSalesReport({ currentUser }) {
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div>
           <h1 className="text-2xl font-bold text-[#14283F]">Daily Sales Report</h1>
-          <p className="mt-1 text-sm text-slate-500">Dealer bookings for the selected date</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Dealer bookings for <span className="font-semibold text-[#14283F]">{date}</span>
+            {selectedAsmId !== 'all' && ` · ${asms.find(a => a.id === selectedAsmId)?.fullName || 'ASM'}`}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-end gap-3 print:hidden">
@@ -85,6 +88,7 @@ export default function DailyDealerSalesReport({ currentUser }) {
             <select
               value={selectedAsmId}
               onChange={e => setSelectedAsmId(e.target.value)}
+              disabled={staffLoadState !== 'ready'}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-[#0F2744] focus:border-[#14283F] focus:outline-none"
             >
               <option value="all">All ASMs</option>
@@ -129,6 +133,7 @@ export default function DailyDealerSalesReport({ currentUser }) {
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {staffLoadState === 'error' && <p role="alert" className="mb-4 text-sm text-red-700">Could not load staff reporting relationships. The ASM filter is unavailable.</p>}
         {bookings.status === 'loading' ? (
           <p className="py-6 text-sm text-slate-500">Loading sales report…</p>
         ) : bookings.status === 'error' || bookings.status === 'unavailable' ? (
@@ -139,7 +144,10 @@ export default function DailyDealerSalesReport({ currentUser }) {
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="bg-[#14283F] text-white">
+                <tr
+                  className="bg-[#14283F] text-white"
+                  style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                >
                   <th scope="col" className="px-5 py-3.5 font-semibold">Dealer</th>
                   <th scope="col" className="w-44 px-5 py-3.5 text-right font-semibold">Total No of Doors</th>
                 </tr>
@@ -159,7 +167,10 @@ export default function DailyDealerSalesReport({ currentUser }) {
                 )}
               </tbody>
               <tfoot>
-                <tr className="bg-slate-100 border-t-2 border-[#14283F] text-base font-bold text-[#14283F]">
+                <tr
+                  className="bg-slate-100 border-t-2 border-[#14283F] text-base font-bold text-[#14283F]"
+                  style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                >
                   <th scope="row" className="px-5 py-3.5 text-left">TOTAL SALE</th>
                   <td className="px-5 py-3.5 text-right">{total}</td>
                 </tr>
