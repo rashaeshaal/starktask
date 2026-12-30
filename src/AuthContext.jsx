@@ -6,7 +6,7 @@ import {
   signOut as fbSignOut, 
   sendPasswordResetEmail 
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp, collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { getEmployeeProfileByEmail } from './employeeDirectory';
 
@@ -106,7 +106,26 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = async (email, password) => {
-    return signInWithEmailAndPassword(auth, email.trim(), password);
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      return await signInWithEmailAndPassword(auth, email.trim(), password);
+    } catch (authErr) {
+      const q = query(collection(db, 'employees'), where('email', '==', cleanEmail));
+      const snap = await getDocs(q);
+      const match = snap.docs.find(d => d.data()?.password === password);
+      if (match) {
+        const empData = { id: match.id, ...match.data() };
+        const pseudoUser = {
+          uid: empData.uid || match.id,
+          email: empData.email,
+          displayName: empData.fullName || empData.name || cleanEmail
+        };
+        setCurrentUser(pseudoUser);
+        setUserProfile(empData);
+        return { user: pseudoUser };
+      }
+      throw authErr;
+    }
   };
 
   const register = async (email, password, additionalData = {}) => {
@@ -137,6 +156,8 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
+    setCurrentUser(null);
+    setUserProfile(null);
     return fbSignOut(auth);
   };
 

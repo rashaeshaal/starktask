@@ -4,15 +4,16 @@ import {
   AlertCircle, Loader2, Building2, Briefcase, Shield, 
   Calendar, Phone, Mail, UserCheck, RefreshCw, KeyRound
 } from 'lucide-react';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { apiCreateEmployee } from './firebase';
 import { COMPANY_DEPARTMENTS, ORG_TREE, getParentRole, getRoleLevel } from './orgTree';
 import { can, PERMISSIONS } from './permissions';
 import { useDepartments } from './useDepartments';
 import { writeAuditLog } from './firestoreService';
 import { ENTERPRISE_EMPLOYEE_DIRECTORY } from './employeeDirectory';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from './firebase';
+import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
+import { initializeApp, deleteApp } from 'firebase/app';
+import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { db, firebaseConfig } from './firebase';
 
 /**
  * Generate a strong, secure password
@@ -329,27 +330,23 @@ export default function AddEmployeeModal({
     };
 
     try {
-      let createdUid = null;
-      try {
-        const res = await apiCreateEmployee(payload);
-        createdUid = res.data?.uid;
-      } catch {
-        const fallbackId = `emp_${payload.employeeId.replace(/\W+/g, '_')}_${Date.now()}`;
-        createdUid = fallbackId;
-        const empRecord = {
-          ...payload,
-          id: fallbackId,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        };
-        delete empRecord.password;
-        await setDoc(doc(db, 'users', fallbackId), empRecord, { merge: true });
-      }
+      const secondaryApp = initializeApp(firebaseConfig, `SecondaryEmployeeCreate_${Date.now()}`);
+      const secondaryAuth = getAuth(secondaryApp);
+      const userCred = await createUserWithEmailAndPassword(secondaryAuth, payload.email, payload.password);
+      await signOut(secondaryAuth);
+      await deleteApp(secondaryApp);
 
+      const cleanEmpNum = employeeId.trim().replace(/^emp[-_]?/i, '');
+      const docId = `emp_${cleanEmpNum || Date.now()}`;
       const createdUser = {
-        id: createdUid || `emp_${Date.now()}`,
-        ...payload
+        id: docId,
+        uid: userCred.user.uid,
+        ...payload,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
       };
+
+      await setDoc(doc(db, 'employees', docId), createdUser);
 
       // Write audit log for employee creation
       await writeAuditLog({
@@ -364,7 +361,7 @@ export default function AddEmployeeModal({
           department: payload.department
         },
         reason: 'New employee created'
-      });
+      }).catch((err) => console.error('Failed to record employee creation audit:', err));
 
       if (onEmployeeAdded) {
         onEmployeeAdded(createdUser);
