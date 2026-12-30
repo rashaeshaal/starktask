@@ -171,8 +171,11 @@ export default function App() {
     return onSnapshot(doc(db, 'orgSettings', 'pageVisibility'), snap => setPageVisibility(snap.data() || {}), () => setPageVisibility({}));
   }, [currentUser?.uid]);
   const roleVisibility = pageVisibility.roles?.[activeEmployee?.role] || {};
-  const personVisibility = pageVisibility.users?.[employeeVisibilityKey(activeEmployee)] || {};
-  const personGrants = pageVisibility.grants?.[employeeVisibilityKey(activeEmployee)] || {};
+  const visibilityKey = employeeVisibilityKey({ ...activeEmployee, email: currentUser?.email || activeEmployee?.email });
+  const personVisibility = pageVisibility.users?.[visibilityKey] || {};
+  const savedGrants = pageVisibility.grants?.[visibilityKey] || {};
+  const personGrants = { ...savedGrants, ...(personVisibility.dealers === true && savedGrants.dealers !== false ? { dealers: true } : {}) };
+  const canViewGrantedDealers = hasExplicitPageGrant(personGrants, 'dealers') && personVisibility.dealers !== false;
   const hiddenPages = useMemo(() => Object.fromEntries(Object.entries({ ...roleVisibility, ...personVisibility, ...personGrants }).filter(([, visible]) => visible === false)), [roleVisibility, personVisibility, personGrants]);
   const workflowTasks = useMemo(() => {
     const byId = new Map();
@@ -239,7 +242,7 @@ export default function App() {
     }, userProfile);
     const unsubTeams = subscribeToTeams(setTeams, userProfile);
     const unsubMembers = subscribeToTeamMembers(setTeamMembers, userProfile);
-    const unsubDealers = subscribeToDealers(setDealers, userProfile);
+    const unsubDealers = subscribeToDealers(setDealers, { ...userProfile, canViewGrantedDealers });
     setBookingsLoadState('loading');
     const unsubBookings = subscribeToDealerBookings((list) => { setDealerBookings(list); setBookingsLoadState('ready'); }, userProfile, () => { setDealerBookings([]); setBookingsLoadState('error'); });
 
@@ -252,7 +255,7 @@ export default function App() {
       unsubDealers && unsubDealers();
       unsubBookings && unsubBookings();
     };
-  }, [currentUser?.uid, userProfile?.role, userProfile?.department, userProfile?.departmentId]);
+  }, [currentUser?.uid, userProfile?.role, userProfile?.department, userProfile?.departmentId, canViewGrantedDealers]);
 
   // 2. Real-time Tasks & Notifications Stream filtered strictly by RBAC scope
   useEffect(() => {
@@ -839,10 +842,10 @@ export default function App() {
             )}
 
             {/* VIEW 2.5: Dedicated Dealers Directory View */}
-            {activeTab === 'dealers' && canAccess(activeEmployee, PAGES.DEALERS) && (
-              salesDetailView !== 'dealers' ? <SalesDirectoryOverview currentUser={activeEmployee} dealers={dealers} bookings={dealerBookings} employees={employees} onManage={() => setSalesDetailView('dealers')} /> : <div><button onClick={() => setSalesDetailView('')} className="mb-4 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold">← Dealer overview</button>
+            {activeTab === 'dealers' && canOpenTab('dealers') && (
+              salesDetailView !== 'dealers' ? <SalesDirectoryOverview currentUser={{ ...activeEmployee, canViewGrantedDealers }} dealers={dealers} bookings={dealerBookings} employees={employees} onManage={() => setSalesDetailView('dealers')} /> : <div><button onClick={() => setSalesDetailView('')} className="mb-4 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold">← Dealer overview</button>
               <DealersDirectoryView
-                currentUser={activeEmployee}
+                currentUser={{ ...activeEmployee, canViewGrantedDealers }}
                 dealers={dealers}
                 bookings={dealerBookings}
                 employees={employees}

@@ -308,7 +308,7 @@ export default function Sidebar({
           </div>
 
           {/* GROUP 3: SALES NETWORK / FINANCE ORDERS (Where authorized) */}
-          {(canSeeMySales || canSeeReturns || canSeeBookings || (showSalesModule && canSeeDealers)) && (
+          {(canSeeMySales || canSeeReturns || canSeeBookings || canSeeDealers) && (
             <div>
               {!isCollapsed && (
                 <p className="px-3 text-[10px] font-semibold text-[#C1D5C9]/70 uppercase tracking-wider mb-1.5">
@@ -556,10 +556,10 @@ export default function Sidebar({
               </button>
             </div>
           )}
-          {Object.entries(GRANTABLE_PAGES).some(([id]) => hasExplicitPageGrant(personVisibility, id) && hiddenPages[id] !== false) && (
+          {Object.entries(GRANTABLE_PAGES).some(([id]) => hasExplicitPageGrant(personVisibility, id) && hiddenPages[id] !== false && !(id === 'dealers' && canSeeDealers)) && (
             <div className="space-y-0.5">
               {!isCollapsed && <p className="px-3 mb-1 text-[10px] font-semibold uppercase text-slate-400">Additional pages</p>}
-              {Object.entries(GRANTABLE_PAGES).filter(([id]) => hasExplicitPageGrant(personVisibility, id) && hiddenPages[id] !== false).map(([id, label]) => (
+              {Object.entries(GRANTABLE_PAGES).filter(([id]) => hasExplicitPageGrant(personVisibility, id) && hiddenPages[id] !== false && !(id === 'dealers' && canSeeDealers)).map(([id, label]) => (
                 <button key={id} data-page={id} onClick={() => handleNavClick(id)} title={isCollapsed ? label : ''} className={navItemClass(activeTab === id)}>
                   <FileCheck className="w-4 h-4 shrink-0" />{!isCollapsed && <span>{label}</span>}
                 </button>

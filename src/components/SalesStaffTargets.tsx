@@ -301,6 +301,34 @@ export function MySalesTarget() {
   }, [uid, today, dailyKey]);
   const targetState = targetData.status;
   const dailyState = dailyData.key === dailyKey ? dailyData.status : 'loading';
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [todayBookings, setTodayBookings] = useState<any[]>([]);
+  const [bookingsLoading, setBookingsLoading] = useState(true);
+
+  useEffect(() => {
+    if (!uid) {
+      setTodayBookings([]);
+      setBookingsLoading(false);
+      return undefined;
+    }
+    setBookingsLoading(true);
+    return onSnapshot(
+      query(collection(db, 'dealerBookings'), where('bookingDate', '==', selectedDate)),
+      snapshot => {
+        const list = snapshot.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .filter((b: any) =>
+            b.createdByUid === uid ||
+            b.assignedToId === uid ||
+            b.salesExecutiveId === uid ||
+            b.createdBy === uid
+          );
+        setTodayBookings(list);
+        setBookingsLoading(false);
+      },
+      () => setBookingsLoading(false)
+    );
+  }, [uid, selectedDate]);
 
   async function saveDailySales(event: FormEvent) {
     event.preventDefault();
@@ -329,13 +357,130 @@ export function MySalesTarget() {
     }
   }
 
-  return <section className="ops-panel">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 className="ops-title">My sales</h2>
-        <p className="mt-2 text-sm">{targetState === 'loading' ? 'Loading target…' : targetState === 'error' ? 'Target unavailable.' : targetState === 'empty' ? 'No target assigned for this month.' : `Monthly target: ${targetData.target} doors`}</p>
+  return <div className="space-y-4">
+    <section className="ops-panel">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h3 className="text-sm font-bold text-[#172B40]">
+          {selectedDate === today ? "Today's Door Bookings" : `Door Bookings (${selectedDate})`} ({todayBookings.length})
+        </h3>
+        <input
+          type="date"
+          className="task-form-input text-xs py-1 px-2.5"
+          value={selectedDate}
+          onChange={e => setSelectedDate(e.target.value || today)}
+        />
       </div>
-      <label className="text-xs font-semibold">Target month<input type="month" className="task-form-input" value={month} onChange={event => setMonth(event.target.value)}/></label>
-    </div>
-  </section>;
+      {bookingsLoading ? (
+        <p className="text-xs text-[#64748B]">Loading today&apos;s bookings…</p>
+      ) : todayBookings.length === 0 ? (
+        <p className="text-xs text-[#64748B]">No door bookings recorded for today.</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {todayBookings.map(b => {
+            const doorsCount = b.totalQuantity ?? b.quantity ?? b.doors ?? 0;
+            const status = b.status || 'Booked';
+            const statusStyle =
+              status === 'Delivered' || status === 'Completed'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : status === 'Cancelled'
+                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                : 'bg-blue-50 text-blue-700 border-blue-200';
+            return (
+              <div key={b.id} className="rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col justify-between">
+                <div className="h-1.5 bg-gradient-to-r from-[#14283F] via-blue-600 to-indigo-500" />
+                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                  <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#172B40] truncate">{b.dealerName || 'Dealer'}</p>
+                      {(b.requiredByDate || b.deliveryDate) && (
+                        <p className="text-[11px] text-slate-500">Req by: <span className="font-semibold text-slate-700">{b.requiredByDate || b.deliveryDate}</span></p>
+                      )}
+                    </div>
+                    <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusStyle}`}>
+                      {status}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 text-xs">
+                    <div className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500 font-medium">Customer</span>
+                        <span className="font-bold text-[#172B40] text-right truncate">{b.customerName || '—'}</span>
+                      </div>
+                      {(b.customerPhone || b.phone) && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-500 font-medium">Phone</span>
+                          <span className="font-semibold text-blue-700">{b.customerPhone || b.phone}</span>
+                        </div>
+                      )}
+                      {(b.deliveryAddress || b.area || b.pincode || b.pinCode) && (
+                        <p className="text-[11px] text-slate-600 leading-snug pt-1 border-t border-slate-200/60">
+                          {[b.deliveryAddress || b.area, b.pincode || b.pinCode].filter(Boolean).join(' - ')}
+                        </p>
+                      )}
+                    </div>
+
+                    {Array.isArray(b.lines) && b.lines.length > 0 ? (
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block">Doors</span>
+                        {b.lines.map((line: any, idx: number) => (
+                          <div key={idx} className="rounded-xl bg-indigo-50/60 border border-indigo-100 px-3 py-2 flex items-center justify-between gap-2">
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-bold text-indigo-950">{line.model || line.doorModel || 'Door'}</span>
+                                {line.hand && (
+                                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${line.hand === 'RH' ? 'bg-amber-100 text-amber-800' : 'bg-teal-100 text-teal-800'}`}>
+                                    {line.hand}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                                {line.handle && (
+                                  <span className="px-2 py-0.5 rounded-md bg-white border border-indigo-100 text-slate-700 font-medium">
+                                    Handle: {line.handle}
+                                  </span>
+                                )}
+                                {line.size && (
+                                  <span className="px-2 py-0.5 rounded-md bg-white border border-indigo-100 text-slate-700 font-medium">
+                                    {line.size}
+                                  </span>
+                                )}
+                                {line.category && (
+                                  <span className="px-2 py-0.5 rounded-md bg-white border border-indigo-100 text-slate-600">
+                                    {line.category}
+                                  </span>
+                                )}
+                                {line.otherProduct && line.otherProduct !== 'None' && (
+                                  <span className="px-2 py-0.5 rounded-md bg-purple-50 border border-purple-200 text-purple-800 font-medium">
+                                    + {line.otherProduct}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <span className="shrink-0 px-2 py-1 rounded-lg bg-indigo-600 text-white font-bold text-xs">
+                              ×{line.quantity ?? 1}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (b.doorModel || b.modelName || b.productName) && (
+                      <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-50/60 border border-indigo-100 px-3 py-2">
+                        <span className="text-slate-600 font-medium">Door Model</span>
+                        <span className="font-bold text-indigo-950 truncate">{b.doorModel || b.modelName || b.productName}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs">
+                    <span className="text-slate-500 font-semibold">Total Doors</span>
+                    <span className="px-3 py-0.5 rounded-full bg-[#14283F] text-white font-bold">{doorsCount}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  </div>;
 }

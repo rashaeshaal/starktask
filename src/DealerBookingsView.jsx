@@ -60,8 +60,7 @@ export default function DealerBookingsView({
 
   const scopedDealers = useMemo(() => {
     const source = dealers.length > 0 ? dealers : STARK_DEALER_DIRECTORY;
-    const filtered = filterDealersByScope(source, currentUser, employees);
-    return filtered.length > 0 ? filtered : source;
+    return filterDealersByScope(source, currentUser, employees);
   }, [dealers, currentUser, employees]);
 
   // Tab Filter: 'today' | 'week' | 'due_soon' | 'overdue' | 'all'

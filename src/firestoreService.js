@@ -511,7 +511,7 @@ export async function createNotification({ recipientId, title, message, type = '
  */
 export function subscribeToDealers(callback, user) {
   if (!user) { callback([]); return () => {}; }
-  const all = hasCompanyReadScope(user) || ['chief sales officer', 'cso'].includes(String(user.role || '').trim().toLowerCase());
+  const all = user.canViewGrantedDealers || hasCompanyReadScope(user) || ['chief sales officer', 'cso'].includes(String(user.role || '').trim().toLowerCase());
   const uid = user.authUid || user.uid || user.id;
   if (!all && !uid) { callback([]); return () => {}; }
   const q = all ? query(collection(db, DEALERS_COL)) : query(collection(db, DEALERS_COL), where('assignedToId', '==', uid));

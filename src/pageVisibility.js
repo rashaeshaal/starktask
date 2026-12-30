@@ -7,6 +7,7 @@ export function employeeVisibilityKey(employee) {
 
 // Pages with explicit support for an employee-level grant in the standard workspace.
 export const GRANTABLE_PAGES = {
+  dealers: 'Dealers',
   daily_duties: 'Daily Duties',
   dealer_calls: 'Dealer Calls',
   sc_targets: 'Dealer Targets',

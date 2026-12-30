@@ -7,6 +7,7 @@ import { isConfiguredSalesReport } from './salesReportingChain';
  */
 export function canAccessSales(user) {
   if (!user) return false;
+  if (user.canViewGrantedDealers) return true;
   if (canViewAll(user) || isGlobalManager(user)) return true;
 
   const dept = (user.department || user.departmentId || '').toLowerCase();
@@ -116,7 +117,7 @@ function canReadAllSalesRecords(user) {
 
 export function filterDealersByScope(dealers = [], user) {
   if (!user) return [];
-  if (canReadAllSalesRecords(user)) return dealers;
+  if (user.canViewGrantedDealers || canReadAllSalesRecords(user)) return dealers;
   const uid = String(user.authUid || user.uid || user.id || '');
   return uid ? dealers.filter(dealer => String(dealer.assignedToId || '') === uid) : [];
 }

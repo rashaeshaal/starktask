@@ -378,62 +378,6 @@ export default function ReportsView({ tasks = [], employees = [], currentUser })
             ))}
           </div>
 
-          {userRole !== 'operations head' && (
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-            <div className="p-4 border-b border-[#E2E8F0]">
-              <h2 className="text-sm font-bold text-[#172B40]">
-                Employee Task Performance ({teamReports.length})
-              </h2>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-[#F3F6FA] border-b border-[#E2E8F0] text-[#64748B] font-semibold text-[11px]">
-                  <tr>
-                    <th className="py-3 px-4">Employee</th>
-                    <th className="py-3 px-4">Designation</th>
-                    <th className="py-3 px-4">Assigned</th>
-                    <th className="py-3 px-4">Completed</th>
-                    <th className="py-3 px-4">In Progress</th>
-                    <th className="py-3 px-4">Pending</th>
-                    <th className="py-3 px-4">Overdue</th>
-                    <th className="py-3 px-4">Rate</th>
-                    <th className="py-3 px-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
-                  {teamReports.map(({ employee, metrics }) => {
-                    const eid = employee.id || employee.uid || employee.employeeId;
-                    return (
-                      <tr key={eid} className="hover:bg-[#F3F6FA]">
-                        <td className="py-3 px-4 font-bold text-[#172B40]">
-                          {employee.fullName || employee.name}
-                        </td>
-                        <td className="py-3 px-4 text-[#64748B]">{employee.role || employee.designation}</td>
-                        <td className="py-3 px-4 font-semibold">{metrics.assigned}</td>
-                        <td className="py-3 px-4 text-emerald-700 font-semibold">{metrics.completed}</td>
-                        <td className="py-3 px-4 text-amber-700">{metrics.inProgress}</td>
-                        <td className="py-3 px-4">{metrics.pending}</td>
-                        <td className="py-3 px-4 text-rose-700 font-semibold">{metrics.overdue}</td>
-                        <td className="py-3 px-4 font-bold text-[#14283F]">{metrics.completionRate}%</td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setDrillEmployee(employee)}
-                            className="px-2.5 py-1 rounded-lg border border-[#E2E8F0] hover:bg-white text-[#14283F] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>View Report</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          )}
-
           {reportingLevel >= 3 && (
             <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-2xs space-y-4">
               <div className="flex items-center justify-between">
