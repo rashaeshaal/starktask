@@ -6,7 +6,7 @@ import { canAccessSales } from '../salesPermissions';
 export function useReportBookings(user) {
   const [state, setState] = useState({ status:'loading', items:[] });
   const role = String(user?.role || '').trim().toLowerCase();
-  const companySales = ['managing director','md','executive director','general manager','gm','director operations','director of operations','director of operations (doo)','chief sales officer','cso'].includes(role);
+  const companySales = ['managing director','md','executive director','general manager','gm','director operations','director of operations','director of operations (doo)','chief sales officer','cso','operations head'].includes(role);
   const uid = auth.currentUser?.uid || '';
   const userId = user?.id || '';
   const employeeId = user?.employeeId || '';

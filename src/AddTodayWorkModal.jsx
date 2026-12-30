@@ -7,6 +7,8 @@ import {
 import { TASK_STATUSES, TASK_PRIORITIES } from './rbac';
 import { getTodayDateString, isDailyWorkLogLocked, isTodayLogWindowOpen } from './dateUtils';
 import { uploadTaskAttachment, createFirestoreTask } from './firestoreService';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from './firebase';
 import { canAccessSales, filterDealersByScope } from './salesPermissions';
 import { normalizeRoleName } from './permissions';
 
@@ -83,6 +85,31 @@ export default function AddTodayWorkModal({
   const [priority, setPriority] = useState(TASK_PRIORITIES.MEDIUM);
   const [selectedDealerName, setSelectedDealerName] = useState('');
   const [linkedBookingId, setLinkedBookingId] = useState('');
+  const [teamMembers, setTeamMembers] = useState([]);
+  const [assignedToId, setAssignedToId] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setAssignedToId('');
+    const myId = currentUser?.id || currentUser?.uid || '';
+    const myEmpId = currentUser?.employeeId || '';
+    getDocs(collection(db, 'employees'))
+      .then(snap => {
+        const list = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .filter(emp => {
+            const eid = emp.id || emp.uid || '';
+            if (!eid || eid === myId) return false;
+            const status = String(emp.employmentStatus || emp.status || 'active').toLowerCase();
+            if (status === 'inactive' || status === 'terminated') return false;
+            const mgr = emp.reportingManagerId || emp.reportsTo || '';
+            return mgr === myId || (myEmpId && mgr === myEmpId);
+          })
+          .sort((a, b) => String(a.fullName || a.name || '').localeCompare(String(b.fullName || b.name || '')));
+        setTeamMembers(list);
+      })
+      .catch(() => setTeamMembers([]));
+  }, [isOpen, currentUser?.id, currentUser?.uid, currentUser?.employeeId, userDept]);
 
   // Daily cutoff lock check
   const isCutoffLocked = isDailyWorkLogLocked(todayStr);
@@ -277,10 +304,10 @@ export default function AddTodayWorkModal({
       createdAt: timestamp,
       lastUpdated: timestamp,
 
-      assignedToId: currentUser?.id || currentUser?.uid,
-      assignedTo: currentUser?.id || currentUser?.uid,
-      assignedToName: currentUser?.fullName || currentUser?.name || 'Self Logged',
-      assignedToRole: currentUser?.role || 'Staff',
+      assignedToId: (teamMembers.find(m => (m.id || m.uid) === assignedToId)?.id || currentUser?.id || currentUser?.uid),
+      assignedTo: (teamMembers.find(m => (m.id || m.uid) === assignedToId)?.id || currentUser?.id || currentUser?.uid),
+      assignedToName: (teamMembers.find(m => (m.id || m.uid) === assignedToId)?.fullName || teamMembers.find(m => (m.id || m.uid) === assignedToId)?.name || currentUser?.fullName || currentUser?.name || 'Self Logged'),
+      assignedToRole: (teamMembers.find(m => (m.id || m.uid) === assignedToId)?.role || currentUser?.role || 'Staff'),
       department: finalDept,
       departmentId: finalDept,
 
@@ -288,7 +315,7 @@ export default function AddTodayWorkModal({
       createdByName: currentUser?.fullName || currentUser?.name || 'Self Logged',
       createdByRole: currentUser?.role || 'Staff',
 
-      selfLogged: true,
+      selfLogged: !assignedToId,
       isWorkLog: true,
 
       // Finance fields
@@ -645,6 +672,26 @@ export default function AddTodayWorkModal({
                     />
                   </div>
                 </div>
+              </div>
+            )}
+
+            {teamMembers.length > 0 && (
+              <div>
+                <label className="block text-xs font-semibold text-[#172B40] mb-1.5">
+                  Assign To
+                </label>
+                <select
+                  value={assignedToId}
+                  onChange={(e) => setAssignedToId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-sm text-[#172B40] focus:outline-none focus:border-[#14283F]"
+                >
+                  <option value="">Myself ({currentUser?.fullName || currentUser?.name || 'Self'})</option>
+                  {teamMembers.map(m => (
+                    <option key={m.id} value={m.id}>
+                      {m.fullName || m.name} — {m.role || m.designation || 'Staff'}
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
 

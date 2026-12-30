@@ -85,6 +85,7 @@ import ApprovalsInbox from './operations/ApprovalsInbox';
 import { SalesAreaDesign, SalesExecutiveMobile } from './components/SalesDesignViews';
 import { SalesDirectoryOverview, SalesOrdersOverview } from './components/SalesOperationsViews';
 import DailyDepartmentReport from './components/DailyDepartmentReport';
+import DailyDealerSalesReport from './components/DailyDealerSalesReport';
 import SalesCoordinatorDutiesView from './salesCoordinator/SalesCoordinatorDutiesView';
 import SalesCoordinatorCallsView from './salesCoordinator/SalesCoordinatorCallsView';
 import SalesCoordinatorOrderView from './salesCoordinator/SalesCoordinatorOrderView';
@@ -969,7 +970,7 @@ export default function App() {
                 currentUser={activeEmployee}
               />
             )}
-            {activeTab === 'daily_report' && <DailyDepartmentReport currentUser={activeEmployee} employees={employees} tasks={tasks} />}
+            {activeTab === 'daily_report' && (String(activeEmployee?.role || '').trim().toLowerCase() === 'operations head' ? <DailyDealerSalesReport currentUser={activeEmployee} /> : <DailyDepartmentReport currentUser={activeEmployee} employees={employees} tasks={tasks} />)}
             {activeTab === 'asm_settings' && canManageAsmSettings && <AsmSettings currentUser={activeEmployee} />}
             {activeTab === 'asm_coordinators' && isAsmUser && <AsmCoordinatorFollowup currentUser={activeEmployee} />}
             {activeTab === 'asm_weekly_calls' && isAsmUser && <AsmWeeklyCalls currentUser={activeEmployee} />}

@@ -536,11 +536,13 @@ export default function Sidebar({
               <Users className={`w-4 h-4 shrink-0 ${activeTab === 'staff_messages' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
               {!isCollapsed && <span>Staff Messages</span>}
             </button>
-            <button data-page="staff_self_service" onClick={() => handleNavClick('staff_self_service')} title={isCollapsed ? 'My Portal' : ''} className={navItemClass(activeTab === 'staff_self_service')}>
-              {activePill(activeTab === 'staff_self_service')}
-              <ContactRound className={`w-4 h-4 shrink-0 ${activeTab === 'staff_self_service' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
-              {!isCollapsed && <span>My Portal</span>}
-            </button>
+            {canAccess(currentUser, 'staff_self_service') && (
+              <button data-page="staff_self_service" onClick={() => handleNavClick('staff_self_service')} title={isCollapsed ? 'My Portal' : ''} className={navItemClass(activeTab === 'staff_self_service')}>
+                {activePill(activeTab === 'staff_self_service')}
+                <ContactRound className={`w-4 h-4 shrink-0 ${activeTab === 'staff_self_service' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+                {!isCollapsed && <span>My Portal</span>}
+              </button>
+            )}
           </div>
           <div className="space-y-0.5"><button data-page="daily_report" onClick={() => handleNavClick('daily_report')} title={isCollapsed ? 'Daily Report' : ''} className={navItemClass(activeTab === 'daily_report')}>{activePill(activeTab === 'daily_report')}<FileCheck className="w-4 h-4 shrink-0" />{!isCollapsed && <span>Daily Report</span>}</button></div>
           {(qualityControlUser || transportUser || accountsUser) && (

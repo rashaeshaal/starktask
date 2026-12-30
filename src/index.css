@@ -2,11 +2,11 @@
 
 @theme {
   --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
-  --color-page: #F5F4FA; --color-surface: #FFFFFF;
-  --color-ink: #1F2340; --color-secondary: #475069;
-  --color-lavender: #E9E2FF; --color-peach: #FFE3D3; --color-pastel-blue: #DBEAFE;
+  --color-page: #F8FAFC; --color-surface: #FFFFFF;
+  --color-ink: #0F2744; --color-secondary: #475569;
+  --color-lavender: #E8EFF7; --color-peach: #FFE3D3; --color-pastel-blue: #DBEAFE;
   --color-mint: #D8F1E6; --color-butter: #FDF0C8; --color-rose: #FBE0EA;
-  --color-accent-purple: #6C4FD8; --color-accent-orange: #C2410C; --color-accent-blue: #1D4ED8;
+  --color-accent-purple: #14283F; --color-accent-orange: #C2410C; --color-accent-blue: #1D4ED8;
   --color-accent-green: #1D6B55; --color-accent-amber: #A16207; --color-accent-pink: #BE185D;
 }
 
@@ -29,8 +29,8 @@
 
   body, html {
     font-family: var(--font-sans);
-    background-color: #F5F4FA;
-    color: #1F2340;
+    background-color: #F8FAFC;
+    color: #0F2744;
     -webkit-font-smoothing: antialiased;
   }
 

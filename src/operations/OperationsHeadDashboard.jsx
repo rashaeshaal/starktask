@@ -14,7 +14,7 @@ function dateText(value) {
 
 export default function OperationsHeadDashboard({ bookings = [], bookingsLoadState = 'loading', onNavigate }) {
   const today = getTodayDateString();
-  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedDate, setSelectedDate] = useState(today);
   const filteredBookings = useMemo(() => selectedDate ? bookings.filter((booking) => {
     const value = booking.bookingDate || booking.bookedAt || booking.createdAt;
     return (value?.toDate ? getTodayDateString(value.toDate()) : String(value || '').slice(0, 10)) === selectedDate;
@@ -56,7 +56,7 @@ export default function OperationsHeadDashboard({ bookings = [], bookingsLoadSta
           <h1 className="text-2xl font-bold">Door Booking Dashboard</h1>
           <p className="mt-1 text-sm text-slate-500">Track bookings from order through dispatch and delivery.</p>
         </div>
-        <div className="flex flex-wrap items-end gap-2"><label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">Booking date<input type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800" /></label>{selectedDate && <button type="button" onClick={() => setSelectedDate('')} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600">All dates</button>}<button type="button" onClick={() => onNavigate?.('bookings')} className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">View Door Bookings <ArrowRight className="h-4 w-4" /></button></div>
+        <div className="flex flex-wrap items-end gap-2"><label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">Booking date<input type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value || today)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800" /></label></div>
       </div>
 
       {bookingsLoadState === 'loading' ? (
@@ -94,7 +94,7 @@ export default function OperationsHeadDashboard({ bookings = [], bookingsLoadSta
           </section>
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="flex items-center gap-2 border-b border-slate-100 p-6"><Package className="h-5 w-5 text-blue-700" /><h2 className="font-bold">Booking details</h2></div>
-            {recentBookings.length ? <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{['Booking', 'Dealer / Customer', 'Booked', 'Doors', 'Payment', 'Status'].map((heading) => <th key={heading} className="px-6 py-3 font-semibold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{recentBookings.map((booking) => <tr key={booking.id}><td className="px-6 py-4 font-medium">{booking.bookingNumber || booking.orderNumber || booking.id}</td><td className="px-6 py-4">{booking.dealerName || booking.customerName || '—'}{booking.dealerName && booking.customerName && <span className="block text-xs text-slate-500">{booking.customerName}</span>}</td><td className="px-6 py-4">{dateText(booking.bookingDate || booking.bookedAt || booking.createdAt)}</td><td className="px-6 py-4">{quantity(booking)}</td><td className="px-6 py-4">{booking.paymentStatus || booking.accountsClearance || '—'}</td><td className="px-6 py-4"><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{booking.status || 'Status unavailable'}</span></td></tr>)}</tbody></table></div> : <p className="p-6 text-sm text-slate-500">Bookings will appear here when they are available.</p>}
+            {recentBookings.length ? <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{['Dealer / Customer', 'Booked', 'Doors', 'Payment', 'Status'].map((heading) => <th key={heading} className="px-6 py-3 font-semibold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{recentBookings.map((booking) => <tr key={booking.id}><td className="px-6 py-4">{booking.dealerName || booking.customerName || '—'}{booking.dealerName && booking.customerName && <span className="block text-xs text-slate-500">{booking.customerName}</span>}</td><td className="px-6 py-4">{dateText(booking.bookingDate || booking.bookedAt || booking.createdAt)}</td><td className="px-6 py-4">{quantity(booking)}</td><td className="px-6 py-4">{booking.paymentStatus || booking.accountsClearance || '—'}</td><td className="px-6 py-4"><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{booking.status || 'Status unavailable'}</span></td></tr>)}</tbody></table></div> : <p className="p-6 text-sm text-slate-500">Bookings will appear here when they are available.</p>}
           </section>
         </>
       )}
