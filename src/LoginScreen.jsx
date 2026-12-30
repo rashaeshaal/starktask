@@ -89,9 +89,7 @@ export default function LoginScreen() {
         
         {/* Company Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#14283F] text-white shadow-sm mb-1">
-            <Building2 className="w-6 h-6 text-emerald-400" />
-          </div>
+          <img src="/stark-logo.png" alt="STARK Steel Doors" className="mx-auto w-52 max-w-full" />
         
         
           <p className="text-xs sm:text-sm text-[#64748B]">

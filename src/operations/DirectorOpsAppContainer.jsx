@@ -34,6 +34,7 @@ export default function DirectorOpsAppContainer({
   currentUser,
   hiddenPages = {},
   tasks = [],
+  notifications = [],
   scheduleLoadState = 'ready',
   employees = [],
   departments = [],
@@ -49,7 +50,7 @@ export default function DirectorOpsAppContainer({
   const [activePage, setActivePage] = useState('doo_dashboard');
   const isPageVisible = (page) => {
     const key = page.startsWith('doo_department_') ? 'doo_departments' : page;
-    return ['doo_dashboard', 'doo_super_admin'].includes(key) || hiddenPages[key] !== false;
+    return ['doo_dashboard', 'doo_super_admin', 'doo_notifications'].includes(key) || hiddenPages[key] !== false;
   };
   const navigateToPage = (page) => {
     if (isPageVisible(page)) setActivePage(page);
@@ -90,8 +91,9 @@ export default function DirectorOpsAppContainer({
   const badges = useMemo(() => {
     const pendingReports = departmentReports.filter((r) => r.status === 'submitted').length;
     const openIssues = tasks.filter((t) => String(t.status || '').toLowerCase() === 'blocked').length;
-    return { pendingReports, openIssues };
-  }, [departmentReports, tasks]);
+    const unreadNotifications = notifications.filter(notification => !notification.read).length;
+    return { pendingReports, openIssues, unreadNotifications };
+  }, [departmentReports, tasks, notifications]);
 
   const handleSaveOverallReport = async (payload) => {
     try {
@@ -151,6 +153,7 @@ export default function DirectorOpsAppContainer({
           hierarchyReports={hierarchyReports}
           pendingApprovals={pendingApprovals}
           tasks={tasks}
+          employees={employees}
           currentUser={currentUser}
           onNavigate={navigateToPage}
           onReviewTask={setApprovalTask}
@@ -203,6 +206,7 @@ export default function DirectorOpsAppContainer({
 
       {activePage === 'doo_tasks' && (
         <GMTaskOversightView
+          hideMetrics
           tasks={tasks}
           currentUser={currentUser}
           loadState={scheduleLoadState}
@@ -257,6 +261,27 @@ export default function DirectorOpsAppContainer({
         />
       )}
 
+      {activePage === 'doo_notifications' && (
+        <section className="ops-panel">
+          <h2 className="ops-title">Notifications</h2>
+          {notifications.length === 0 ? <p className="mt-4 text-sm text-slate-500">No notifications yet.</p> : (
+            <div className="mt-3 divide-y divide-slate-100">
+              {notifications.map(notification => (
+                <div key={notification.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-slate-900">{notification.title || 'Notification'} {!notification.read && <span className="ml-1 text-xs text-blue-700">New</span>}</p>
+                    {notification.message && <p className="mt-1 text-xs text-slate-600">{notification.message}</p>}
+                  </div>
+                  {!notification.read && <button type="button" className="ops-link text-xs" onClick={async () => {
+                    try { await updateDoc(doc(db, 'notifications', notification.id), { read: true }); }
+                    catch { showToast?.('Could not mark notification as read.', 'error'); }
+                  }}>Mark as read</button>}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       {activePage === 'doo_reminders' && <TodoReminderView currentUser={currentUser} />}
 
       {activePage === 'doo_calendar' && <GMCalendarView tasks={tasks} />}

@@ -137,15 +137,7 @@ export default function GMShell({
       {/* Brand Header */}
       <div className="flex items-center justify-between px-4 py-4 border-b border-white/10">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#087F8C] border border-white/15 flex items-center justify-center font-bold text-sm tracking-wide shrink-0">
-            SS
-          </div>
-          {(!collapsed || isMobile) && (
-            <div className="min-w-0">
-              <div className="text-xs font-bold tracking-wider text-white truncate">STARK STEEL DOORS</div>
-              <div className="text-[11px] text-emerald-200/80 truncate">Executive Command</div>
-            </div>
-          )}
+          {collapsed && !isMobile ? <img src="/stark-icon-192.png" alt="STARK Steel Doors" className="h-9 w-9 rounded-xl bg-white object-contain" /> : <div className="min-w-0"><img src="/stark-logo.png" alt="STARK Steel Doors" className="w-32 max-w-full rounded-lg bg-white" /><div className="text-[11px] text-slate-300 truncate">Executive Command</div></div>}
         </div>
         {isMobile ? (
           <button
@@ -231,7 +223,7 @@ export default function GMShell({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F3F6FA] text-[#172B40]">
+    <div className="min-h-screen flex bg-[#F5F4FA] text-[#1F2340]">
       {/* Desktop Sidebar */}
       <aside
         className={`hidden lg:block shrink-0 transition-all duration-200 ${
@@ -365,7 +357,7 @@ export default function GMShell({
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 p-4 sm:p-6 pb-20 lg:pb-6 max-w-[1600px] w-full mx-auto">{children}</main>
+        <main className="workspace-content flex-1 p-4 sm:p-6 pb-20 lg:pb-6 max-w-[1600px] w-full mx-auto">{children}</main>
 
         {/* Mobile Bottom Navigation Footer */}
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-2 py-1.5 flex items-center justify-around safe-pb">

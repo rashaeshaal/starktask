@@ -80,7 +80,7 @@ export function ToastProvider({ children }) {
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl bg-white/95 backdrop-blur-md shadow-2xl border border-[#E2E8F0] border-l-4 transition-all duration-300 animate-in slide-in-from-top-3 fade-in ${
+              className={`pointer-events-auto flex items-start gap-3 p-4 rounded-[20px] bg-white backdrop-blur-md shadow-[0_10px_28px_rgba(31,35,64,0.14)] border-l-4 transition-all duration-300 animate-in slide-in-from-top-3 fade-in ${
                 isSuccess
                   ? 'border-l-[#16845B] text-[#172B40]'
                   : isError
@@ -103,7 +103,8 @@ export function ToastProvider({ children }) {
 
               <button
                 onClick={() => removeToast(toast.id)}
-                className="text-white/60 hover:text-white p-0.5 rounded-lg transition shrink-0"
+                aria-label="Dismiss notification"
+                className="text-[#475069] hover:text-[#1F2340] p-1 rounded-lg transition shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -117,7 +118,7 @@ export function ToastProvider({ children }) {
          ======================================================== */}
       {confirmDialog && (
         <div className="fixed inset-0 z-[10000] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-200 space-y-4">
+          <div className="bg-white rounded-[28px] max-w-md w-full p-6 shadow-[0_10px_28px_rgba(31,35,64,0.18)] animate-in zoom-in-95 duration-200 space-y-4">
             
             <div className="flex items-center gap-3">
               <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
@@ -152,7 +153,7 @@ export function ToastProvider({ children }) {
                     ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
                     : confirmDialog.type === 'warning'
                     ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
-                    : 'bg-[#14283F] hover:bg-[#1D3854] shadow-emerald-900/20'
+                    : 'bg-[#5137AD] hover:bg-[#403088] shadow-purple-900/20'
                 }`}
               >
                 {confirmDialog.confirmText}

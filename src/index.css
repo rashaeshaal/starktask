@@ -1,12 +1,16 @@
 @import "tailwindcss";
 
-@layer base {
-  @font-face {
-    font-family: 'Creato Display';
-    font-style: normal;
-    font-display: swap;
-  }
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --color-page: #F5F4FA; --color-surface: #FFFFFF;
+  --color-ink: #1F2340; --color-secondary: #475069;
+  --color-lavender: #E9E2FF; --color-peach: #FFE3D3; --color-pastel-blue: #DBEAFE;
+  --color-mint: #D8F1E6; --color-butter: #FDF0C8; --color-rose: #FBE0EA;
+  --color-accent-purple: #6C4FD8; --color-accent-orange: #C2410C; --color-accent-blue: #1D4ED8;
+  --color-accent-green: #1D6B55; --color-accent-amber: #A16207; --color-accent-pink: #BE185D;
+}
 
+@layer base {
   :root {
     --stark-navy: #14283F;
     --stark-navy-secondary: #1D3854;
@@ -14,42 +18,82 @@
     --stark-teal-light: #E4F3F3;
     --stark-bg: #F3F6FA;
     --stark-card: #FFFFFF;
-    --stark-text: #0A0A0A;
-    --stark-text-muted: #1F2937;
+    --stark-text: #0F172A;
+    --stark-text-muted: #64748B;
     --stark-border: #E2E8F0;
   }
 
   html {
-    font-size: 17px;
+    font-size: 16px;
   }
 
   body, html {
-    font-family: 'Creato Display', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background-color: #F3F6FA;
-    color: #0A0A0A;
+    font-family: var(--font-sans);
+    background-color: #F5F4FA;
+    color: #1F2340;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, select, textarea, svg text {
+    font-family: inherit;
   }
 }
 
-/* Global dark/black typography across all pages */
-.text-slate-400,
-.text-gray-400 {
-  color: #374151 !important;
+/* Reusable Type Scale */
+.type-page-title {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-.text-slate-500,
-.text-gray-500 {
-  color: #1F2937 !important;
+.type-card-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
 }
 
-.text-slate-600,
-.text-slate-700,
-.text-slate-800,
-.text-slate-900,
-.text-gray-600,
-.text-gray-700,
-.text-gray-800,
-.text-gray-900 {
-  color: #0A0A0A !important;
+.type-metric {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.type-body {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+.type-subtitle {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+.type-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+/* Normalize weights (400, 500, 600), tracking, and minimum 12px floor */
+.font-bold,
+.font-extrabold {
+  font-weight: 700;
+}
+
+.tracking-tight,
+.tracking-tighter {
+  letter-spacing: 0;
+}
+
+.text-\[9px\],
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 12px;
+  line-height: 16px;
 }
 
 /* Mobile View & PWA Safe Area Styles */
@@ -109,3 +153,73 @@ html, body {
   .min-h-screen { min-height: 100dvh; }
   .h-screen { height: 100dvh; }
 }
+
+/* Shared pastel surfaces and accessible controls */
+:root { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 3px solid #6C4FD8 !important; outline-offset: 3px; }
+.ops-panel { background:#fff; border:0; border-radius:28px; padding:20px; box-shadow:0 10px 28px rgba(31,35,64,.08); }
+.ops-title { color:#1F2340; font-weight:700; }
+.ops-link { color:#4531a6; }
+.ops-department { border:0; border-radius:24px; padding:16px; background:#E9E2FF; color:#1F2340; transition:transform .2s ease, box-shadow .2s ease; }
+.ops-department:nth-child(6n+2) { background:#FFE3D3; }.ops-department:nth-child(6n+3) { background:#DBEAFE; }.ops-department:nth-child(6n+4) { background:#D8F1E6; }.ops-department:nth-child(6n+5) { background:#FDF0C8; }.ops-department:nth-child(6n) { background:#FBE0EA; }
+.ops-department:hover { transform:translateY(-4px); box-shadow:0 10px 28px rgba(31,35,64,.12); }
+.ops-icon, .bento-icon { width:42px; height:42px; border-radius:14px; background:#fff; display:inline-flex; align-items:center; justify-content:center; flex:none; box-shadow:0 4px 12px rgba(31,35,64,.08); }
+.bento-icon svg { width:21px; height:21px; stroke-width:2; }
+.bento-head { display:flex; align-items:center; gap:10px; min-width:0; }
+.bento-lavender { background:#E9E2FF; }.bento-peach { background:#FFE3D3; }.bento-blue { background:#DBEAFE; }.bento-butter { background:#FDF0C8; }.bento-mint { background:#D8F1E6; }
+.bento-white-row { background:white; border:0; border-radius:16px; }
+.bento-dashboard > .bento-row > .ops-panel, .bento-dashboard > .ops-panel { animation:bento-rise .6s ease backwards; }
+.bento-row > .ops-panel:nth-child(2) { animation-delay:.08s; }.bento-row > .ops-panel:nth-child(3) { animation-delay:.16s; }.bento-row > .ops-panel:nth-child(4) { animation-delay:.24s; }
+.bento-bar { transform-origin:bottom; animation:bento-grow .6s ease both; }
+.bento-ring { animation:bento-ring .8s ease both; }
+@keyframes bento-rise { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+@keyframes bento-grow { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+@keyframes bento-ring { from { stroke-dashoffset:232.48; } }
+@media (prefers-reduced-motion:reduce) { .bento-dashboard *, .bento-dashboard > .ops-panel { animation:none !important; transition:none !important; } }
+
+/* Common form, table and overlay primitives */
+input, select, textarea { font-variant-numeric:tabular-nums; }
+.task-form-input { border-radius:16px; border-color:#d8d4e8; color:#1F2340; }
+.ops-dashboard button:not(.ops-department) { border-radius:9999px; }
+.ops-dashboard .ops-panel { min-width:0; }
+.ops-dashboard .text-slate-400, .ops-dashboard .text-slate-500 { color:#475069; }
+.ops-dashboard .ops-blue { color:#1D4ED8; }.ops-dashboard .ops-green { color:#1D6B55; }.ops-dashboard .ops-purple { color:#6C4FD8; }.ops-dashboard .ops-amber { color:#A16207; }
+
+.director-sidebar button:focus-visible { outline-color: #fff !important; outline-offset: -3px; }
+
+/* Shared workspace treatment across role-specific pages. */
+.workspace-content { color: #1F2340; font-variant-numeric: tabular-nums; }
+
+/* Director of Operations: compact blue-and-white dashboard theme. */
+.director-theme .ops-panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(16, 36, 55, .025); }
+.director-theme .ops-title { color: #172033; }
+.director-theme .bento-icon { display: none; }
+.director-theme .bento-white-row { background: #f4faf8; border: 1px solid #d7f0e8; border-radius: 8px; }
+.director-theme .bento-dashboard > .bento-row:first-of-type > .ops-panel:nth-child(1) { order: 2; }
+.director-theme .bento-dashboard > .bento-row:first-of-type > .ops-panel:nth-child(2) { order: 1; }
+.director-theme .bento-dashboard > .bento-row:first-of-type > .ops-panel:nth-child(3) { order: 3; }
+.director-theme .bento-dashboard > .bento-row:first-of-type > .ops-panel:nth-child(4) { order: 4; }
+@media (min-width: 1280px) { .director-theme .bento-dashboard > .bento-row:first-of-type { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.workspace-content :where(section.bg-white, div.bg-white.rounded-2xl, div.bg-white.rounded-3xl) {
+  border-color: #e7e3f0;
+  box-shadow: 0 10px 28px rgba(31,35,64,.06);
+}
+.workspace-content :where(section.bg-white, div.bg-white.rounded-2xl, div.bg-white.rounded-3xl) { border-radius: 24px; }
+.workspace-content :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  border-radius: 14px;
+  border-color: #d9d5e7;
+}
+.workspace-content :where(input, select, textarea)::placeholder { color: #64708a; opacity: 1; }
+.workspace-content :where(table) { font-variant-numeric: tabular-nums; }
+.workspace-content :where(thead) { color: #475069; }
+.workspace-content :where(tbody tr) { transition: background-color .15s ease; }
+.workspace-content :where(tbody tr:hover) { background-color: #f5f4fa; }
+.workspace-content :where(button:disabled) { cursor: not-allowed; }
+.workspace-stat { background: #e9e2ff; box-shadow: 0 10px 28px rgba(31,35,64,.06); }
+.workspace-stat:nth-child(6n+2) { background: #ffe3d3; }
+.workspace-stat:nth-child(6n+3) { background: #dbeafe; }
+.workspace-stat:nth-child(6n+4) { background: #d8f1e6; }
+.workspace-stat:nth-child(6n+5) { background: #fdf0c8; }
+.workspace-stat:nth-child(6n) { background: #fbe0ea; }
+.workspace-stat .text-slate-500 { color: #475069; }
+@media (prefers-reduced-motion: reduce) { .workspace-content :where(tbody tr) { transition: none; } }

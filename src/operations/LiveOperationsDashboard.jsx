@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc, onSnapshot, query, where, Timestamp } from 'firebase/firestore';
 import {
-  ArrowRight, BadgeCheck, Boxes,
+  ArrowRight, BadgeCheck, Boxes, Target, CircleDollarSign, Activity, Wallet, BarChart3,
   CheckCircle2, ClipboardCheck, Clock3, DoorOpen, FileCheck2, Package,
   Truck, Users
 } from 'lucide-react';
@@ -10,6 +10,7 @@ import { getTodayDateString } from '../dateUtils';
 import { calculateSalesProgress } from './salesProgress';
 import { buildSalesEmployeeBreakdown } from './salesEmployeeBreakdown';
 import { ENTERPRISE_EMPLOYEE_DIRECTORY } from '../employeeDirectory';
+import { isPaymentVerified } from '../paymentStatus';
 import { dailyTaskSummary, DIRECTOR_DEPARTMENTS, matchesDepartment, taskDateKey } from './departmentData';
 
 const dateKey = value => {
@@ -60,6 +61,7 @@ function ProgressRing({ value, label, detail, size = 86, color = '#2FA66A' }) {
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label={`${label}: ${percent}%`}>
         <circle cx="50" cy="50" r={radius} fill="none" stroke="#E5EAF0" strokeWidth="9" />
         <circle
+          className="bento-ring"
           cx="50"
           cy="50"
           r={radius}
@@ -95,6 +97,7 @@ function SectionHeading({ title, action, onAction }) {
 export default function LiveOperationsDashboard({
   selectedDate,
   tasks = [],
+  employees = [],
   currentUser,
   hierarchyReports = [],
   pendingApprovals = [],
@@ -104,6 +107,7 @@ export default function LiveOperationsDashboard({
 }) {
   const [sourceState, setSourceState] = useState({ date: '', data: EMPTY_SOURCE_DATA, errors: {} });
   const [taskTab, setTaskTab] = useState('Today');
+  const [showOpsStaffDetails, setShowOpsStaffDetails] = useState(false);
   const [targetStateData, setTargetStateData] = useState({ month: '', target: null, dailyTarget: null, status: 'loading' });
   const [salesPeopleData, setSalesPeopleData] = useState({ month: '', status: 'loading', people: [] });
   const targetMonth = selectedDate.slice(0, 7);
@@ -116,7 +120,6 @@ export default function LiveOperationsDashboard({
 
   useEffect(() => {
     let targetUnsubs = [];
-    const totalsByUser = {};
     const dailyTotalsByUser = {};
     const usersQuery = query(collection(db, 'users'), where('department', '==', 'sales'));
     const unsubUsers = onSnapshot(
@@ -124,7 +127,6 @@ export default function LiveOperationsDashboard({
       usersSnap => {
         targetUnsubs.forEach(fn => fn());
         targetUnsubs = [];
-        Object.keys(totalsByUser).forEach(key => delete totalsByUser[key]);
         Object.keys(dailyTotalsByUser).forEach(key => delete dailyTotalsByUser[key]);
         const people = usersSnap.docs.map(item => ({ ...item.data(), id: item.id }));
         const targetDetails = Object.fromEntries(people.map(person => [person.id, { status: 'loading', target: null }]));
@@ -135,13 +137,20 @@ export default function LiveOperationsDashboard({
           return;
         }
         const recompute = () => {
-          const total = Object.values(totalsByUser).reduce((sum, v) => sum + v, 0);
+          const { rows } = buildSalesEmployeeBreakdown(
+            people.map(person => ({ ...person, ...targetDetails[person.id] })),
+            [],
+            ENTERPRISE_EMPLOYEE_DIRECTORY
+          );
+          const status = rows.some(person => person.status === 'error' || person.status === 'conflict') ? 'error'
+            : rows.some(person => person.status === 'loading') ? 'loading' : 'ready';
+          const total = rows.reduce((sum, person) => sum + Math.max(0, (person.target || 0) - person.allocatedTarget), 0);
           const dailyTotal = Object.values(dailyTotalsByUser).reduce((sum, v) => sum + v, 0);
           setTargetStateData({
             month: targetMonth,
             target: total > 0 ? total : null,
             dailyTarget: dailyTotal > 0 ? dailyTotal : null,
-            status: 'ready'
+            status
           });
         };
         usersSnap.docs.forEach(uDoc => {
@@ -149,13 +158,11 @@ export default function LiveOperationsDashboard({
             onSnapshot(
               doc(db, 'users', uDoc.id, 'salesTargets', targetMonth),
               snap => {
-                totalsByUser[uDoc.id] = snap.exists() ? (Number(snap.data()?.targetDoors) || 0) : 0;
                 targetDetails[uDoc.id] = { status: 'ready', target: snap.exists() && snap.data()?.targetDoors != null ? Number(snap.data().targetDoors) : null, assignedBy: snap.exists() ? (snap.data()?.updatedBy || snap.data()?.assignedById || '') : '' };
                 updatePeople();
                 recompute();
               },
               () => {
-                totalsByUser[uDoc.id] = 0;
                 targetDetails[uDoc.id] = { status: 'error', target: null };
                 updatePeople();
                 recompute();
@@ -228,7 +235,7 @@ export default function LiveOperationsDashboard({
   }, [selectedDate]);
 
   const info = useMemo(() => {
-    const bookingDate = booking => dateKey(booking.bookingDate || booking.bookedAt);
+    const bookingDate = booking => dateKey(booking.bookingDate || booking.bookedAt || booking.createdAt || booking.date);
     const bookings = (data.bookings || []).filter(booking =>
       !['cancelled', 'canceled'].includes(String(booking.status || '').toLowerCase())
     );
@@ -265,14 +272,24 @@ export default function LiveOperationsDashboard({
       return { date, value };
     });
     const activities = [
-      ...todaysBookings.map(booking => ({
+      ...bookings.filter(booking => dateKey(booking.bookedAt || booking.createdAt || booking.bookingDate || booking.date) === selectedDate).map(booking => ({
         id: `booking-${booking.id}`,
         title: `New dealer order · ${quantity(booking)} doors`,
-        detail: booking.dealerName || 'Dealer',
-        at: booking.bookedAt || booking.bookingDate,
+        detail: `${booking.dealerName || 'Dealer'} - ${booking.bookingNumber || booking.orderNumber || booking.id}`,
+        at: booking.bookedAt || booking.createdAt || booking.bookingDate || booking.date,
         icon: Package,
         color: 'blue'
       })),
+      ...tasks.flatMap(task => (Array.isArray(task.auditLogs) ? task.auditLogs : [])
+        .filter(log => dateKey(log.timestamp) === selectedDate)
+        .map((log, index) => ({
+          id: `task-${task.id}-${log.id || index}`,
+          title: log.action === 'TASK_CREATED' ? 'Task assigned' : log.action === 'SELF_WORK_LOGGED' ? 'Work logged' : String(log.action || 'Task updated').replace(/^STATUS_UPDATED_/, 'Status: ').replaceAll('_', ' ').toLowerCase().replace(/^./, letter => letter.toUpperCase()),
+          detail: task.title || 'Task',
+          at: log.timestamp,
+          icon: ClipboardCheck,
+          color: 'purple'
+        }))),
       ...selectedEvents.map(event => ({
         id: `event-${event.id}`,
         title: `${event.title || event.status || 'Door movement'} · ${Number(event.doors) || 0} doors`,
@@ -288,6 +305,7 @@ export default function LiveOperationsDashboard({
 
     return {
       booked: todaysBookings.reduce((sum, booking) => sum + quantity(booking), 0),
+      todayBookings: todaysBookings,
       bookingCount: todaysBookings.length,
       monthlyBooked: monthBookings.reduce((sum, booking) => sum + quantity(booking), 0),
       monthBookings,
@@ -346,9 +364,6 @@ export default function LiveOperationsDashboard({
     timeZone: 'Asia/Kolkata'
   }).format(new Date(`${selectedDate}T12:00:00`));
   const maxTrend = Math.max(1, ...info.trend.map(point => point.value));
-  const trendPoints = info.trend.map((point, index) =>
-    `${index * 60},${100 - point.value / maxTrend * 78}`
-  ).join(' ');
   const monthlyProgress = data.bookings !== null && !errors.bookings && targetState === 'ready'
     ? calculateSalesProgress(salesTarget, info.monthlyBooked)
     : null;
@@ -393,85 +408,25 @@ export default function LiveOperationsDashboard({
   }[priority] || 'bg-slate-100 text-slate-600');
 
   const reviewReports = () => onNavigate('doo_daily_report');
-  const focusedDepartmentIds = ['sales', 'inventory', 'transport', 'quality', 'service', 'finance'];
-  const focusedDepartments = focusedDepartmentIds
-    .map(id => departmentStats.find(department => department.id === id))
-    .filter(Boolean);
 
   return (
-    <div className="ops-dashboard space-y-3.5">
+    <div className="ops-dashboard bento-dashboard space-y-3">
       {Object.values(errors).some(Boolean) && (
         <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
           Some live business data could not be loaded. Check your connection or access permissions.
         </p>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        
-       
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <section
-          onClick={() => onNavigate('doo_daily_sales_details')}
-          className="ops-panel cursor-pointer hover:border-blue-300 transition"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="ops-title">Today's Sales Report</h3>
-            <span className="text-[11px] font-semibold text-[#2878E5]">View details →</span>
-          </div>
-          <p className="mt-1 text-[10px] text-slate-500">Bookings & turnover for {dateLabel}</p>
-          <div className="mt-4 flex items-center gap-4">
-            {(() => {
-              const todayDayBookings = Array.isArray(data.bookings)
-                ? data.bookings.filter(b => dateKey(b.bookingDate || b.bookedAt || b.createdAt || b.date) === selectedDate)
-                : [];
-              const todayBooked = todayDayBookings.reduce((sum, b) => sum + quantity(b), 0);
-              const todayDispatched = todayDayBookings
-                .filter(b => ['dispatched', 'delivered', 'completed'].includes(String(b.status || '').trim().toLowerCase()))
-                .reduce((sum, b) => sum + quantity(b), 0);
-              const dispatchPct = todayBooked > 0 ? Math.min(100, Math.round((todayDispatched / todayBooked) * 100)) : 0;
-              return (
-                <>
-                  <ProgressRing
-                    value={dispatchPct}
-                    label={String(todayBooked)}
-                    detail="booked"
-                    size={78}
-                    color="#0D9488"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <strong className="block text-base text-slate-900">
-                      {todayDispatched} / {todayBooked} Doors
-                    </strong>
-                    <div className="text-xs font-semibold text-[#0D9488]">
-                      Turnover: ₹{Array.isArray(data.bookings)
-                        ? data.bookings
-                            .filter((b) => dateKey(b.createdAt || b.bookingDate || b.date) === selectedDate)
-                            .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
-                            .toLocaleString('en-IN')
-                        : '0'}
-                    </div>
-                    <p className="text-[10px] text-slate-500">
-                      Dispatched / booked doors ({dispatchPct}%)
-                    </p>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        </section>
-
+      <div className="bento-row grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
         {/* Monthly Sales Target */}
-        <section className="ops-panel">
+        <section className="ops-panel bento-lavender">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="ops-title">Monthly Sales Target</h3>
+            <div className="bento-head"><span className="bento-icon text-[#6C4FD8]"><Target /></span><h3 className="ops-title">Monthly Sales Target</h3></div>
             <button type="button" onClick={() => onNavigate('doo_monthly_sales_details')} className="ops-link text-xs">
               View details <ArrowRight size={13} />
             </button>
           </div>
-          <p className="mt-1 text-[10px] text-slate-500">Dealer orders month to date through {dateLabel}</p>
-          <div className="mt-4 flex items-center gap-4">
+          <div className="mt-3 flex items-center gap-4">
             <ProgressRing
               value={monthlyProgress?.percentage || 0}
               label={monthlyProgress ? `${Math.min(monthlyProgress.percentage, 999)}%` : '—'}
@@ -484,12 +439,7 @@ export default function LiveOperationsDashboard({
                 {metricValue('bookings', info.monthlyBooked)} / {monthlyProgress?.target?.toLocaleString('en-IN') || '—'} Doors
               </strong>
               <div className="mt-1 text-xs font-semibold text-[#0D9488]">
-                Turnover: ₹{Array.isArray(data.bookings)
-                  ? data.bookings
-                      .filter((b) => String(b.bookingDate || b.createdAt || '').slice(0, 7) === String(selectedDate || '').slice(0, 7))
-                      .reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0)
-                      .toLocaleString('en-IN')
-                  : '0'}
+                Turnover: ₹{metricValue('bookings', info.monthBookings.reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0))}
               </div>
               <p className="mt-1 text-[10px] text-slate-500">
                 {monthlyProgress
@@ -508,25 +458,71 @@ export default function LiveOperationsDashboard({
                   />
                 </div>
               )}
-              {monthlyProgress && (
-                <p className="mt-1 text-[9px] text-slate-500">
-                  Target: {monthlyProgress.target.toLocaleString('en-IN')} doors
-                </p>
-              )}
+
             </div>
           </div>
         </section>
 
         <section
-          onClick={() => onNavigate('doo_dept_oversight')}
-          className="ops-panel cursor-pointer hover:border-purple-300 transition"
+          onClick={() => onNavigate('doo_daily_sales_details')}
+          className="ops-panel bento-peach cursor-pointer hover:border-blue-300 transition"
         >
           <div className="flex items-center justify-between">
-            <h3 className="ops-title">Operations Progress</h3>
-            <span className="text-[11px] font-semibold text-[#805AD5]">View details →</span>
+            <div className="bento-head"><span className="bento-icon text-[#C2410C]"><CircleDollarSign /></span><h3 className="ops-title">Today's Sales Report</h3></div>
+            <span className="text-[11px] font-semibold text-[#2878E5]">View details →</span>
           </div>
-          <p className="mt-1 text-[10px] text-slate-500">Task execution for {dateLabel}</p>
-          <div className="mt-4 flex items-center gap-4">
+          <div className="mt-3 flex items-center gap-4">
+            {(() => {
+              const todayDayBookings = info.todayBookings;
+              const todayBooked = todayDayBookings.reduce((sum, b) => sum + quantity(b), 0);
+              const todayDispatched = todayDayBookings
+                .filter(b => ['dispatched', 'delivered', 'completed'].includes(String(b.status || '').trim().toLowerCase()))
+                .reduce((sum, b) => sum + quantity(b), 0);
+              const dispatchPct = todayBooked > 0 ? Math.min(100, Math.round((todayDispatched / todayBooked) * 100)) : 0;
+              return (
+                <>
+                  <ProgressRing
+                    value={dispatchPct}
+                    label={metricValue('bookings', todayBooked)}
+                    detail="booked"
+                    size={78}
+                    color="#0D9488"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <strong className="block text-base text-slate-900">
+                      {metricValue('bookings', todayDispatched)} / {metricValue('bookings', todayBooked)} Doors
+                    </strong>
+                    <div className="text-xs font-semibold text-[#0D9488]">
+                      Turnover: ₹{metricValue('bookings', todayDayBookings.reduce((sum, b) => sum + (Number(b.totalAmount || b.amount || b.orderValue || 0) || 0), 0))}
+                    </div>
+                    <p className="text-[10px] text-slate-500">
+                      Dispatched / booked doors ({dispatchPct}%)
+                    </p>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </section>
+
+        <section
+          onClick={() => onNavigate('doo_dept_oversight')}
+          className="ops-panel bento-blue cursor-pointer hover:border-purple-300 transition"
+        >
+          <div className="flex items-center justify-between">
+            <div className="bento-head"><span className="bento-icon text-[#1D4ED8]"><Activity /></span><h3 className="ops-title">Operations Progress</h3></div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowOpsStaffDetails(true);
+              }}
+              className="text-[11px] font-semibold text-[#805AD5] hover:underline cursor-pointer"
+            >
+              View details →
+            </button>
+          </div>
+          <div className="mt-3 flex items-center gap-4">
             <ProgressRing
               value={todaySummary.completionPercent}
               label={`${todaySummary.completionPercent}%`}
@@ -545,23 +541,22 @@ export default function LiveOperationsDashboard({
           </div>
         </section>
 
-        <section className="ops-panel">
-          <h3 className="ops-title">Accounts & Financial Outstanding</h3>
-          <p className="mt-1 text-[10px] text-slate-500">Payment verification & holds</p>
-          <div className="mt-4 space-y-2 text-xs">
-            <div className="flex items-center justify-between rounded-lg bg-teal-50/70 px-3 py-2 border border-teal-100">
+        <section className="ops-panel bento-butter">
+          <div className="bento-head"><span className="bento-icon text-[#A16207]"><Wallet /></span><h3 className="ops-title">Accounts & Financial Outstanding</h3></div>
+          <div className="mt-3 space-y-2 text-xs">
+            <div className="flex items-center justify-between bento-white-row px-3 py-2">
               <span className="font-medium text-slate-700">Pending Token Verification</span>
               <strong className="text-[#0D9488]">
                 {Array.isArray(data.bookings)
-                  ? data.bookings.filter((b) => String(b.paymentStatus || b.status || '').toLowerCase().includes('pending')).length
+                  ? data.bookings.filter((b) => !['cancelled', 'canceled'].includes(String(b.status || '').toLowerCase()) && !isPaymentVerified(b) && ![b.paymentStatus, b.accountsClearance, b.status].some(value => String(value || '').toLowerCase().includes('hold'))).length
                   : '—'}
               </strong>
             </div>
-            <div className="flex items-center justify-between rounded-lg bg-rose-50/70 px-3 py-2 border border-rose-100">
+            <div className="flex items-center justify-between bento-white-row px-3 py-2">
               <span className="font-medium text-slate-700">Payment Hold Orders</span>
               <strong className="text-rose-700">
                 {Array.isArray(data.bookings)
-                  ? data.bookings.filter((b) => String(b.paymentStatus || b.accountsClearance || b.status || '').toLowerCase().includes('hold')).length
+                  ? data.bookings.filter((b) => !['cancelled', 'canceled'].includes(String(b.status || '').toLowerCase()) && [b.paymentStatus, b.accountsClearance, b.status].some(value => String(value || '').toLowerCase().includes('hold'))).length
                   : '—'}
               </strong>
             </div>
@@ -569,84 +564,19 @@ export default function LiveOperationsDashboard({
         </section>
       </div>
 
-      <div className="grid items-stretch gap-3 xl:grid-cols-2">
-        <section className="ops-panel">
-          <SectionHeading title="Daily reports — today" action="View reports" onAction={reviewReports} />
-          <p className="mt-1 text-[10px] text-slate-500">Leadership submissions for {dateLabel}</p>
-          <div className="mt-4 flex items-center gap-4">
-            <ProgressRing
-              value={reports.percent}
-              label={reports.loading && !reports.total ? '…' : `${reports.submitted}/${reports.total}`}
-              detail="submitted"
-              size={78}
-            />
-            <div className="min-w-0 flex-1">
-              <strong className="block text-sm text-slate-800">
-                {reports.loading ? 'Checking submissions…' : `${reports.submitted} submitted`}
-              </strong>
-              <p className="mt-1 text-[11px] text-slate-500">
-                {reports.error
-                  ? 'Some report statuses are unavailable.'
-                  : reports.loading
-                    ? 'Report status is syncing.'
-                    : `${reports.pending.length} waiting for submission`}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1">
-                <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700">{reports.submitted} submitted</span>
-                <span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-semibold text-amber-700">{reports.pending.length} pending</span>
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 space-y-2.5">
-            {reports.groups.map(role => {
-              const known = role.submitted + role.pending.length;
-              const percent = known ? Math.round(role.submitted / known * 100) : 0;
-              const status = role.error
-                ? 'Unavailable'
-                : role.loading
-                  ? 'Loading'
-                  : !role.people.length
-                    ? 'No account'
-                    : `${role.submitted}/${role.people.length}`;
-              return (
-                <div key={role.id} className="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-2">
-                  <div className="min-w-0">
-                    <div className="flex justify-between gap-2 text-[10px]">
-                      <span className="truncate text-slate-600">{role.label}</span>
-                      <span className="shrink-0 font-semibold text-slate-700">{status}</span>
-                    </div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full rounded-full bg-blue-600" style={{ width: `${percent}%` }} />
-                    </div>
-                  </div>
-                  <span className="text-right text-[9px] text-slate-400">{percent}%</span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-      </div>
-
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
-        <section className="ops-panel">
+      <div className="bento-row grid items-stretch gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
+        <section className="ops-panel bento-mint">
           <div>
-              <h3 className="ops-title">Sales Trend <span className="text-[10px] font-normal text-slate-500">(Last 7 Days)</span></h3>
+              <h3 className="ops-title bento-head"><span className="bento-icon text-[#1D6B55]"><BarChart3 /></span> Sales Trend <span className="text-[10px] font-normal text-slate-500">(Last 7 Days)</span></h3>
               {data.bookings === null ? (
                 <p className="py-8 text-center text-xs text-slate-500">Loading sales trend…</p>
               ) : errors.bookings ? (
                 <p className="py-8 text-center text-xs text-rose-700">Sales trend unavailable.</p>
               ) : (
                 <>
-                  <svg viewBox="0 0 360 110" className="mt-3 h-[100px] w-full" role="img" aria-label="Dealer doors booked each day for the last seven days">
-                    {[20, 45, 70, 95].map(y => <line key={y} x1="0" y1={y} x2="360" y2={y} stroke="#E9EEF4" />)}
-                    <polyline points={trendPoints} fill="none" stroke="#1880CA" strokeWidth="2.5" />
-                    {info.trend.map((point, index) => (
-                      <circle key={point.date} cx={index * 60} cy={100 - point.value / maxTrend * 78} r="3.5" fill="#1880CA">
-                        <title>{`${point.date}: ${point.value} doors`}</title>
-                      </circle>
-                    ))}
-                  </svg>
+                  <div className="mt-4 flex h-28 items-end gap-2" role="img" aria-label="Dealer doors booked each day for the last seven days">
+                    {info.trend.map(point => <div key={point.date} className="flex h-full min-w-0 flex-1 items-end"><div className="bento-bar w-full rounded-t-full bg-[#1D6B55]" style={{ height: `${point.value / maxTrend * 100}%`, minHeight: point.value ? 4 : 0 }} title={`${point.date}: ${point.value} doors`} /></div>)}
+                  </div>
                   <div className="flex justify-between text-[9px] text-slate-500">
                     {info.trend.map(point => <span key={point.date}>{point.date.slice(5)}</span>)}
                   </div>
@@ -656,10 +586,10 @@ export default function LiveOperationsDashboard({
         </section>
 
         <section className="ops-panel">
-          <SectionHeading title="Today’s Key Activities" />
+          <div className="bento-head"><span className="bento-icon text-[#6C4FD8]"><Activity /></span><SectionHeading title={isSelectedToday ? 'Today\'s Key Activities' : `Key Activities - ${dateLabel}`} /></div>
           <div className="mt-2">
             {info.activities.length ? info.activities.map(({ icon: Icon, ...activity }) => (
-              <div key={activity.id} className="flex items-center gap-2.5 border-b border-slate-100 py-2.5 last:border-0">
+              <div key={activity.id} className="my-1 flex items-center gap-2.5 rounded-2xl bg-[#F5F4FA] px-3 py-2">
                 <span className={`ops-icon ops-${activity.color} h-8 w-8`}>
                   <Icon size={16} />
                 </span>
@@ -673,26 +603,33 @@ export default function LiveOperationsDashboard({
               </div>
             )) : (
               <p className="py-8 text-center text-xs text-slate-500">
-                {data.bookings === null || data.events === null
-                  ? 'Activity data is loading…'
-                  : 'No recorded bookings or dispatch activity for this date.'}
+                {errors.bookings || errors.events
+                  ? 'Some activity data is unavailable.'
+                  : data.bookings === null || data.events === null
+                    ? 'Activity data is loading...'
+                    : 'No recorded activity for this date.'}
               </p>
             )}
           </div>
           <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Live
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {isSelectedToday ? 'Live' : 'Selected date'}
           </span>
         </section>
       </div>
 
+        <section className="ops-panel bento-peach">
+          <div className="bento-head"><span className="bento-icon text-[#C2410C]"><Truck /></span><SectionHeading title="Monthly Dispatch" /></div>
+          <strong className="mt-2 block text-base text-slate-900">{metricValue('events', info.monthlyDispatch, ' Doors')}</strong>
+        </section>
+
       <section className="ops-panel">
         <SectionHeading
-          title={<>Department Performance <span className="font-normal text-slate-400">— {isSelectedToday ? 'Today' : dateLabel}</span></>}
+          title={<><span className="bento-head"><span className="bento-icon text-[#6C4FD8]"><Users /></span>Department Performance</span> <span className="font-normal text-slate-400">— {isSelectedToday ? 'Today' : dateLabel}</span></>}
           action="View details"
           onAction={() => onNavigate('doo_dept_oversight')}
         />
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {focusedDepartments.map(department => {
+          {departmentStats.map(department => {
             const isSales = department.id === 'sales';
             const isTransport = department.id === 'transport';
             const value = isSales
@@ -720,7 +657,7 @@ export default function LiveOperationsDashboard({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[10px] font-semibold">{department.name}</span>
                   <strong className="block truncate text-xs leading-5 text-slate-900">{value}</strong>
-                  <span className={`block truncate text-[9px] ${statusColor}`}>{note}</span>
+                  <span className="block text-[9px] text-slate-500">{department.complete}/{department.total} tasks done; {department.inProgress} in progress; {department.notStarted} not started; {department.blocked} blocked</span>
                 </span>
                 <span className="shrink-0">
                   {department.total && department.complete === department.total
@@ -733,51 +670,60 @@ export default function LiveOperationsDashboard({
         </div>
       </section>
 
-        <section className="ops-panel">
-          <div className="flex items-center justify-between gap-2">
-            <SectionHeading title="Monthly KPI Summary" />
-            <span className="shrink-0 text-[9px] text-slate-500">{selectedDate.slice(0, 7)}</span>
-          </div>
-          <div className="mt-2">
-            {[
-              {
-                label: 'Sales (Doors)',
-                value: monthlyProgress
-                  ? `${monthlyProgress.achieved.toLocaleString('en-IN')} / ${monthlyProgress.target.toLocaleString('en-IN')}`
-                  : metricValue('bookings', info.monthlyBooked),
-                percent: monthlyProgress ? Math.min(monthlyProgress.percentage, 100) : null,
-                display: monthlyProgress ? `${monthlyProgress.percentage}%` : ''
-              },
-              {
-                label: 'Dispatch (Doors)',
-                value: metricValue('events', info.monthlyDispatch),
-                percent: null,
-                display: ''
-              },
-              {
-                label: 'Task completion',
-                value: `${todaySummary.complete} / ${todaySummary.total}`,
-                percent: todaySummary.completionPercent,
-                display: `${todaySummary.completionPercent}%`
-              },
-              {
-                label: 'Daily reports',
-                value: `${reports.submitted} / ${reports.total}`,
-                percent: reports.percent,
-                display: `${reports.percent}%`
-              }
-            ].map(item => (
-              <div key={item.label} className="grid grid-cols-[minmax(86px,1fr)_auto_minmax(60px,.8fr)_30px] items-center gap-2 border-b border-slate-100 py-2.5 text-[9px] last:border-0">
-                <strong className="text-slate-700">{item.label}</strong>
-                <span className="whitespace-nowrap text-right text-slate-600">{item.value}</span>
-                <span className="h-1.5 overflow-hidden rounded-full bg-slate-200">
-                  {item.percent !== null && <span className="block h-full rounded-full bg-blue-600" style={{ width: `${Math.min(item.percent, 100)}%` }} />}
-                </span>
-                <span className="text-right font-semibold text-slate-600">{item.display}</span>
+
+      {showOpsStaffDetails && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-3xl rounded-2xl bg-white p-5 shadow-xl space-y-4 max-h-[88vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Operations Head — Staff Work Details</h3>
+                <p className="text-xs text-slate-500">Warehouse, Transport, Purchase, Service & HR staff task breakdown</p>
               </div>
-            ))}
+              <button
+                type="button"
+                onClick={() => setShowOpsStaffDetails(false)}
+                className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="overflow-y-auto divide-y divide-slate-100 text-xs">
+              {employees
+                .filter((emp) => {
+                  const txt = `${emp.department || emp.departmentId || ''} ${emp.role || ''} ${emp.designation || ''}`.toLowerCase();
+                  return ['warehouse', 'transport', 'purchase', 'service', 'hr', 'inventory', 'qc', 'dispatch', 'driver', 'technician', 'operations'].some((k) => txt.includes(k));
+                })
+                .map((emp) => {
+                  const empIds = [emp.id, emp.uid, emp.employeeId].filter(Boolean).map(String);
+                  const empTasks = tasks.filter((t) =>
+                    [t.assignedToId, t.assignedTo, t.assigneeId, ...(t.assigneeIds || [])].some((id) => id && empIds.includes(String(id)))
+                  );
+                  const done = empTasks.filter((t) => ['done', 'completed', 'approved'].includes(String(t.status || '').toLowerCase())).length;
+                  const overdue = empTasks.filter((t) => {
+                    const s = String(t.status || '').toLowerCase();
+                    const due = String(t.deadlineDate || t.dueDate || t.taskDate || '').slice(0, 10);
+                    return !['done', 'completed', 'approved'].includes(s) && due && due < selectedDate;
+                  }).length;
+                  const pending = Math.max(0, empTasks.length - done);
+                  return (
+                    <div key={emp.id || emp.uid || emp.email} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                      <div>
+                        <div className="font-bold text-slate-900">{emp.fullName || emp.name}</div>
+                        <div className="text-[11px] text-slate-500">{emp.role} · {emp.department || emp.departmentId || 'Operations'}</div>
+                      </div>
+                      <div className="flex items-center gap-3 font-semibold">
+                        <span className="text-slate-700">Total: {empTasks.length}</span>
+                        <span className="text-emerald-700">Done: {done}</span>
+                        <span className="text-amber-700">Pending: {pending}</span>
+                        <span className="text-rose-700">Overdue: {overdue}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
           </div>
-        </section>
+        </div>
+      )}
     </div>
   );
 }

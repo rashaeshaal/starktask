@@ -115,6 +115,7 @@ export default function App() {
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [bookingsLoadState, setBookingsLoadState] = useState('loading');
   const [teams, setTeams] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -239,7 +240,8 @@ export default function App() {
     const unsubTeams = subscribeToTeams(setTeams, userProfile);
     const unsubMembers = subscribeToTeamMembers(setTeamMembers, userProfile);
     const unsubDealers = subscribeToDealers(setDealers, userProfile);
-    const unsubBookings = subscribeToDealerBookings(setDealerBookings, userProfile);
+    setBookingsLoadState('loading');
+    const unsubBookings = subscribeToDealerBookings((list) => { setDealerBookings(list); setBookingsLoadState('ready'); }, userProfile, () => { setDealerBookings([]); setBookingsLoadState('error'); });
 
     return () => {
       unsubDepts && unsubDepts();
@@ -513,11 +515,8 @@ export default function App() {
   if (authLoading) {
     return (
       <div className="min-h-screen bg-[#F3F6FA] flex flex-col items-center justify-center p-6 space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-[#14283F] flex items-center justify-center font-bold text-white shadow-xl animate-pulse text-lg">
-          SS
-        </div>
+        <img src="/stark-logo.png" alt="STARK Steel Doors" className="w-48 max-w-full rounded-xl" />
         <div className="text-center">
-          <p className="text-sm font-bold text-slate-800">STARK STEEL DOORS</p>
           <p className="text-xs text-slate-400">Loading SalesDoor Enterprise Platform...</p>
         </div>
       </div>
@@ -571,6 +570,7 @@ export default function App() {
     return (
       <>
         <DirectorOpsAppContainer
+          notifications={notifications}
           currentUser={{ ...activeEmployee, email: currentUser?.email }}
           hiddenPages={hiddenPages}
           tasks={tasks}
@@ -659,6 +659,7 @@ export default function App() {
     return (
       <>
         <DirectorOpsAppContainer
+          notifications={notifications}
           currentUser={activeEmployee}
           tasks={tasks}
           scheduleLoadState={scheduleLoadState}
@@ -697,7 +698,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F6FA] text-[#172B4D] font-sans flex flex-row">
+    <div className="min-h-screen bg-[#F5F4FA] text-[#1F2340] font-sans flex flex-row">
 
       {/* 1. Left Navigation Sidebar (In-flow fixed width column on desktop, NO double margin) */}
       <AppUpdateModal />
@@ -745,7 +746,7 @@ export default function App() {
         )}
 
         {/* Main Body */}
-        <main className="w-full flex-1 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8">
+        <main className="workspace-content w-full flex-1 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8">
           <div className="w-full space-y-6">
             
             {activeTab === 'dashboard' && isSalesEmployee && !String(activeEmployee?.role || '').toLowerCase().includes('sales coordinator') && <MySalesTarget />}
@@ -765,7 +766,7 @@ export default function App() {
                 onMarkNotificationRead={(id) => updateDoc(doc(db, 'notifications', id), { read: true }).catch(() => {})}
               />
             ) : activeTab === 'dashboard' && getRoleDashboard(activeEmployee?.role || activeEmployee?.designation) && (
-              <RoleDashboard config={getRoleDashboard(activeEmployee?.role || activeEmployee?.designation)} currentUser={activeEmployee} tasks={tasks} bookings={dealerBookings} onNavigate={navigateToTabSafe} />
+              <RoleDashboard config={getRoleDashboard(activeEmployee?.role || activeEmployee?.designation)} currentUser={activeEmployee} tasks={tasks} bookings={dealerBookings} bookingsLoadState={bookingsLoadState} onNavigate={navigateToTabSafe} />
             )}
             {activeTab === 'dashboard' && !getRoleDashboard(activeEmployee?.role || activeEmployee?.designation) && !['expansion manager', 'expansion head', 'marketing manager', 'marketing head'].includes(String(activeEmployee?.role || activeEmployee?.designation || '').toLowerCase()) && (
               <>
@@ -1020,6 +1021,7 @@ export default function App() {
             {activeTab === 'my_tasks' && canAccess(activeEmployee, PAGES.MY_TASKS) && (
               <>
               <GMTaskOversightView
+                myScheduleOnly
                 tasks={tasks}
                 currentUser={activeEmployee}
                 departments={departments}

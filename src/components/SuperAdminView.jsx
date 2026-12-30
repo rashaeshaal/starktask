@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
-import { ArrowUpRight, CheckCircle2, Search } from 'lucide-react';
+import { deleteDoc, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { ArrowUpRight, CheckCircle2, Search, Trash2, ShieldCheck, Users, SlidersHorizontal } from 'lucide-react';
 import { db } from '../firebase';
 import Sidebar from '../Sidebar';
 import { DIRECTOR_OPS_NAV } from '../operations/DirectorOpsShell';
@@ -104,7 +104,7 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
     return () => unsub();
   }, []);
 
-  const isPageEnabled = page => page.fixed ? page.available : page.grantable && personGrants[page.id] === true ? true : personPages[page.id] === false ? false : page.available && !page.roleHidden;
+  const isPageEnabled = page => page.fixed ? page.available : personPages[page.id] !== undefined ? Boolean(personPages[page.id]) : (page.grantable && personGrants[page.id] === true) || (page.available && !page.roleHidden);
   const togglePage = (page) => {
     const enabled = !isPageEnabled(page);
     setVisibility(prev => ({ ...prev,
@@ -158,31 +158,35 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
   }, [search, pageGroups]);
 
   return (
-    <div className="space-y-5 text-[#142444]">
+    <div className="space-y-5 text-[#1F2340]">
       <div ref={previewRef} aria-hidden="true" inert={true} style={{ display: 'none' }}>
         {previewPeople.map(person => <div data-preview key={`${person.role}|${person.department || person.departmentId || ''}`}><Sidebar currentUser={person} activeTab="" onTabChange={() => {}} /></div>)}
         {!directorWorkspace && employee && <div data-selected-preview><Sidebar currentUser={employee} activeTab="" onTabChange={() => {}} /></div>}
       </div>
+      <div className="flex items-center gap-4 px-1">
+        <span className="bento-icon text-[#5137AD]"><ShieldCheck size={21} /></span>
+        <div><h1 className="text-xl font-bold text-[#1F2340]">Super Admin</h1><p className="mt-1 text-sm text-[#475069]">Manage employee access and directory settings</p></div>
+      </div>
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs lg:sticky lg:top-[88px] lg:z-10">
-        <div className="inline-flex rounded-xl bg-[#F8FAF9] p-1 border border-slate-200/80">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] bg-white p-3 shadow-[0_10px_28px_rgba(31,35,64,0.08)]">
+        <div className="inline-flex flex-wrap gap-1 rounded-2xl bg-[#F5F4FA] p-1">
           <button
             type="button"
             onClick={() => setActiveSubTab('control')}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              activeSubTab === 'control' ? 'bg-[#05331F] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+            className={`rounded-xl px-4 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
+              activeSubTab === 'control' ? 'bg-[#1F2340] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Page Control
+            <span className="inline-flex items-center gap-2"><SlidersHorizontal size={15} /> Page Control</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveSubTab('directory')}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-              activeSubTab === 'directory' ? 'bg-[#05331F] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+            className={`rounded-xl px-4 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
+              activeSubTab === 'directory' ? 'bg-[#1F2340] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Employee Directory ({employees.length})
+            <span className="inline-flex items-center gap-2"><Users size={15} /> Employee Directory ({employees.length})</span>
           </button>
         </div>
         {activeSubTab === 'control' && (
@@ -190,7 +194,7 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="rounded-xl bg-[#05331F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#042718] disabled:opacity-50 transition-colors cursor-pointer"
+            className="rounded-full bg-[#5137AD] px-5 py-3 text-xs font-bold text-white hover:bg-[#402b8b] disabled:opacity-50 transition-colors cursor-pointer"
           >
             {saving ? 'Saving...' : 'Save visibility rules'}
           </button>
@@ -206,7 +210,7 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
       {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-800">{error}</div>}
 
       {activeSubTab === 'directory' && (
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-4">
+        <section className="rounded-[28px] bg-white p-5 sm:p-6 shadow-[0_10px_28px_rgba(31,35,64,0.08)] space-y-4">
           <div className="relative max-w-sm">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -214,18 +218,19 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
               value={empSearch}
               onChange={(e) => setEmpSearch(e.target.value)}
               placeholder="Search employee name, email, or role..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs"
+              className="w-full rounded-2xl border border-[#DAD7E8] bg-[#F9F8FC] py-3 pl-9 pr-3 text-xs"
             />
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+              <thead className="border-b border-[#E9E2FF] text-[11px] font-semibold text-[#475069]">
                 <tr>
                   <th className="py-2.5 px-3">Name</th>
                   <th className="py-2.5 px-3">Email</th>
                   <th className="py-2.5 px-3">Role</th>
                   <th className="py-2.5 px-3">Department</th>
                   <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -236,7 +241,7 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
                     return `${e.fullName || e.name || ''} ${e.email || ''} ${e.role || ''}`.toLowerCase().includes(q);
                   })
                   .map((e) => (
-                    <tr key={e.id || e.uid || e.email} className="hover:bg-slate-50/70">
+                    <tr key={e.id || e.uid || e.email} className="hover:bg-[#F5F4FA]">
                       <td className="py-2.5 px-3 font-semibold text-slate-900">{e.fullName || e.name || '—'}</td>
                       <td className="py-2.5 px-3 text-slate-600">{e.email || '—'}</td>
                       <td className="py-2.5 px-3 text-slate-700">{e.role || '—'}</td>
@@ -245,6 +250,24 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                           {e.employmentStatus || 'active'}
                         </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const empId = e.id || e.uid;
+                            if (!empId) return;
+                            if (!window.confirm(`Delete ${e.fullName || e.name || 'this employee'}?`)) return;
+                            await Promise.all([
+                              deleteDoc(doc(db, 'users', String(empId))).catch(() => {}),
+                              deleteDoc(doc(db, 'employees', String(empId))).catch(() => {})
+                            ]);
+                          }}
+                          title="Delete employee"
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        >
+                          <Trash2 size={12} /> Delete
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -266,13 +289,13 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(260px,30%)_minmax(0,1fr)] w-full">
           {/* Employee filter and list */}
-          <aside className="rounded-2xl border border-slate-200/80 bg-white p-2 shadow-2xs self-start lg:sticky lg:top-[160px]">
+          <aside className="rounded-[24px] bg-white p-4 shadow-[0_10px_28px_rgba(31,35,64,0.08)] self-start lg:sticky lg:top-4">
             <label htmlFor="employee-department" className="block px-2 pt-1 text-xs font-semibold text-slate-700">Department</label>
             <select
               id="employee-department"
               value={departmentFilter}
               onChange={event => setDepartmentFilter(event.target.value)}
-              className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-700"
+              className="mt-2 w-full rounded-2xl border border-[#DAD7E8] bg-[#F9F8FC] px-3 py-3 text-xs text-[#1F2340]"
             >
               <option value="all">All departments</option>
               {departments.map(department => <option key={department.toLowerCase()} value={department.toLowerCase()}>{department}</option>)}
@@ -283,13 +306,13 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
               placeholder="Search employees"
               value={employeeSearch}
               onChange={event => setEmployeeSearch(event.target.value)}
-              className="mt-2 w-full rounded-lg border border-slate-200 px-2 py-2 text-xs text-slate-700"
+              className="mt-2 w-full rounded-2xl border border-[#DAD7E8] bg-[#F9F8FC] px-3 py-3 text-xs text-[#1F2340]"
             />
             <p className="px-2 py-2 text-[10px] text-slate-500">{filteredPeople.length} employees</p>
             <div className="max-h-64 space-y-1 overflow-y-auto lg:max-h-[calc(100vh-300px)]">
             {filteredPeople.map((person) => {
               const key = employeeVisibilityKey(person);
-              return <button key={key} type="button" onClick={() => setSelectedPerson(key)} className={`w-full text-left rounded-xl px-3 py-2.5 text-xs font-semibold ${selectedPerson === key ? 'bg-blue-50 text-[#1D63D8]' : 'text-slate-700 hover:bg-slate-50'}`}>
+              return <button key={key} type="button" onClick={() => setSelectedPerson(key)} className={`w-full text-left rounded-xl px-3 py-2.5 text-xs font-semibold ${selectedPerson === key ? 'bg-[#E9E2FF] text-[#403088]' : 'text-[#475069] hover:bg-[#F5F4FA]'}`}>
                 <span className="block">{person.fullName || person.name || person.email}</span>
                 <span className="block mt-1 text-[10px] font-normal text-slate-500">{person.role} · {getDepartment(person)}</span>
               </button>;
@@ -308,7 +331,7 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search pages"
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs"
+                  className="w-full rounded-2xl border border-[#DAD7E8] bg-[#F9F8FC] py-3 pl-9 pr-3 text-xs"
                 />
               </div>
               <div className="flex gap-2">
@@ -316,7 +339,7 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
                   type="button"
                   onClick={() => setAllForPerson(true)}
                   disabled={!availablePages.some(p => p.editable)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#403088] shadow-sm hover:bg-[#E9E2FF] disabled:opacity-50 cursor-pointer"
                 >
                   Show all
                 </button>
@@ -324,7 +347,7 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
                   type="button"
                   onClick={() => setAllForPerson(false)}
                   disabled={!availablePages.some(p => p.editable)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#403088] shadow-sm hover:bg-[#E9E2FF] disabled:opacity-50 cursor-pointer"
                 >
                   Hide all
                 </button>
@@ -337,7 +360,7 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
               {filteredGroups.map((group) => {
                 const visibleCount = group.pages.filter(isPageEnabled).length;
                 return (
-                  <div key={group.title} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-2">
+                  <div key={group.title} className="rounded-[24px] bg-white p-5 shadow-[0_10px_28px_rgba(31,35,64,0.08)] space-y-2">
                     <div className="flex items-center justify-between pb-1">
                       <h3 className="text-xs font-bold text-slate-900">{group.title}</h3>
                       <span className="text-[11px] text-slate-400">
@@ -356,7 +379,7 @@ export default function SuperAdminView({ currentUser, employees = [], dealers = 
                                 aria-checked={enabled}
                                 onClick={() => togglePage(p)}
                                 className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors ${
-                                  enabled ? 'bg-[#05331F]' : 'bg-slate-200'
+                                  enabled ? 'bg-[#5137AD]' : 'bg-slate-400'
                                 }`}
                               >
                                 <span

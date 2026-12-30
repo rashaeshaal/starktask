@@ -7,7 +7,7 @@ import { filterBookingsByScope, filterDealersByScope } from '../salesPermissions
 import { STARK_DEALER_DIRECTORY } from '../dealerDirectory';
 
 const Panel = ({ title, children }) => <section className="ops-panel"><h3 className="ops-title">{title}</h3><div className="mt-3">{children}</div></section>;
-const Stats = ({ items }) => <div className="flex flex-wrap gap-3">{items.map(([label,value]) => <div key={label} className="min-w-28 rounded-xl border border-slate-200 bg-white px-4 py-3"><span className="block text-xs text-slate-500">{label}</span><strong className="text-xl text-[#142444]">{value}</strong></div>)}</div>;
+const Stats = ({ items }) => <div className="flex flex-wrap gap-3">{items.map(([label,value]) => <div key={label} className="workspace-stat min-w-28 flex-1 rounded-[24px] px-5 py-4"><span className="block text-xs text-slate-500">{label}</span><strong className="text-xl text-[#1F2340]">{value}</strong></div>)}</div>;
 const Placeholder = ({ children }) => <p className="py-5 text-xs text-slate-500">{children}</p>;
 const quantity = b => Number(b.totalQuantity) || (b.lines || []).reduce((n,l) => n + (Number(l.quantity) || 0),0);
 

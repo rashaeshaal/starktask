@@ -100,10 +100,10 @@ export default function Sidebar({
   // Hover: #0A422B bg, #FFFFFF text
   // Active: #1D3854 bg, #FFFFFF text, #34D399 left indicator & icon accent
   const navItemClass = (isActive) => `
-    w-full h-10 flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 px-3'} rounded-[10px] text-[14px] font-semibold transition-colors cursor-pointer group relative focus:outline-none focus:ring-2 focus:ring-white/40
+    w-full h-10 flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 px-3'} rounded-[10px] text-[14px] leading-[20px] transition-colors cursor-pointer group relative focus:outline-none focus:ring-2 focus:ring-white/40
     ${isActive
-      ? 'bg-[#1D63D8] text-white'
-      : 'text-slate-300 hover:text-white hover:bg-white/10'
+      ? 'bg-[#1D4ED8] text-white font-medium'
+      : 'text-[#CBD5E1] font-normal hover:text-white hover:bg-white/10'
     }
   `;
 
@@ -140,19 +140,7 @@ export default function Sidebar({
         {/* 1. BRANDING SECTION (72px) */}
         <div className={`shrink-0 h-[72px] px-3 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'} border-b border-white/10`}>
           <div className="flex items-center gap-3 overflow-hidden">
-            <div className="w-9 h-9 rounded-[10px] bg-[#1D63D8] flex items-center justify-center font-extrabold text-white shrink-0 text-[15px]">
-              SS
-            </div>
-            {!isCollapsed && (
-              <div className="truncate">
-                <div className="text-[15px] font-extrabold text-white tracking-tight leading-tight truncate">
-                  Stark Steel
-                </div>
-                <div className="text-[12px] font-medium text-slate-400 truncate">
-                  Task Management
-                </div>
-              </div>
-            )}
+            {isCollapsed ? <img src="/stark-icon-192.png" alt="STARK Steel Doors" className="h-9 w-9 rounded-[10px] bg-white object-contain" /> : <img src="/stark-logo.png" alt="STARK Steel Doors" className="h-10 w-auto max-w-full rounded-lg bg-white object-contain" />}
           </div>
 
           {/* Desktop Collapse Toggle */}

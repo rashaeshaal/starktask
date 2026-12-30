@@ -1,6 +1,13 @@
-import React, { useMemo } from 'react';
-import { ArrowLeft, ArrowRight, Users, TrendingUp, AlertTriangle, CheckCircle2 } from 'lucide-react';
+﻿import React, { useMemo } from 'react';
+import { ArrowLeft, ArrowRight, Users, TrendingUp, AlertTriangle, CheckCircle2, Store, Megaphone, Compass, Wallet, Settings, Warehouse, Boxes, Truck, ShoppingCart, Headphones, UserRound, Building2, Monitor, ClipboardCheck, ShieldCheck } from 'lucide-react';
 import { DIRECTOR_DEPARTMENTS, matchesDepartment, normalizeDepartment, taskSummary } from './departmentData';
+
+const departmentIcons = { sales: Store, marketing: Megaphone, expansion: Compass, finance: Wallet, operations: Settings, warehouse: Warehouse, inventory: Boxes, transport: Truck, purchase: ShoppingCart, service: Headphones, hr: Users, admin: Building2, it: Monitor, sop: ClipboardCheck, quality: ShieldCheck };
+const cardTones = [
+  { background: '#E9E2FF', accent: '#5137AD' }, { background: '#FFE3D3', accent: '#9A3412' },
+  { background: '#DBEAFE', accent: '#1D4ED8' }, { background: '#D8F1E6', accent: '#1D6B55' },
+  { background: '#FDF0C8', accent: '#854D0E' }, { background: '#FBE0EA', accent: '#9D174D' }
+];
 
 const valueDate = (value) =>
   typeof value === 'string'
@@ -62,30 +69,25 @@ export default function DepartmentWorkspace({
 
   if (!department) {
     return (
-      <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {DIRECTOR_DEPARTMENTS.map((item) => {
-            const filtered = tasks.filter(
-              (task) =>
-                matchesDepartment(item, task.departmentId) ||
-                matchesDepartment(item, task.department) ||
-                matchesDepartment(item, task.departmentName)
-            );
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3 px-1">
+          <div><h2 className="text-xl font-bold text-[#1F2340]">All Departments</h2><p className="mt-1 text-sm text-[#475069]">Select a department to view its work and reports.</p></div>
+          <span className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#475069] shadow-sm">{DIRECTOR_DEPARTMENTS.length} departments</span>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {DIRECTOR_DEPARTMENTS.map((item, index) => {
+            const filtered = tasks.filter(task => matchesDepartment(item, task.departmentId) || matchesDepartment(item, task.department) || matchesDepartment(item, task.departmentName));
             const summary = taskSummary(filtered, selectedDate);
             const pct = summary.total > 0 ? Math.round((summary.complete / summary.total) * 100) : 0;
+            const Icon = departmentIcons[item.id] || UserRound;
+            const tone = cardTones[index % cardTones.length];
             return (
-              <button
-                key={item.id}
-                onClick={() => onSelect(item.id)}
-                className="ops-panel flex items-center justify-between gap-4 text-left hover:border-blue-400 transition"
-              >
-                <span className="min-w-0 flex-1">
-                  <strong className="block text-sm text-[#172B4D]">{item.name}</strong>
-                  <span className="mt-1 block text-xs text-slate-500">
-                    {pct}% complete · {summary.open} open · {summary.overdue} overdue
-                  </span>
-                </span>
-                <ArrowRight size={17} className="text-[#2878E5] shrink-0" />
+              <button key={item.id} type="button" onClick={() => onSelect(item.id)} style={{ backgroundColor: tone.background }} className="group flex min-h-48 flex-col rounded-[24px] p-5 text-left text-[#1F2340] shadow-[0_10px_28px_rgba(31,35,64,0.08)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgba(31,35,64,0.13)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+                <span className="flex w-full items-start justify-between gap-3"><span className="bento-icon" style={{ color: tone.accent }}><Icon size={21} strokeWidth={2} /></span><ArrowRight size={19} className="shrink-0 text-[#475069] transition-transform group-hover:translate-x-1 motion-reduce:transition-none" /></span>
+                <strong className="mt-4 text-base font-bold">{item.name}</strong>
+                <span className="mt-3 flex w-full items-center justify-between gap-2 text-xs font-semibold"><span>{summary.complete} / {summary.total} completed</span><span>{pct}%</span></span>
+                <span className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/75"><span className="block h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: tone.accent }} /></span>
+                <span className="mt-3 text-xs font-medium text-[#475069]">{summary.open} open <span aria-hidden="true">&middot;</span> {summary.overdue} overdue</span>
               </button>
             );
           })}
@@ -120,14 +122,14 @@ export default function DepartmentWorkspace({
           <ArrowLeft size={14} /> All departments
         </button>
         <span className="text-xs text-slate-500">
-          {department.name} · {selectedDate}
+          {department.name} Â· {selectedDate}
         </span>
       </div>
 
       {/* 6 Colorful KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {kpis.map((k) => (
-          <div key={k.label} className={`rounded-2xl border p-3.5 ${k.cls}`}>
+          <div key={k.label} className={`rounded-[24px] p-4 shadow-[0_10px_28px_rgba(31,35,64,0.08)] ${k.cls}`}>
             <span className="block text-[11px] font-medium text-slate-600">{k.label}</span>
             <strong className="mt-1 block text-xl font-bold">{k.value}</strong>
           </div>
@@ -138,7 +140,7 @@ export default function DepartmentWorkspace({
         <section className="ops-panel">
           <h3 className="ops-title">Sales Bookings on {selectedDate}</h3>
           <p className="mt-2 text-sm font-bold text-[#2878E5]">
-            {data.bookingCount} bookings · {data.doorsBooked.toLocaleString('en-IN')} doors
+            {data.bookingCount} bookings Â· {data.doorsBooked.toLocaleString('en-IN')} doors
           </p>
         </section>
       )}
@@ -199,7 +201,7 @@ export default function DepartmentWorkspace({
               </button>
             </div>
             {departmentReportsStatus === 'loading' ? (
-              <p className="py-3 text-xs text-slate-500">Loading reports…</p>
+              <p className="py-3 text-xs text-slate-500">Loading reportsâ€¦</p>
             ) : data.reports.length > 0 ? (
               data.reports.map((report) => (
                 <div key={report.id} className="border-t border-slate-100 py-2.5 text-xs">
@@ -249,3 +251,4 @@ export default function DepartmentWorkspace({
     </div>
   );
 }
+

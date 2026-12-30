@@ -43,12 +43,14 @@ function formatScheduleDate(value) {
 }
 
 export default function GMTaskOversightView({
+  hideMetrics = false,
   tasks = [],
   loadState = 'ready',
   currentUser = null,
   departments = [],
   employees = [],
   crossDeptOnly = false,
+  myScheduleOnly = false,
   onOpenAssignModal,
   onOpenCreateModal,
   onUpdateStatus,
@@ -108,12 +110,13 @@ export default function GMTaskOversightView({
       const isAssignedByMe = assignerIds.some(id => myIds.has(id));
       const isTeam = assigneeIds.some(id => teamIds.has(id));
 
+      if (myScheduleOnly) return isMine;
       if (!isMine && !(assigneeIds.length === 0 && isAssignedByMe)) {
         return false;
       }
       return true;
     });
-  }, [tasks, myIds, teamIds, isDirectorOps, scheduleTab]);
+  }, [tasks, myIds, teamIds, isDirectorOps, scheduleTab, myScheduleOnly]);
 
   const filteredTasks = useMemo(() => {
     return tabTasks.filter((t) => {
@@ -190,7 +193,7 @@ export default function GMTaskOversightView({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-2 sm:gap-3">{[['all', 'All', tabTasks.length], ['today', 'Due today', tabTasks.filter(t => dueDate(t) === today).length], ['overdue', 'Overdue', tabTasks.filter(isOverdue).length], ['completed', 'Completed', tabTasks.filter(t => normalizeStatus(t.status) === 'done').length]].map(([id, label, count]) => <button type="button" key={id} aria-pressed={summaryFilter === id} onClick={() => { setSummaryFilter(id); setDateFilter(''); setStatusFilter('all'); }} className={`min-w-0 min-h-16 rounded-xl border bg-white px-2 py-2 text-left sm:px-4 ${summaryFilter === id ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200'}`}><div className="text-[10px] sm:text-xs text-slate-500">{label}</div><div className={`text-lg sm:text-xl font-bold ${id === 'overdue' && count ? 'text-red-700' : 'text-[#142444]'}`}>{count}</div></button>)}</div>
+      {!hideMetrics && <div className="grid grid-cols-4 gap-2 sm:gap-3">{[['all', 'All', tabTasks.length], ['today', 'Due today', tabTasks.filter(t => dueDate(t) === today).length], ['overdue', 'Overdue', tabTasks.filter(isOverdue).length], ['completed', 'Completed', tabTasks.filter(t => normalizeStatus(t.status) === 'done').length]].map(([id, label, count]) => <button type="button" key={id} aria-pressed={summaryFilter === id} onClick={() => { setSummaryFilter(id); setDateFilter(''); setStatusFilter('all'); }} className={`min-w-0 min-h-16 rounded-xl border bg-white px-2 py-2 text-left sm:px-4 ${summaryFilter === id ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200'}`}><div className="text-[10px] sm:text-xs text-slate-500">{label}</div><div className={`text-lg sm:text-xl font-bold ${id === 'overdue' && count ? 'text-red-700' : 'text-[#142444]'}`}>{count}</div></button>)}</div>}
       {/* Toolbar */}
       <div className="bg-white border border-[#E2E8F0] rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full xl:w-auto min-w-0">

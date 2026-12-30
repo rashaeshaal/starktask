@@ -85,15 +85,7 @@ export default function EmployeeShell({
     <div className="flex flex-col h-full bg-[#14283F] text-white select-none">
       <div className="flex items-center justify-between px-4 py-4 border-b border-white/10">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#087F8C] flex items-center justify-center font-bold text-sm shrink-0">
-            SS
-          </div>
-          {(!collapsed || isMobile) && (
-            <div className="min-w-0">
-              <div className="text-xs font-bold tracking-wider truncate">STARK STEEL DOORS</div>
-              <div className="text-[11px] text-slate-300 truncate">Employee Workspace</div>
-            </div>
-          )}
+          {collapsed && !isMobile ? <img src="/stark-icon-192.png" alt="STARK Steel Doors" className="h-9 w-9 rounded-xl bg-white object-contain" /> : <div className="min-w-0"><img src="/stark-logo.png" alt="STARK Steel Doors" className="w-32 max-w-full rounded-lg bg-white" /><div className="text-[11px] text-slate-300 truncate">Employee Workspace</div></div>}
         </div>
         {isMobile ? (
           <button onClick={() => setMobileOpen(false)} className="p-1.5 rounded-lg hover:bg-white/10">
@@ -163,7 +155,7 @@ export default function EmployeeShell({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F3F6FA] text-[#172B40]">
+    <div className="min-h-screen flex bg-[#F5F4FA] text-[#1F2340]">
       <aside className={`hidden lg:block shrink-0 ${collapsed ? 'w-[72px]' : 'w-[250px]'} sticky top-0 h-screen z-30`}>
         {renderSidebar(false)}
       </aside>
@@ -200,7 +192,7 @@ export default function EmployeeShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 pb-20 lg:pb-6 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main className="workspace-content flex-1 p-4 sm:p-6 pb-20 lg:pb-6 max-w-[1440px] w-full mx-auto">{children}</main>
 
         {/* Mobile Bottom Navigation Footer */}
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-2 py-1.5 flex items-center justify-around safe-pb">

@@ -74,7 +74,7 @@ export function getRoleDashboard(role = '') {
   return null;
 }
 
-export default function RoleDashboard({ config, currentUser, tasks = [], bookings = [], onNavigate }) {
+export default function RoleDashboard({ config, currentUser, tasks = [], bookings = [], bookingsLoadState = 'loading', onNavigate }) {
   const [tab, setTab] = useState('Today');
   const colors = ['blue','green','purple','amber','blue','red'];
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -94,7 +94,7 @@ export default function RoleDashboard({ config, currentUser, tasks = [], booking
     return '?';
   };
   if (config.title === 'Chief Sales Officer') return <CSODashboard currentUser={currentUser} onNavigate={onNavigate} />;
-  if (config.title === 'Operations Head') return <OperationsHeadDashboard currentUser={currentUser} tasks={tasks} bookings={bookings} onNavigate={onNavigate} />;
+  if (config.title === 'Operations Head') return <OperationsHeadDashboard bookings={bookings} bookingsLoadState={bookingsLoadState} onNavigate={onNavigate} />;
   return <div className="ops-dashboard space-y-4 text-[#142444]">
     <header className="flex flex-wrap justify-between gap-3"><div><h1 className="text-2xl font-bold">{config.title}</h1><p className="text-xs text-slate-500">{config.subtitle}</p></div><span className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs">{today}</span></header>
     {myTasks.length > 0 && (

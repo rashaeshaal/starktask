@@ -7,7 +7,7 @@ const dueDate = t => String(t.deadlineDate || t.dueDate || t.taskDate || '').sli
 const employeeId = e => String(e?.id || e?.uid || e?.employeeId || '');
 const assignedId = t => String(t.assignedToId || t.assignedTo || t.assigneeId || '');
 const Panel = ({ title, children }) => <section className="ops-panel"><h3 className="ops-title">{title}</h3><div className="mt-3">{children}</div></section>;
-const Stats = ({ items }) => <div className="flex flex-wrap gap-3">{items.map(([label, value]) => <div key={label} className="min-w-32 rounded-xl border border-slate-200 bg-white px-4 py-3"><span className="block text-xs text-slate-500">{label}</span><strong className="text-xl text-[#142444]">{value}</strong></div>)}</div>;
+const Stats = ({ items }) => <div className="flex flex-wrap gap-3">{items.map(([label, value]) => <div key={label} className="workspace-stat min-w-32 flex-1 rounded-[24px] px-5 py-4"><span className="block text-xs text-slate-500">{label}</span><strong className="text-xl text-[#1F2340]">{value}</strong></div>)}</div>;
 
 export function SalesTeamDesign({ employees = [], tasks = [], onOpenEmployee }) {
   const today = getTodayDateString();

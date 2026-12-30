@@ -152,10 +152,7 @@ export default function TaskPulseTeamView({
         const byName = String(task.assignedByName || '').toLowerCase();
         const isAssignedByMe = currentUserAliases.has(byId) || (currentUserName && byName.includes(currentUserName));
         if (!isAssignedByMe) return false;
-      } else if (viewMode === 'all_tasks') {
-        // Task Directory: Display all scoped tasks
-        return true;
-      } else {
+      } else if (viewMode !== 'all_tasks') {
         // My Schedule View
         const taskAssigneeId = String(task.assignedToId || task.assignedTo || '');
         const taskAssigneeIds = Array.isArray(task.assigneeIds) ? task.assigneeIds.map(String) : [];

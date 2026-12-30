@@ -159,7 +159,7 @@ exports.createEmployee = functions.https.onCall(async (data, context) => {
 exports.resetEmployeePassword = functions.https.onCall(async (data, context) => {
   await verifyHRCaller(context);
 
-  const { uid, newPassword, requirePasswordChange = true } = data;
+  const { uid, email, newPassword, requirePasswordChange = true } = data;
 
   if (!uid) {
     throw new functions.https.HttpsError('invalid-argument', 'Target employee UID is required.');
@@ -169,6 +169,10 @@ exports.resetEmployeePassword = functions.https.onCall(async (data, context) => 
   }
 
   try {
+    const account = await admin.auth().getUser(uid);
+    if (email && (!account.email || account.email.trim().toLowerCase() !== String(email).trim().toLowerCase())) {
+      throw new functions.https.HttpsError('failed-precondition', 'The employee record does not match the login account email. Contact an administrator to correct the account link.');
+    }
     await admin.auth().updateUser(uid, {
       password: newPassword
     });
@@ -180,6 +184,7 @@ exports.resetEmployeePassword = functions.https.onCall(async (data, context) => 
 
     return { success: true };
   } catch (error) {
+    if (error instanceof functions.https.HttpsError) throw error;
     throw new functions.https.HttpsError('internal', error.message || 'Failed to reset employee password.');
   }
 });

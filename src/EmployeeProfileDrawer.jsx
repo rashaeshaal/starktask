@@ -2,6 +2,8 @@
 // Clean, modern Employee Profile drawer with intuitive tabs, clean metrics, and quick actions
 
 import React, { useState, useEffect } from 'react';
+import { deleteDoc, doc } from 'firebase/firestore';
+import { db } from './firebase';
 import { 
   X, Edit, KeyRound, UserCheck, UserX, Send, 
   User, BarChart2, StickyNote, Mail, Phone, Calendar, 
@@ -460,6 +462,26 @@ export default function EmployeeProfileDrawer({
                       <UserCheck className="w-4 h-4 text-emerald-600" />
                     )}
                     <span className="hidden md:inline">{isActive ? 'Deactivate' : 'Activate'}</span>
+                  </button>
+                )}
+
+                {canDeactivate && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const empId = employee?.id || employee?.uid;
+                      if (!empId) return;
+                      if (!window.confirm(`Delete ${employee?.fullName || employee?.name || 'this employee'}?`)) return;
+                      await Promise.all([
+                        deleteDoc(doc(db, 'users', String(empId))).catch(() => {}),
+                        deleteDoc(doc(db, 'employees', String(empId))).catch(() => {})
+                      ]);
+                      onClose && onClose();
+                    }}
+                    className="h-10 px-3.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+                    title="Delete Employee"
+                  >
+                    <span>Delete</span>
                   </button>
                 )}
               </div>

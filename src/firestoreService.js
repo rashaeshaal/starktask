@@ -528,10 +528,11 @@ export function subscribeToDealers(callback, user) {
 /**
  * 9. Subscribe to Dealer Bookings
  */
-export function subscribeToDealerBookings(callback, user) {
+export function subscribeToDealerBookings(callback, user, onError = () => {}) {
   if (!user) { callback([]); return () => {}; }
   const all = hasCompanyReadScope(user) || ['chief sales officer', 'cso'].includes(String(user.role || '').trim().toLowerCase()) ||
-    isWarehouseUser(user) || isAccountsUser(user) || isQualityControlUser(user) || isTransportUser(user);
+    isWarehouseUser(user) || isAccountsUser(user) || isQualityControlUser(user) || isTransportUser(user) ||
+    String(user.role || '').trim().toLowerCase() === 'operations head';
   const uid = user.authUid || user.uid || user.id;
   if (!all && !uid) { callback([]); return () => {}; }
   const q = all ? query(collection(db, DEALER_BOOKINGS_COL)) : query(collection(db, DEALER_BOOKINGS_COL), where('assignedToId', '==', uid));
@@ -539,7 +540,7 @@ export function subscribeToDealerBookings(callback, user) {
     const list = [];
     snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
     callback(list);
-  }, (err) => { console.error('Dealer bookings sync error:', err); callback([]); });
+  }, (err) => { console.error('Dealer bookings sync error:', err); onError(err); });
 }
 
 export function subscribeToOrderWorkflowTasks(callback, user) {
