@@ -25,6 +25,7 @@ export default function EscalationsView({
 }) {
   const [selectedFilter, setSelectedFilter] = useState('unresolved'); // 'all' | 'unresolved' | 'resolved'
   const [selectedDept, setSelectedDept] = useState('all');
+  const [dateFilter, setDateFilter] = useState('');
   const [nudgedTaskIds, setNudgedTaskIds] = useState(new Set());
 
   const today = new Date().toISOString().split('T')[0];
@@ -143,6 +144,10 @@ export default function EscalationsView({
       const d = (inc.department || inc.departmentId || '').toLowerCase();
       if (!d.includes(selectedDept.toLowerCase())) return false;
     }
+    if (dateFilter) {
+      const dStr = String(inc.deadlineDate || inc.task?.deadlineDate || inc.task?.taskDate || inc.task?.date || '').slice(0, 10);
+      if (dStr !== dateFilter) return false;
+    }
 
     return true;
   });
@@ -214,6 +219,12 @@ export default function EscalationsView({
               ))}
             </select>
           )}
+          <input
+            type="date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className="bg-white border border-slate-200 rounded-2xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#14283F] min-h-[40px]"
+          />
 
         </div>
       </div>

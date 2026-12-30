@@ -199,7 +199,7 @@ export default function App() {
   const salesRole = String(activeEmployee?.role || '').trim().toLowerCase();
   const canOpenAsmViews = isAsmUser || ['ssm', 'state sales manager', 'cso', 'chief sales officer', 'admin'].includes(salesRole);
   const canOpenSsmViews = ['ssm', 'state sales manager', 'cso', 'chief sales officer', 'admin'].includes(salesRole);
-  const canOpenTab = tab => tab === 'super_admin' ? isSuperAdminUser({ email: currentUser?.email }) : hiddenPages[tab] === false ? false : hasExplicitPageGrant(personGrants, tab) ? true : ['staff_messages', 'staff_self_service'].includes(tab) ? true : tab === 'asm_settings' ? canManageAsmSettings : tab === 'asm_coordinators' ? isAsmUser : ['asm_followup', 'asm_weekly_calls', 'asm_new_dealers', 'asm_notices_reports'].includes(tab) ? canOpenAsmViews : ['ssm_showrooms', 'ssm_visits', 'ssm_materials_needs', 'ssm_reports_expenses'].includes(tab) ? canOpenSsmViews : ['daily_duties', 'dealer_calls', 'sc_new_order', 'sc_targets', 'sc_evening_report', 'sc_door_photos'].includes(tab) ? canOpenSalesCoordinator : (tab === 'order_routing' || tab === 'catalog_dealers') ? canAccess(activeEmployee, PAGES.ORGANIZATION) : tab === 'edit_requests' ? true : tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
+  const canOpenTab = tab => tab === 'super_admin' ? isSuperAdminUser({ email: currentUser?.email }) : hiddenPages[tab] === false ? false : personVisibility[tab] === true ? true : hasExplicitPageGrant(personGrants, tab) ? true : ['staff_messages', 'staff_self_service'].includes(tab) ? true : tab === 'asm_settings' ? canManageAsmSettings : tab === 'asm_coordinators' ? isAsmUser : ['asm_followup', 'asm_weekly_calls', 'asm_new_dealers', 'asm_notices_reports'].includes(tab) ? canOpenAsmViews : ['ssm_showrooms', 'ssm_visits', 'ssm_materials_needs', 'ssm_reports_expenses'].includes(tab) ? canOpenSsmViews : ['daily_duties', 'dealer_calls', 'sc_new_order', 'sc_targets', 'sc_evening_report', 'sc_door_photos'].includes(tab) ? canOpenSalesCoordinator : (tab === 'order_routing' || tab === 'catalog_dealers') ? canAccess(activeEmployee, PAGES.ORGANIZATION) : tab === 'edit_requests' ? true : tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
     ? ['cso', 'chief sales officer', 'asm', 'ssm', 'asst sales manager', 'assistant sales manager', 'area sales manager'].includes(String(activeEmployee?.role || '').trim().toLowerCase())
     : canAccess(activeEmployee, tab);
 
@@ -339,11 +339,13 @@ export default function App() {
     return tasks.filter(t => {
       // 1. Task must be finished by the assignee (Pending Review, Pending Sign-Off, or Completed waiting for sign-off)
       const s = (t.status || '').toLowerCase();
-      const isSubmitted = s === 'pending review' || s === 'pending sign-off' || s === 'completed';
+      const isSubmitted = s === 'pending review' || s === 'pending sign-off' || s === 'completed' || s === 'done';
       if (!isSubmitted) return false;
 
-      // 2. Direct reporting manager check with strict self-approval exclusion
-      return canApproveTask(activeEmployee, t, employees);
+      // 2. Direct reporting manager or task assigner check with strict self-approval exclusion
+      const myIds = [activeEmployee.id, activeEmployee.uid, activeEmployee.employeeId].filter(Boolean);
+      const isAssigner = t.createdById && myIds.includes(t.createdById) && !myIds.includes(t.assignedToId);
+      return isAssigner || canApproveTask(activeEmployee, t, employees);
     });
   }, [tasks, activeEmployee, employees]);
 
@@ -707,6 +709,7 @@ export default function App() {
       {/* 1. Left Navigation Sidebar (In-flow fixed width column on desktop, NO double margin) */}
       <AppUpdateModal />
       <Sidebar
+        pageVisibility={personVisibility}
         currentUser={{ ...activeEmployee, email: currentUser?.email }}
         hiddenPages={hiddenPages}
         personVisibility={personGrants}
@@ -931,8 +934,13 @@ export default function App() {
             )}
 
             {/* VIEW 4: Approvals & Exception Queue */}
-            {activeTab === 'approvals' && canAccess(activeEmployee, PAGES.APPROVALS) && (
-              <ApprovalsInbox tasks={pendingApprovals.filter(t => t.approvalStatus !== 'approved')} onReview={setSelectedTaskForApproval} />
+            {activeTab === 'approvals' && canOpenTab('approvals') && (
+              <ApprovalsInbox
+                tasks={pendingApprovals}
+                currentUser={activeEmployee}
+                onApprovalDecided={handleTaskUpdated}
+                showToast={showToast}
+              />
             )}
 
             {/* VIEW 5: Escalations & Operational Bottlenecks (Company & Dept scope only) */}
@@ -1001,7 +1009,7 @@ export default function App() {
             )}
 
             {/* VIEW 8: All Tasks & Pulse View */}
-            {activeTab === 'all_tasks' && canAccess(activeEmployee, PAGES.ALL_TASKS) && (
+            {activeTab === 'all_tasks' && canOpenTab('all_tasks') && (
               <TaskPulseTeamView
                 tasks={tasks}
                 employees={employees}

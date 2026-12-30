@@ -1470,60 +1470,111 @@ export default function CompanyDashboardView({
         </div>
       )}
 
-      {/* 7. Recent Operational Activity */}
-      <div className="w-full">
-        {/* Recent Operational Highlights Card */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3 flex flex-col justify-between">
+      {/* 7. Today's Tasks & Progress (2:1 Split) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-3 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-emerald-700" />
-                <h3 className="font-bold text-sm text-slate-900">Today's Execution Activity</h3>
+                <h3 className="font-bold text-sm text-slate-900">Today&apos;s Tasks</h3>
+                <span className="text-xs text-slate-400 font-medium">
+                  · {todayTasks.length} {todayTasks.length === 1 ? 'task' : 'tasks'} today
+                </span>
               </div>
-              <span className="text-xs text-slate-400 font-medium">{todayTasks.length} active tasks</span>
+              <button
+                type="button"
+                onClick={() => onNavigateToTab && onNavigateToTab('all_tasks')}
+                className="text-xs font-bold text-[#14283F] hover:underline cursor-pointer"
+              >
+                View all tasks →
+              </button>
             </div>
 
             {todayTasks.length === 0 ? (
-              <p className="text-xs text-slate-400 text-center py-6">No task activities logged yet today.</p>
+              <p className="text-xs text-slate-400 text-center py-8">No tasks scheduled for today.</p>
             ) : (
-              <div className="space-y-2 mt-3 max-h-56 overflow-y-auto">
-                {todayTasks.slice(0, 5).map(task => (
-                  <div 
-                    key={task.id}
-                    onClick={() => onOpenTaskDetails && onOpenTaskDetails(task)}
-                    className="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100/80 cursor-pointer transition flex items-center justify-between text-xs"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <p className="font-bold text-slate-800 truncate">{task.title}</p>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        {task.assignedToName || 'Unassigned'} • {task.department || 'Operations'}
-                      </p>
+              <div className="space-y-2 mt-3 max-h-72 overflow-y-auto">
+                {todayTasks.slice(0, 8).map(task => {
+                  const isDone = task.status === TASK_STATUSES.COMPLETED || task.status === 'Completed' || task.status === 'Done';
+                  const awaitingApproval = isDone && task.approvalStatus !== 'approved';
+                  const displayStatus = awaitingApproval ? 'Awaiting approval' : task.status;
+                  const deptLabel = String(task.department || 'Operations').replace(/\b\w/g, c => c.toUpperCase());
+                  return (
+                    <div
+                      key={task.id}
+                      onClick={() => onOpenTaskDetails && onOpenTaskDetails(task)}
+                      className="p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 cursor-pointer transition flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-800 truncate">{task.title}</p>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {task.assignedToName || 'Unassigned'} · {deptLabel} · {task.priority || 'Medium'} · Due {task.deadlineDate || 'Today'}
+                        </p>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                        awaitingApproval ? 'bg-amber-50 text-amber-800 border-amber-200' :
+                        isDone ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
+                        task.status === TASK_STATUSES.PENDING_REVIEW || task.status === 'Pending Review' ? 'bg-blue-50 text-blue-800 border-blue-200' :
+                        task.status === 'Payment Hold' ? 'bg-rose-50 text-rose-800 border-rose-200' :
+                        'bg-slate-100 text-slate-700 border-slate-200'
+                      }`}>
+                        {displayStatus}
+                      </span>
                     </div>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
-                      task.status === TASK_STATUSES.COMPLETED || task.status === 'Completed' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
-                      task.status === TASK_STATUSES.PENDING_REVIEW || task.status === 'Pending Review' ? 'bg-blue-50 text-blue-800 border-blue-200' :
-                      task.status === 'Payment Hold' ? 'bg-rose-50 text-rose-800 border-rose-200' :
-                      'bg-slate-100 text-slate-700 border-slate-200'
-                    }`}>
-                      {task.status}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <span className="text-slate-500">Live operational ledger</span>
-            <button
-              onClick={() => onNavigateToTab && onNavigateToTab('all_tasks')}
-              className="font-bold text-[#14283F] hover:underline"
-            >
-              View all tasks →
-            </button>
-          </div>
         </div>
 
+        <div className="space-y-4">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+            <h3 className="font-bold text-sm text-slate-900">Today&apos;s Progress</h3>
+            {(() => {
+              const doneCount = todayTasks.filter(t => t.status === TASK_STATUSES.COMPLETED || t.status === 'Completed' || t.status === 'Done').length;
+              const pct = todayTasks.length > 0 ? Math.round((doneCount / todayTasks.length) * 100) : 0;
+              return (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-500">{doneCount} of {todayTasks.length} completed</span>
+                    <span className="font-bold text-[#14283F]">{pct}%</span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+            <h3 className="font-bold text-sm text-slate-900">Upcoming</h3>
+            {(() => {
+              const upcoming = tasks
+                .filter(t => t.deadlineDate && t.deadlineDate > todayStr && t.status !== TASK_STATUSES.COMPLETED && t.status !== 'Completed')
+                .sort((a, b) => String(a.deadlineDate).localeCompare(String(b.deadlineDate)))
+                .slice(0, 5);
+              return upcoming.length === 0 ? (
+                <p className="text-xs text-slate-400">No upcoming tasks.</p>
+              ) : (
+                <div className="space-y-2">
+                  {upcoming.map(u => (
+                    <div
+                      key={u.id}
+                      onClick={() => onOpenTaskDetails && onOpenTaskDetails(u)}
+                      className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-100 last:border-0 cursor-pointer hover:text-[#14283F]"
+                    >
+                      <span className="font-medium text-slate-800 truncate">{u.title}</span>
+                      <span className="shrink-0 text-[11px] text-slate-500">{u.deadlineDate}</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
+        </div>
       </div>
       </>
       )}

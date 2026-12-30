@@ -65,11 +65,10 @@ export default function OperationsHeadDashboard({ bookings = [], bookingsLoadSta
         <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">Could not load door bookings. Check your connection and access permissions, then refresh.</p>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-3">
             {[
               { label: 'Total bookings', value: filteredBookings.length, detail: selectedDate ? 'Booked on selected date' : 'All recorded orders', icon: Package, color: 'bg-blue-50 text-blue-700' },
               { label: 'Doors booked', value: totalDoors, detail: selectedDate ? 'On selected date' : 'Across all bookings', icon: Layers3, color: 'bg-violet-50 text-violet-700' },
-              { label: selectedDate ? 'Booked on selected date' : 'Booked today', value: dailyTrend[6].count, detail: selectedDate || 'Orders placed today', icon: CalendarDays, color: 'bg-amber-50 text-amber-700' },
               { label: 'Dispatched or delivered', value: completedCount, detail: 'Based on booking status', icon: Truck, color: 'bg-emerald-50 text-emerald-700' }
             ].map(({ label, value, detail, icon: Icon, color }) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between gap-3"><span className="text-sm font-medium text-slate-500">{label}</span><span className={`rounded-xl p-2.5 ${color}`}><Icon className="h-5 w-5" /></span></div><p className="mt-4 text-3xl font-bold tracking-tight text-slate-900">{value.toLocaleString()}</p><p className="mt-1 text-xs text-slate-500">{detail}</p></div>)}
           </div>
@@ -94,7 +93,25 @@ export default function OperationsHeadDashboard({ bookings = [], bookingsLoadSta
           </section>
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="flex items-center gap-2 border-b border-slate-100 p-6"><Package className="h-5 w-5 text-blue-700" /><h2 className="font-bold">Booking details</h2></div>
-            {recentBookings.length ? <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{['Dealer / Customer', 'Booked', 'Doors', 'Payment', 'Status'].map((heading) => <th key={heading} className="px-6 py-3 font-semibold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{recentBookings.map((booking) => <tr key={booking.id}><td className="px-6 py-4">{booking.dealerName || booking.customerName || '—'}{booking.dealerName && booking.customerName && <span className="block text-xs text-slate-500">{booking.customerName}</span>}</td><td className="px-6 py-4">{dateText(booking.bookingDate || booking.bookedAt || booking.createdAt)}</td><td className="px-6 py-4">{quantity(booking)}</td><td className="px-6 py-4">{booking.paymentStatus || booking.accountsClearance || '—'}</td><td className="px-6 py-4"><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{booking.status || 'Status unavailable'}</span></td></tr>)}</tbody></table></div> : <p className="p-6 text-sm text-slate-500">Bookings will appear here when they are available.</p>}
+            {recentBookings.length ? <div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{['Dealer / Customer', 'Door Model', 'Booked', 'Doors', 'Payment', 'Status'].map((heading) => <th key={heading} className="px-6 py-3 font-semibold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{recentBookings.map((booking) => {
+              const doorText = Array.isArray(booking.lines) && booking.lines.length > 0
+                ? booking.lines.map(l => [l.model || l.doorModel, l.hand, l.size].filter(Boolean).join(' · ')).join(', ')
+                : (booking.doorModel || booking.modelName || '—');
+              const custSub = [booking.customerName, booking.customerPhone || booking.phone, booking.deliveryAddress || booking.area].filter(Boolean).join(' · ');
+              return (
+                <tr key={booking.id}>
+                  <td className="px-6 py-4">
+                    <span className="font-semibold text-slate-900">{booking.dealerName || booking.customerName || '—'}</span>
+                    {custSub && <span className="block text-xs text-slate-500 mt-0.5 max-w-xs truncate">{custSub}</span>}
+                  </td>
+                  <td className="px-6 py-4 text-xs font-medium text-slate-700">{doorText}</td>
+                  <td className="px-6 py-4">{dateText(booking.bookingDate || booking.bookedAt || booking.createdAt)}</td>
+                  <td className="px-6 py-4 font-semibold">{quantity(booking)}</td>
+                  <td className="px-6 py-4">{booking.paymentStatus || booking.accountsClearance || '—'}</td>
+                  <td className="px-6 py-4"><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{booking.status || 'Status unavailable'}</span></td>
+                </tr>
+              );
+            })}</tbody></table></div> : <p className="p-6 text-sm text-slate-500">Bookings will appear here when they are available.</p>}
           </section>
         </>
       )}

@@ -102,8 +102,8 @@ export default function AddTodayWorkModal({
             if (!eid || eid === myId) return false;
             const status = String(emp.employmentStatus || emp.status || 'active').toLowerCase();
             if (status === 'inactive' || status === 'terminated') return false;
-            const mgr = emp.reportingManagerId || emp.reportsTo || '';
-            return mgr === myId || (myEmpId && mgr === myEmpId);
+            const mgr = String(emp.reportingManagerId || emp.reportsTo || '').trim();
+            return mgr === myId || (myEmpId && (mgr === myEmpId || mgr === `emp_${myEmpId}`));
           })
           .sort((a, b) => String(a.fullName || a.name || '').localeCompare(String(b.fullName || b.name || '')));
         setTeamMembers(list);
@@ -675,7 +675,6 @@ export default function AddTodayWorkModal({
               </div>
             )}
 
-            {teamMembers.length > 0 && (
               <div>
                 <label className="block text-xs font-semibold text-[#172B40] mb-1.5">
                   Assign To
@@ -693,7 +692,6 @@ export default function AddTodayWorkModal({
                   ))}
                 </select>
               </div>
-            )}
 
             {/* Task Title */}
             <div>

@@ -50,7 +50,8 @@ export default function Sidebar({
   isMobileOpen,
   onCloseMobile,
   isCollapsed = false,
-  onToggleCollapse
+  onToggleCollapse,
+  pageVisibility = {}
 }) {
   const { logout } = useAuth();
   
@@ -62,16 +63,17 @@ export default function Sidebar({
 
   const isGM = normalizeRoleName(currentUser?.role || '') === 'General Manager';
 
-  // Permissions check by central layer
-  const canSeeDashboard = canAccess(currentUser, PAGES.DASHBOARD);
-  const canSeeTeamPerf = canAccess(currentUser, PAGES.TEAM_PERFORMANCE);
-  const canSeeAllTasks = canAccess(currentUser, PAGES.ALL_TASKS);
-  const canSeeMyTasks = canAccess(currentUser, PAGES.MY_TASKS);
-  const canSeeApprovals = canAccess(currentUser, PAGES.APPROVALS);
-  const canSeeEscalations = canAccess(currentUser, PAGES.ESCALATIONS);
-  const canSeeTeams = canAccess(currentUser, PAGES.TEAMS);
-  const canSeeEmployees = canAccess(currentUser, PAGES.ORGANIZATION);
-  const canSeeDealers = canAccess(currentUser, PAGES.DEALERS);
+  // Permissions check by central layer (with Super Admin per-user override)
+  const hasPage = (page) => pageVisibility[page] === true || (pageVisibility[page] !== false && canAccess(currentUser, page));
+  const canSeeDashboard = hasPage(PAGES.DASHBOARD);
+  const canSeeTeamPerf = hasPage(PAGES.TEAM_PERFORMANCE);
+  const canSeeAllTasks = hasPage(PAGES.ALL_TASKS);
+  const canSeeMyTasks = hasPage(PAGES.MY_TASKS);
+  const canSeeApprovals = hasPage(PAGES.APPROVALS);
+  const canSeeEscalations = hasPage(PAGES.ESCALATIONS);
+  const canSeeTeams = hasPage(PAGES.TEAMS);
+  const canSeeEmployees = hasPage(PAGES.ORGANIZATION);
+  const canSeeDealers = hasPage(PAGES.DEALERS);
   const isHrRole = String(currentUser?.role || '').toLowerCase().includes('hr') || String(currentUser?.department || '').toLowerCase() === 'hr';
   const canSeeBookings = !isHrRole && canAccess(currentUser, PAGES.BOOKINGS);
   const canSeeReports = canAccess(currentUser, PAGES.REPORTS);

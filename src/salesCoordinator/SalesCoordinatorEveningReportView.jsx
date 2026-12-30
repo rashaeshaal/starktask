@@ -109,6 +109,17 @@ export default function SalesCoordinatorEveningReportView({ currentUser }) {
   }, [isManager, selectedDate]);
 
   const dutiesState = dutyLog?.duties || {};
+  const dealerDoorRows = useMemo(() => {
+    const map = new Map();
+    ordersToday.forEach((b) => {
+      const name = String(b.dealerName || b.customerName || 'Dealer').trim();
+      const doors = Number(b.totalQuantity ?? b.quantity ?? b.doors ?? 0) || 0;
+      map.set(name, (map.get(name) || 0) + doors);
+    });
+    return Array.from(map.entries())
+      .map(([name, doors]) => ({ name, doors }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [ordersToday]);
   const missedDuties = useMemo(
     () => COMPULSORY_DUTIES.filter((d) => d.id !== 'evening_report' && d.id !== 'check_out' && dutiesState[d.id]?.status !== 'completed'),
     [dutiesState]
@@ -249,60 +260,51 @@ export default function SalesCoordinatorEveningReportView({ currentUser }) {
         </div>
       </header>
 
-      {/* Auto-filled Summary */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-          <div className="text-xs font-semibold text-slate-500">Check-In / Out</div>
-          <div className="mt-1 text-sm font-bold text-slate-900">
-            {formatTs(dutiesState.check_in?.completedAt)} / {formatTs(dutiesState.check_out?.completedAt)}
-          </div>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-bold text-[#14283F]">Today&apos;s Door Sales Summary</h2>
+          <span className="text-xs font-semibold text-slate-500">{selectedDate}</span>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-          <div className="text-xs font-semibold text-slate-500">Dealer Calls</div>
-          <div className="mt-1 text-sm font-bold text-slate-900">
-            {callSummary.answered} answered / {callSummary.attempted} attempted ({callSummary.total} total)
-          </div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-          <div className="text-xs font-semibold text-slate-500">Orders Taken</div>
-          <div className="mt-1 text-sm font-bold text-slate-900">
-            {ordersToday.length} orders · {totalDoorsToday} Doors
-          </div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-          <div className="text-xs font-semibold text-slate-500">Promised Payments</div>
-          <div className="mt-1 text-sm font-bold text-slate-900">
-            ₹{callSummary.promisedAmount.toLocaleString()}
-          </div>
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="bg-[#14283F] text-white">
+                <th scope="col" className="px-4 py-2.5 font-semibold">Dealer</th>
+                <th scope="col" className="w-40 px-4 py-2.5 text-right font-semibold">Total No of Doors</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {dealerDoorRows.length > 0 ? dealerDoorRows.map((row) => (
+                <tr key={row.name} className="hover:bg-slate-50">
+                  <td className="px-4 py-2.5 font-semibold text-[#0F2744]">{row.name}</td>
+                  <td className="px-4 py-2.5 text-right font-bold text-[#14283F]">{row.doors}</td>
+                </tr>
+              )) : (
+                <tr>
+                  <td colSpan={2} className="px-4 py-5 text-center text-xs text-slate-500">
+                    No door bookings recorded for {selectedDate}.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+            <tfoot>
+              <tr className="bg-slate-100 border-t-2 border-[#14283F] text-sm font-bold text-[#14283F]">
+                <th scope="row" className="px-4 py-2.5 text-left">TOTAL SALE</th>
+                <td className="px-4 py-2.5 text-right">{totalDoorsToday}</td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
       </section>
 
-      {missedDuties.length > 0 && (
-        <section className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 text-xs text-rose-900">
-          <div className="font-bold">Missed Duties ({missedDuties.length}):</div>
-          <ul className="mt-1 list-disc pl-5 space-y-0.5">
-            {missedDuties.map((d) => <li key={d.id}>{d.title}</li>)}
-          </ul>
-        </section>
-      )}
-
-      <form onSubmit={handleSubmitReport} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
-        <div className="flex items-center gap-2">
-          <FileText size={16} className="text-[#1D63D8]" />
-          <h2 className="text-sm font-bold text-slate-900">Coordinator Remarks & Reasons</h2>
+      <form onSubmit={handleSubmitReport} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+        <div>
+          {submittedMsg && (
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+              <CheckCircle2 size={14} /> {submittedMsg}
+            </div>
+          )}
         </div>
-        <textarea
-          rows={3}
-          value={remarks}
-          onChange={(e) => setRemarks(e.target.value)}
-          placeholder="Add reasons for any missed duties or remarks for management..."
-          className="w-full rounded-xl border border-slate-300 p-3 text-xs"
-        />
-        {submittedMsg && (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-            <CheckCircle2 size={14} /> {submittedMsg}
-          </div>
-        )}
         <div className="flex justify-end">
           <button
             type="submit"
