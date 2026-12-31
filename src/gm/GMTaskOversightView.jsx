@@ -81,6 +81,7 @@ export default function GMTaskOversightView({
   const [savingStatus, setSavingStatus] = useState(false);
   const [statusError, setStatusError] = useState('');
   const [postponeModal, setPostponeModal] = useState(null); // { task, newDate }
+  const [deleteConfirmTask, setDeleteConfirmTask] = useState(null);
   const [localCreateDate, setLocalCreateDate] = useState(null); // string | null
   const [localEditTask, setLocalEditTask] = useState(null);
   const notifiedRef = useRef(new Set());
@@ -651,17 +652,53 @@ export default function GMTaskOversightView({
                 {onDeleteSchedule && (
                   <button
                     type="button"
-                    onClick={async () => {
-                      if (!window.confirm('Delete this schedule?')) return;
-                      await onDeleteSchedule(selectedTask.id);
-                      setSelectedTask(null);
-                    }}
+                    onClick={() => setDeleteConfirmTask(selectedTask)}
                     className="rounded-xl bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
                   >
                     Delete
                   </button>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirmTask && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-2xs">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-full bg-rose-100 p-2 text-rose-600 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-[#142444]">Delete Schedule</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Are you sure you want to delete <strong>{deleteConfirmTask.title}</strong>? This action cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmTask(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = deleteConfirmTask;
+                  setDeleteConfirmTask(null);
+                  await onDeleteSchedule(target.id);
+                  setSelectedTask(null);
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+              >
+                Delete
+              </button>
             </div>
           </div>
         </div>
