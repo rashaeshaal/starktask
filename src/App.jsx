@@ -1000,12 +1000,8 @@ export default function App() {
             {activeTab === 'super_admin' && isSuperAdminUser({ email: currentUser?.email }) && (
               <SuperAdminView currentUser={activeEmployee} employees={employees} dealers={dealers} bookings={dealerBookings} onNavigate={navigateToTabSafe} />
             )}
-            {activeTab === 'reports' && canAccess(activeEmployee, PAGES.REPORTS) && (
-              <ReportsView
-                tasks={tasks}
-                employees={employees}
-                currentUser={activeEmployee}
-              />
+            {activeTab === 'reports' && canOpenTab('reports') && (
+              <DailyDealerSalesReport currentUser={activeEmployee} />
             )}
 
             {/* VIEW 8: All Tasks & Pulse View */}
