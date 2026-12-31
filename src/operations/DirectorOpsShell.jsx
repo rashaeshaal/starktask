@@ -61,7 +61,7 @@ const PAGE_META = {
   doo_finance_overview: { title: 'Finance Overview', subtitle: 'CFO Financial Performance Summary' },
   doo_dept_oversight: { title: 'Department Performance', subtitle: 'CSO, Operations Head & CFO organizational oversight' },
   doo_departments: { title: 'Departments', subtitle: 'Department tasks, people and reports' },
-  doo_tasks: { title: 'Schedule', subtitle: '1-month schedule plan and status' },
+  doo_tasks: { title: 'Schedule', subtitle: '30-day schedule plan and status' },
   doo_assign_task: { title: 'Assign Task', subtitle: 'Pick the person, set priority and due time' },
   doo_approvals: { title: 'Approvals Inbox', subtitle: 'Everything waiting for your decision' },
   doo_todo: { title: 'My To-Do', subtitle: 'Personal action list for Director of Operations' },

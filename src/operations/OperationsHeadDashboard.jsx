@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { db } from '../firebase';
 import { ArrowRight, Package, Layers3, CalendarDays, Truck } from 'lucide-react';
 import { getTodayDateString } from '../dateUtils';
 
@@ -15,6 +17,40 @@ function dateText(value) {
 export default function OperationsHeadDashboard({ bookings = [], bookingsLoadState = 'loading', onNavigate }) {
   const today = getTodayDateString();
   const [selectedDate, setSelectedDate] = useState(today);
+  const [callStats, setCallStats] = useState({ attempted: 0, answered: 0, stockList: 0, photoVideo: 0, updates: 0 });
+
+  useEffect(() => {
+    const qLogs = query(collection(db, 'salesCoordinatorCallLogs'), where('date', '==', selectedDate));
+    const unsubLogs = onSnapshot(qLogs, (snap) => {
+      const attemptedSet = new Set();
+      const answeredSet = new Set();
+      snap.docs.forEach((d) => {
+        const data = d.data();
+        if (data.dealerId) attemptedSet.add(String(data.dealerId));
+        if (data.callResult === 'spoke' && data.dealerId) answeredSet.add(String(data.dealerId));
+      });
+      setCallStats((prev) => ({ ...prev, attempted: attemptedSet.size, answered: answeredSet.size }));
+    });
+
+    const qChk = query(collection(db, 'salesCoordinatorDealerChecklist'), where('date', '==', selectedDate));
+    const unsubChk = onSnapshot(qChk, (snap) => {
+      let stockList = 0;
+      let photoVideo = 0;
+      let updates = 0;
+      snap.docs.forEach((d) => {
+        const data = d.data();
+        if (data.stock_list) stockList += 1;
+        if (data.photo_video) photoVideo += 1;
+        if (data.updates) updates += 1;
+      });
+      setCallStats((prev) => ({ ...prev, stockList, photoVideo, updates }));
+    });
+
+    return () => {
+      unsubLogs();
+      unsubChk();
+    };
+  }, [selectedDate]);
   const filteredBookings = useMemo(() => selectedDate ? bookings.filter((booking) => {
     const value = booking.bookingDate || booking.bookedAt || booking.createdAt;
     return (value?.toDate ? getTodayDateString(value.toDate()) : String(value || '').slice(0, 10)) === selectedDate;
@@ -71,6 +107,19 @@ export default function OperationsHeadDashboard({ bookings = [], bookingsLoadSta
               { label: 'Doors booked', value: totalDoors, detail: selectedDate ? 'On selected date' : 'Across all bookings', icon: Layers3, color: 'bg-violet-50 text-violet-700' },
               { label: 'Dispatched or delivered', value: completedCount, detail: 'Based on booking status', icon: Truck, color: 'bg-emerald-50 text-emerald-700' }
             ].map(({ label, value, detail, icon: Icon, color }) => <div key={label} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs"><div className="flex items-center justify-between gap-2"><span className="text-xs font-medium text-slate-500">{label}</span><span className={`rounded-lg p-1.5 ${color}`}><Icon className="h-4 w-4" /></span></div><p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{value.toLocaleString()}</p><p className="mt-0.5 text-[11px] text-slate-500">{detail}</p></div>)}
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Dealer Calls ({selectedDate})</h2>
+              <p className="text-xs text-slate-500">Live coordinator call &amp; checklist activity</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-800">Attempted: {callStats.attempted}</span>
+              <span className="rounded-lg bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-800">Answered: {callStats.answered}</span>
+              <span className="rounded-lg bg-blue-50 px-3 py-1.5 font-semibold text-blue-800">Stock list: {callStats.stockList}</span>
+              <span className="rounded-lg bg-indigo-50 px-3 py-1.5 font-semibold text-indigo-800">Photo / video: {callStats.photoVideo}</span>
+              <span className="rounded-lg bg-amber-50 px-3 py-1.5 font-semibold text-amber-800">Updates: {callStats.updates}</span>
+            </div>
           </div>
           <div className="grid gap-4 xl:grid-cols-2">
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

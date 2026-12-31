@@ -25,7 +25,7 @@ export default function EscalationsView({
 }) {
   const [selectedFilter, setSelectedFilter] = useState('unresolved'); // 'all' | 'unresolved' | 'resolved'
   const [selectedDept, setSelectedDept] = useState('all');
-  const [dateFilter, setDateFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState(() => new Date().toISOString().split('T')[0]);
   const [nudgedTaskIds, setNudgedTaskIds] = useState(new Set());
 
   const today = new Date().toISOString().split('T')[0];

@@ -67,7 +67,7 @@ export default function Sidebar({
   const hasPage = (page) => pageVisibility[page] === true || (pageVisibility[page] !== false && canAccess(currentUser, page));
   const canSeeDashboard = hasPage(PAGES.DASHBOARD);
   const canSeeTeamPerf = hasPage(PAGES.TEAM_PERFORMANCE);
-  const canSeeAllTasks = hasPage(PAGES.ALL_TASKS);
+  const canSeeAllTasks = pageVisibility[PAGES.ALL_TASKS] !== false;
   const canSeeMyTasks = hasPage(PAGES.MY_TASKS);
   const canSeeApprovals = hasPage(PAGES.APPROVALS);
   const canSeeEscalations = hasPage(PAGES.ESCALATIONS);
