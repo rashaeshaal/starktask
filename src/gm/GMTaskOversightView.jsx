@@ -1,4 +1,6 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '../firebase';
 import {
   Kanban, Table2, List, Calendar as CalendarIcon, Search, X, PlusCircle
 } from 'lucide-react';
@@ -158,11 +160,15 @@ export default function GMTaskOversightView({
   ];
 
   const moveTask = async (task, status) => {
-    if (!onUpdateStatus || savingStatus || normalizeStatus(task.status) === status) return;
+    if (savingStatus || normalizeStatus(task.status) === status) return;
     setStatusError('');
     setSavingStatus(true);
     try {
-      await onUpdateStatus(task, status);
+      if (onUpdateStatus) {
+        await onUpdateStatus(task, status);
+      } else {
+        await updateDoc(doc(db, 'tasks', task.id), { status, lastUpdated: new Date().toISOString() });
+      }
       setSelectedTask(current => current?.id === task.id ? { ...current, status } : current);
     } catch (error) {
       setStatusError(error?.message || 'Could not update the schedule status. Please try again.');
@@ -187,7 +193,7 @@ export default function GMTaskOversightView({
     }
   };
 
-  const statusControl = task => onUpdateStatus ? <select aria-label={`Status for ${task.title}`} value={normalizeStatus(task.status)} disabled={savingStatus} onClick={event => event.stopPropagation()} onChange={event => { event.stopPropagation(); moveTask(task, event.target.value); }} className={`min-h-11 max-w-full rounded-lg border border-transparent px-2 text-xs font-semibold ${statusStyles[normalizeStatus(task.status)].badge}`}>{columns.map(col => <option key={col.id} value={col.id}>{col.label}</option>)}</select> : <StatusBadge status={task.status} />;
+  const statusControl = task => <select aria-label={`Status for ${task.title}`} value={normalizeStatus(task.status)} disabled={savingStatus} onClick={event => event.stopPropagation()} onChange={event => { event.stopPropagation(); moveTask(task, event.target.value); }} className={`min-h-11 max-w-full rounded-lg border border-transparent px-2 text-xs font-semibold ${statusStyles[normalizeStatus(task.status)].badge}`}>{columns.map(col => <option key={col.id} value={col.id}>{col.label}</option>)}</select>;
   const dateLabel = task => <span className={isOverdue(task) ? 'font-semibold text-red-700' : 'text-slate-500'}>{formatScheduleDate(dueDate(task))}</span>;
   const scheduleCard = task => <div key={task.id} className="rounded-xl border border-slate-200 bg-white p-3"><button type="button" onClick={() => setSelectedTask(task)} className="min-h-11 w-full text-left text-sm font-semibold text-[#142444]">{task.title}</button><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><PriorityBadge priority={task.priority} />{statusControl(task)}</div><div className="mt-2 text-xs">Due {dateLabel(task)}</div></div>;
 
@@ -355,7 +361,7 @@ export default function GMTaskOversightView({
           {columns.map((col) => {
             const colTasks = filteredTasks.filter((t) => normalizeStatus(t.status) === col.id);
             return (
-              <div key={col.id} onDragOver={event => { if (onUpdateStatus) event.preventDefault(); }} onDrop={event => { event.preventDefault(); if (draggedTask) moveTask(draggedTask, col.id); setDraggedTask(null); }} className="w-[85%] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none bg-white border border-[#E2E8F0] rounded-2xl p-3.5">
+              <div key={col.id} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (draggedTask) moveTask(draggedTask, col.id); setDraggedTask(null); }} className="w-[85%] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none bg-white border border-[#E2E8F0] rounded-2xl p-3.5">
                 <div className={`pb-2 mb-3 border-b-2 ${col.color} flex items-center justify-between`}>
                   <StatusBadge status={col.id} />
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusStyles[col.id].badge}`}>{colTasks.length}</span>
@@ -369,7 +375,7 @@ export default function GMTaskOversightView({
                     colTasks.map((t) => (
                       <button
                         key={t.id}
-                        draggable={Boolean(onUpdateStatus) && !savingStatus}
+                        draggable={!savingStatus}
                         onDragStart={() => setDraggedTask(t)}
                         onDragEnd={() => setDraggedTask(null)}
                         onClick={() => setSelectedTask(t)}
@@ -478,7 +484,7 @@ export default function GMTaskOversightView({
               <div className="grid grid-cols-2 gap-3 bg-[#F3F6FA] p-3 rounded-xl">
                 <div>
                   <div className="text-[#64748B]">Status</div>
-                  {onUpdateStatus ? <select aria-label="Schedule status" value={normalizeStatus(selectedTask.status)} disabled={savingStatus} onChange={event => moveTask(selectedTask, event.target.value)} className={`mt-1 w-full rounded border border-slate-300 p-1 font-semibold ${statusStyles[normalizeStatus(selectedTask.status)].badge}`}>{columns.map(col => <option key={col.id} value={col.id}>{col.label}</option>)}</select> : <StatusBadge status={selectedTask.status} />}
+                  <select aria-label="Schedule status" value={normalizeStatus(selectedTask.status)} disabled={savingStatus} onChange={event => moveTask(selectedTask, event.target.value)} className={`mt-1 w-full rounded border border-slate-300 p-1 font-semibold ${statusStyles[normalizeStatus(selectedTask.status)].badge}`}>{columns.map(col => <option key={col.id} value={col.id}>{col.label}</option>)}</select>
                 </div>
                 <div>
                   <div className="text-[#64748B]">Due Date</div>
