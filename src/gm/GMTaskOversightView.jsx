@@ -692,7 +692,7 @@ export default function GMTaskOversightView({
                 onClick={async () => {
                   const target = deleteConfirmTask;
                   setDeleteConfirmTask(null);
-                  await onDeleteSchedule(target.id);
+                  await onDeleteSchedule(target);
                   setSelectedTask(null);
                 }}
                 className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"

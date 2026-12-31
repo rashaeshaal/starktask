@@ -29,6 +29,39 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
     }
     return dealers.length > 0 ? dealers : STARK_DEALER_DIRECTORY;
   }, [dealers]);
+  const [dealerForm, setDealerForm] = useState(null);
+  const [savingDealer, setSavingDealer] = useState(false);
+
+  const handleSaveDealer = async (e) => {
+    e.preventDefault();
+    if (!dealerForm?.name?.trim()) return;
+    setSavingDealer(true);
+    try {
+      const id = dealerForm.id || `dlr_${dealerForm.name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}_${Date.now()}`;
+      await setDoc(doc(db, 'dealers', id), {
+        id,
+        name: dealerForm.name.trim(),
+        'Customer Name': dealerForm.name.trim(),
+        region: dealerForm.region.trim(),
+        State: dealerForm.region.trim(),
+        district: dealerForm.district.trim(),
+        District: dealerForm.district.trim(),
+        phone: dealerForm.phone.trim(),
+        Phone: dealerForm.phone.trim(),
+        address: dealerForm.address.trim(),
+        Address: dealerForm.address.trim(),
+        assignedStaff: dealerForm.salesPerson.trim(),
+        'Sales Person': dealerForm.salesPerson.trim(),
+        status: dealerForm.status || 'Active',
+        Status: dealerForm.status || 'Active',
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      setDealerForm(null);
+    } finally {
+      setSavingDealer(false);
+    }
+  };
+
   const scoped = useMemo(() => {
     const base = filterDealersByScope(allDealersSource, currentUser, employees);
     const myName = String(currentUser?.fullName || currentUser?.name || '').trim().toLowerCase();
@@ -89,13 +122,22 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
           <h1 className="text-[22px] font-bold">Dealers</h1>
           <p className="text-[13px] text-[#64748B]">Dealers in your access scope</p>
         </div>
-        <button
-          type="button"
-          onClick={handleExportList}
-          className="px-4 py-2 rounded-[8px] bg-[#152440] text-white text-[13px] font-semibold hover:bg-[#1D3854]"
-        >
-          Export list
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDealerForm({ name: '', region: '', district: '', phone: '', address: '', salesPerson: '', status: 'Active' })}
+            className="px-4 py-2 rounded-[8px] border border-[#152440] bg-white text-[#152440] text-[13px] font-semibold hover:bg-slate-50 cursor-pointer"
+          >
+            + Add Dealer
+          </button>
+          <button
+            type="button"
+            onClick={handleExportList}
+            className="px-4 py-2 rounded-[8px] bg-[#152440] text-white text-[13px] font-semibold hover:bg-[#1D3854] cursor-pointer"
+          >
+            Export list
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -196,7 +238,27 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
                         {isActive ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="py-2.5 px-4 text-right text-[#64748B]">›</td>
+                    <td className="py-2.5 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDealerForm({
+                            id: d.id,
+                            name,
+                            region: region === '—' ? '' : region,
+                            district: d['District'] || d.district || '',
+                            phone,
+                            address: d['Address'] || d.address || '',
+                            salesPerson: sp === '—' ? '' : sp,
+                            status: isActive ? 'Active' : 'Inactive'
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -235,6 +297,112 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
           </div>
         </div>
       </div>
+      {dealerForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-[#0F172A]">
+                {dealerForm.id ? 'Edit Dealer' : 'Add Dealer'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDealerForm(null)}
+                className="text-slate-400 hover:text-slate-700 text-sm font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleSaveDealer} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Dealer Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={dealerForm.name}
+                  onChange={e => setDealerForm(f => ({ ...f, name: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Region / State</label>
+                  <input
+                    type="text"
+                    value={dealerForm.region}
+                    onChange={e => setDealerForm(f => ({ ...f, region: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">District</label>
+                  <input
+                    type="text"
+                    value={dealerForm.district}
+                    onChange={e => setDealerForm(f => ({ ...f, district: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Phone</label>
+                  <input
+                    type="text"
+                    value={dealerForm.phone}
+                    onChange={e => setDealerForm(f => ({ ...f, phone: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Sales Person</label>
+                  <input
+                    type="text"
+                    value={dealerForm.salesPerson}
+                    onChange={e => setDealerForm(f => ({ ...f, salesPerson: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Address</label>
+                <input
+                  type="text"
+                  value={dealerForm.address}
+                  onChange={e => setDealerForm(f => ({ ...f, address: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Status</label>
+                <select
+                  value={dealerForm.status}
+                  onChange={e => setDealerForm(f => ({ ...f, status: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDealerForm(null)}
+                  className="rounded-lg border border-slate-200 px-4 py-2 font-semibold text-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingDealer}
+                  className="rounded-lg bg-[#152440] px-4 py-2 font-semibold text-white hover:bg-[#1D3854] disabled:opacity-50 cursor-pointer"
+                >
+                  {savingDealer ? 'Saving…' : 'Save Dealer'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
