@@ -355,12 +355,31 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Sales Person</label>
-                  <input
-                    type="text"
+                  <select
                     value={dealerForm.salesPerson}
                     onChange={e => setDealerForm(f => ({ ...f, salesPerson: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                  />
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">Select Sales Person</option>
+                    {(() => {
+                      const salesEmps = employees.filter(emp =>
+                        String(emp.department || emp.departmentId || '').toLowerCase().includes('sales') ||
+                        String(emp.role || '').toLowerCase().includes('sales')
+                      );
+                      const names = salesEmps.length > 0
+                        ? salesEmps.map(emp => ({ name: emp.fullName || emp.name || '', role: emp.role || 'Sales' }))
+                        : Array.from(new Set(allDealersSource.map(d => String(d['Sales Person'] || d.assignedStaff || d.assignedTo || '').trim()).filter(Boolean)))
+                            .map(name => ({ name, role: 'Sales' }));
+                      return names
+                        .filter(x => x.name)
+                        .sort((a, b) => a.name.localeCompare(b.name))
+                        .map(x => (
+                          <option key={x.name} value={x.name}>
+                            {x.name} ({x.role})
+                          </option>
+                        ));
+                    })()}
+                  </select>
                 </div>
               </div>
               <div>
