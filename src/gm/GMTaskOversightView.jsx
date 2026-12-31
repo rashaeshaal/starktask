@@ -85,6 +85,33 @@ export default function GMTaskOversightView({
   const [localEditTask, setLocalEditTask] = useState(null);
   const notifiedRef = useRef(new Set());
 
+  const openAddModal = (dateStr) => {
+    if (onOpenAssignModal) {
+      onOpenAssignModal(dateStr);
+    } else {
+      setLocalEditTask(null);
+      setLocalCreateDate(dateStr || today);
+    }
+  };
+
+  const today = getTodayDateString();
+  const myIds = useMemo(() => new Set([currentUser?.id, currentUser?.uid, currentUser?.employeeId].filter(Boolean).map(String)), [currentUser]);
+
+  const columns = [
+    { id: 'planned', label: 'Planned' },
+    { id: 'completed', label: 'Completed' },
+    { id: 'postponed', label: 'Postponed' },
+    { id: 'cancelled', label: 'Cancelled' }
+  ];
+
+  const mySchedules = useMemo(() => {
+    return tasks.filter(t => {
+      if (t.isWorkLog || t.selfLogged) return false;
+      const ids = [t.assignedToId, t.assignedTo, t.assigneeId, t.createdById, ...(Array.isArray(t.assigneeIds) ? t.assigneeIds : [])].filter(Boolean).map(String);
+      return ids.length === 0 || ids.some(id => myIds.has(id));
+    });
+  }, [tasks, myIds]);
+
   useEffect(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return undefined;
     if (Notification.permission === 'default') {
@@ -118,33 +145,6 @@ export default function GMTaskOversightView({
     const timer = setInterval(checkReminders, 30000);
     return () => clearInterval(timer);
   }, [mySchedules]);
-
-  const openAddModal = (dateStr) => {
-    if (onOpenAssignModal) {
-      onOpenAssignModal(dateStr);
-    } else {
-      setLocalEditTask(null);
-      setLocalCreateDate(dateStr || today);
-    }
-  };
-
-  const today = getTodayDateString();
-  const myIds = useMemo(() => new Set([currentUser?.id, currentUser?.uid, currentUser?.employeeId].filter(Boolean).map(String)), [currentUser]);
-
-  const columns = [
-    { id: 'planned', label: 'Planned' },
-    { id: 'completed', label: 'Completed' },
-    { id: 'postponed', label: 'Postponed' },
-    { id: 'cancelled', label: 'Cancelled' }
-  ];
-
-  const mySchedules = useMemo(() => {
-    return tasks.filter(t => {
-      if (t.isWorkLog || t.selfLogged) return false;
-      const ids = [t.assignedToId, t.assignedTo, t.assigneeId, t.createdById, ...(Array.isArray(t.assigneeIds) ? t.assigneeIds : [])].filter(Boolean).map(String);
-      return ids.length === 0 || ids.some(id => myIds.has(id));
-    });
-  }, [tasks, myIds]);
 
   const filteredTasks = useMemo(() => {
     return mySchedules.filter(t => {
