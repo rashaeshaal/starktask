@@ -1,0 +1,58 @@
+
+<table style="border:1px solid #cccccc;" width="100%"><tr><td colspan="9"  align="center" style=" font-size:25px; height:50px; font-weight:bold;  color: #29000C;">Sales Quotations</td></tr><tr style="color:#333333;font-size:16px; height:50px;"></tr><tr><td style="height:2px; background-color:#29000C; " colspan="9"></td></tr><table><table border="1">
+    <tr>
+        <th width="80">SL NO</th>
+        <th width="300">PRODUCT NAME</th>
+        <th width="80">LH/RH</th>
+        <th width="80">QTY</th>
+        <th width="270">ADDRESS</th>
+        <th width="140">PINCODE</th>
+        <th width="270">DEALER NAME</th>
+    </tr>
+                <tr>
+                                    <td rowspan="1" align="center">1</td>
+                                <td>SRK 77 2050*1080*70*6&quot; LH</td>
+                <td align="center">LH</td>
+                <td align="center">2</td>
+                                    <td rowspan="1">16/289/A AREEKODE, VAZHAKKAD ROAD, NEAR DARUL ULOOM COLLEGE OF TEACHER EDUCATION VAZHAKKAD MALAPPURAM  KERALA</td>
+                    <td rowspan="1" align="center">673640</td>
+                    <td rowspan="1">D STORE</td>
+                            </tr>
+                <tr>
+                                    <td rowspan="1" align="center">2</td>
+                                <td>SRK 100 2050*880*70*6&quot;RH</td>
+                <td align="center"></td>
+                <td align="center">1</td>
+                                    <td rowspan="1">18/1135 PALAKKAD MANNARKKAD CALICUT ROAD VIYYAKURISSI POTTASSERY 2</td>
+                    <td rowspan="1" align="center">678593</td>
+                    <td rowspan="1">DOOR FORT (Thasleem Mannarkkad)</td>
+                            </tr>
+                <tr>
+                                    <td rowspan="1" align="center">3</td>
+                                <td>SRK 77 2050*1500*70*9&quot; MS1W LH</td>
+                <td align="center">LH</td>
+                <td align="center">1</td>
+                                    <td rowspan="1">16/289/A AREEKODE, VAZHAKKAD ROAD, NEAR DARUL ULOOM COLLEGE OF TEACHER EDUCATION VAZHAKKAD MALAPPURAM  KERALA</td>
+                    <td rowspan="1" align="center">673640</td>
+                    <td rowspan="1">D STORE</td>
+                            </tr>
+                <tr>
+                                    <td rowspan="3" align="center">4</td>
+                                <td>SRK 21 2050*880*70*6&quot;O/P RH</td>
+                <td align="center">RH</td>
+                <td align="center">1</td>
+                                    <td rowspan="3">323/2B1, Sadras Main Road, Karumarapakkam, Thirukkalukundram, Chengalpattu, Pin: 603109</td>
+                    <td rowspan="3" align="center">603109</td>
+                    <td rowspan="3">Redline Outlets</td>
+                            </tr>
+                <tr>
+                                <td>SRK 100 2050*880*70*6&quot;O/P RH</td>
+                <td align="center">RH</td>
+                <td align="center">1</td>
+                            </tr>
+                <tr>
+                                <td>SRK 77 2050*880*70*5'' OP LH</td>
+                <td align="center">LH</td>
+                <td align="center">1</td>
+                            </tr>
+    </table>

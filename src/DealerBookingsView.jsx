@@ -84,6 +84,8 @@ export default function DealerBookingsView({
   const [selectedDateFilter, setSelectedDateFilter] = useState(isTransportUser ? '' : todayStr);
 
   const [isImporting, setIsImporting] = useState(false);
+  const [showTemplateModal, setShowTemplateModal] = useState(false);
+  const [drawerBooking, setDrawerBooking] = useState(null);
   const [importResultModal, setImportResultModal] = useState(null);
   const [doorHandles, setDoorHandles] = useState([]);
 
@@ -163,10 +165,11 @@ export default function DealerBookingsView({
 
         let model = String(row['Door Model'] || '').trim();
         let size = String(row['Size'] || '').trim();
-        let hand = String(row['RH/LH'] || row['Door Hand (LH/RH)'] || '').trim().toUpperCase();
+        let hand = String(row['RH/LH'] || row['LH/RH'] || row['Door Hand (LH/RH)'] || '').trim().toUpperCase();
 
-        if (row['DOOR']) {
-          const doorText = String(row['DOOR']).replace(/\r?\n/g, ' ').trim();
+        const rawDoor = row['DOOR'] || row['PRODUCT NAME'];
+        if (rawDoor) {
+          const doorText = String(rawDoor).replace(/\r?\n/g, ' ').trim();
           const modelMatch = doorText.match(/^(SRK\s*\d+)/i);
           model = modelMatch ? modelMatch[1].toUpperCase().replace(/\s+/, ' ') : doorText.split(/\s+/)[0] || 'SRK 001';
           const rest = modelMatch ? doorText.slice(modelMatch[0].length).trim() : doorText.slice(model.length).trim();
@@ -181,7 +184,9 @@ export default function DealerBookingsView({
         hand = hand === 'RH' ? 'RH' : 'LH';
 
         const category = String(row['Category'] || 'Standard').trim();
-        const rawNameAddr = String(row['NAME AND ADDRRES'] || row['NAME AND ADDRESS'] || '').trim();
+        const rawAddr = String(row['NAME AND ADDRRES'] || row['NAME AND ADDRESS'] || row['ADDRESS'] || '').trim();
+        const rawPin = String(row['PINCODE'] || row['Pincode'] || '').trim();
+        const rawNameAddr = [rawAddr, rawPin].filter(Boolean).join(' ').trim();
         if (rawNameAddr) lastNameAddr = rawNameAddr;
         const nameAddr = rawNameAddr || lastNameAddr;
         const phoneMatch = nameAddr.match(/(?:Phone\s*:?\s*)?(\d{10})/i);
@@ -596,7 +601,7 @@ export default function DealerBookingsView({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={handleDownloadTemplate}
+            onClick={() => setShowTemplateModal(true)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
           >
             <FileText className="w-4 h-4 text-slate-500" />
@@ -786,9 +791,20 @@ export default function DealerBookingsView({
                               setSelectedBooking(booking);
                             }}
                             className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                            title="View"
+                            title="View Details"
                           >
                             <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDrawerBooking(booking);
+                            }}
+                            className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                            title="Production & Dispatch Chain"
+                          >
+                            <ChevronRight className="w-4 h-4" />
                           </button>
                           {booking.editRequest?.status === 'approved' &&
                             booking.status !== 'Dispatched' &&
@@ -833,22 +849,18 @@ export default function DealerBookingsView({
         <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
           <div className="w-full max-w-3xl bg-white max-h-[90vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
             
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div className="p-5 bg-gradient-to-r from-[#14283F] to-[#1D4ED8] text-white rounded-t-2xl flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">{selectedBooking.dealerName}</h3>
-                <p className="text-xs text-slate-500">Booking ID: {selectedBooking.id?.slice(0, 8)}</p>
+                <h3 className="font-bold text-white text-base">{selectedBooking.dealerName}</h3>
+                <p className="text-xs text-blue-100">Booking ID: {selectedBooking.id?.slice(0, 8)}</p>
               </div>
-              <button onClick={() => setSelectedBooking(null)} className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700">
+              <button onClick={() => setSelectedBooking(null)} className="p-1.5 rounded-xl text-blue-100 hover:text-white hover:bg-white/10 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
-              
-              <BookingDoorReturns bookingId={selectedBooking.id} />
-              <BookingEditRequestSection booking={selectedBooking} currentUser={currentUser} onEditBooking={handleOpenEditBookingModal} />
-              {/* 5-Stage Live Production & Dispatch Chain */}
-              {(() => {
+              {false && (() => {
                 const timelineStages = deriveBookingTimeline(selectedBooking, tasks);
                 return (
                   <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-3">
@@ -1128,7 +1140,7 @@ export default function DealerBookingsView({
 
               <div>
                 <p className="font-bold text-slate-800 mb-2">Customer & Delivery Details</p>
-                <dl className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+                <dl className="grid grid-cols-1 gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4 sm:grid-cols-2">
                   <div><dt className="text-[11px] text-slate-500">Customer name</dt><dd className="mt-1 break-words font-semibold text-slate-900">{selectedBooking.customerName || 'Not recorded'}</dd></div>
                   <div><dt className="text-[11px] text-slate-500">Phone number</dt><dd className="mt-1 break-words font-semibold text-slate-900">{selectedBooking.sitePhone || 'Not recorded'}</dd></div>
                   <div><dt className="text-[11px] text-slate-500">Customer address</dt><dd className="mt-1 whitespace-pre-wrap break-words font-semibold text-slate-900">{selectedBooking.siteAddressDetail || 'Not recorded'}</dd></div>
@@ -1140,18 +1152,39 @@ export default function DealerBookingsView({
               <div>
                 <p className="font-bold text-slate-800 mb-2">Booked Door Models & Specifications</p>
                 <div className="space-y-2">
-                  {(selectedBooking.lines || []).map((l, i) => (
-                    <div key={i} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
-                      <div>
-                        <p className="font-semibold text-slate-900">{l.model}</p>
-                        <p className="text-[11px] text-slate-500">Size & Spec: {l.size || l.sizeVariant || 'Not recorded'} {' \u00B7 '} Hand: {l.hand || 'Not recorded'} {' \u00B7 '} Category: {l.category || 'Not recorded'}</p>
-                        {(l.lockType || l.finish) && <p className="text-[11px] text-slate-500">{l.lockType && `Lock: ${l.lockType}`}{l.lockType && l.finish && ' · '}{l.finish && `Finish: ${l.finish}`}</p>}
+                  {(selectedBooking.lines || []).map((l, i) => {
+                    const isRH = String(l.hand || '').toUpperCase() === 'RH';
+                    const rawSize = String(l.size || l.sizeVariant || '');
+                    const parts = rawSize.split(/[*xX]/);
+                    const hw = parts.length >= 2 ? `${parts[0]} × ${parts[1]}` : rawSize || 'Not recorded';
+                    const spec = parts.length > 2 ? parts.slice(2).join(' × ') : '';
+                    return (
+                      <div key={i} className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-center gap-3.5 shadow-2xs">
+                        <div className="w-12 h-16 shrink-0 rounded bg-[#0F2744] relative flex items-center justify-center border border-slate-300">
+                          <div className="w-8 h-12 border border-white/20 rounded-xs" />
+                          <span className={`absolute top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-amber-400 ${isRH ? 'left-1.5' : 'right-1.5'}`} />
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-sm text-slate-900">{l.model || 'Door'}</span>
+                            <span className="font-bold text-blue-600">× {l.quantity ?? 1}</span>
+                          </div>
+                          <div className="grid grid-cols-[90px_1fr] gap-y-0.5 text-[11px]">
+                            <span className="text-slate-400">Height × width</span>
+                            <span className="text-slate-800 font-medium">{hw}</span>
+                            {spec && (
+                              <>
+                                <span className="text-slate-400">Spec</span>
+                                <span className="text-slate-800 font-medium">{spec}</span>
+                              </>
+                            )}
+                            <span className="text-slate-400">Hand</span>
+                            <span className="text-slate-800 font-medium">{isRH ? 'Right (RH)' : 'Left (LH)'}</span>
+                          </div>
+                        </div>
                       </div>
-                      <span className="text-sm font-bold text-[#14283F] px-2 py-0.5 bg-white rounded-lg border border-slate-200">
-                        {l.quantity} Qty
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1576,6 +1609,227 @@ export default function DealerBookingsView({
             >
               OK
             </button>
+          </div>
+        </div>
+      )}
+
+      {drawerBooking && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-2xs" onClick={() => setDrawerBooking(null)}>
+          <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            {/* Header */}
+            <div className="p-5 pb-4 border-b border-slate-100 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-lg leading-tight">{drawerBooking.dealerName}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Booking {drawerBooking.id?.slice(0, 8)}</p>
+                </div>
+                <button onClick={() => setDrawerBooking(null)} className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Dynamic workflow progress bar */}
+              {(() => {
+                const timelineStages = deriveBookingTimeline(drawerBooking, tasks);
+                return (
+                  <div className="grid grid-cols-5 gap-1.5 pt-1">
+                    {timelineStages.map((stg) => {
+                      const isDone = stg.status === 'completed';
+                      const isHold = stg.status === 'hold' || stg.status === 'blocked';
+                      const isInProg = stg.status === 'in_progress';
+                      return (
+                        <div key={stg.id} className="space-y-1">
+                          <div
+                            className={`h-1.5 rounded-full ${
+                              isDone
+                                ? 'bg-blue-600'
+                                : isHold
+                                ? 'bg-rose-500'
+                                : isInProg
+                                ? 'bg-amber-500 animate-pulse'
+                                : 'bg-slate-200'
+                            }`}
+                          />
+                          <p
+                            title={stg.title}
+                            className={`text-[10px] truncate ${
+                              isDone || isInProg
+                                ? 'text-slate-900 font-semibold'
+                                : isHold
+                                ? 'text-rose-600 font-semibold'
+                                : 'text-slate-400 font-medium'
+                            }`}
+                          >
+                            {stg.title.split(' ')[0]}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {drawerBooking.requiredByDate && (
+                <p className="text-xs text-slate-500">
+                  Delivery due <span className="font-semibold text-amber-600">{drawerBooking.requiredByDate}</span>
+                </p>
+              )}
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+              {/* Doors */}
+              <div className="space-y-2.5">
+                <p className="font-semibold text-slate-700">
+                  {drawerBooking.totalQuantity ?? drawerBooking.quantity ?? 1} door{(drawerBooking.totalQuantity ?? drawerBooking.quantity ?? 1) === 1 ? '' : 's'}
+                </p>
+                {(Array.isArray(drawerBooking.lines) && drawerBooking.lines.length > 0 ? drawerBooking.lines : [{
+                  model: drawerBooking.doorModel || 'SRK 001',
+                  size: drawerBooking.size || '',
+                  hand: drawerBooking.hand || 'LH',
+                  quantity: drawerBooking.totalQuantity ?? drawerBooking.quantity ?? 1
+                }]).map((line, idx) => {
+                  const isRH = String(line.hand || '').toUpperCase() === 'RH';
+                  const rawSize = String(line.size || '');
+                  const parts = rawSize.split(/[*xX]/);
+                  const hw = parts.length >= 2 ? `${parts[0]} × ${parts[1]}` : rawSize || '—';
+                  const spec = parts.length > 2 ? parts.slice(2).join(' × ') : '';
+                  return (
+                    <div key={idx} className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-center gap-3.5 shadow-2xs">
+                      <div className="w-12 h-16 shrink-0 rounded bg-[#0F2744] relative flex items-center justify-center border border-slate-300">
+                        <div className="w-8 h-12 border border-white/20 rounded-xs" />
+                        <span className={`absolute top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-amber-400 ${isRH ? 'left-1.5' : 'right-1.5'}`} />
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-sm text-slate-900">{line.model || 'Door'}</span>
+                          <span className="font-bold text-blue-600">× {line.quantity ?? 1}</span>
+                        </div>
+                        <div className="grid grid-cols-[90px_1fr] gap-y-0.5 text-[11px]">
+                          <span className="text-slate-400">Height × width</span>
+                          <span className="text-slate-800 font-medium">{hw}</span>
+                          {spec && (
+                            <>
+                              <span className="text-slate-400">Spec</span>
+                              <span className="text-slate-800 font-medium">{spec}</span>
+                            </>
+                          )}
+                          <span className="text-slate-400">Hand</span>
+                          <span className="text-slate-800 font-medium">{isRH ? 'Right (RH)' : 'Left (LH)'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Deliver to */}
+              <div className="space-y-2 pt-1">
+                <p className="font-semibold text-slate-800">Deliver to</p>
+                <div className="space-y-1.5 text-xs text-slate-700">
+                  <p className="font-medium">{drawerBooking.customerName || 'Customer name not recorded'}</p>
+                  <p className="text-slate-500">{drawerBooking.customerPhone || drawerBooking.phone || 'Phone not recorded'}</p>
+                  <p className="text-slate-600 leading-relaxed">
+                    {[drawerBooking.deliveryAddress || drawerBooking.area, drawerBooking.pincode || drawerBooking.pinCode].filter(Boolean).join(', ') || 'Address not recorded'}
+                  </p>
+                </div>
+              </div>
+
+              {/* History */}
+              <div className="space-y-2 pt-1">
+                <p className="font-semibold text-slate-800">History</p>
+                <div className="flex items-start gap-2.5 text-xs">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+                    <Check className="w-3 h-3" />
+                  </span>
+                  <div>
+                    <p className="font-semibold text-slate-900">{drawerBooking.status || 'Booked'}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {drawerBooking.createdByName || 'Sales Coordinator'}{drawerBooking.bookingDate ? `, ${drawerBooking.bookingDate}` : ''}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 border-t border-slate-100 bg-white">
+              <BookingEditRequestSection
+                booking={drawerBooking}
+                currentUser={currentUser}
+                onEditBooking={(b) => {
+                  setDrawerBooking(null);
+                  handleOpenEditBookingModal(b);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showTemplateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-4xl rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-[#14283F]">Sample Import Template</h3>
+                <p className="text-xs text-slate-500">Supported columns for Excel / CSV / SalesQuotations (.xls) import</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTemplateModal(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="bg-[#14283F] text-white">
+                    <th className="px-3 py-2.5 font-semibold">SL NO</th>
+                    <th className="px-3 py-2.5 font-semibold">PRODUCT NAME</th>
+                    <th className="px-3 py-2.5 font-semibold">LH/RH</th>
+                    <th className="px-3 py-2.5 font-semibold">QTY</th>
+                    <th className="px-3 py-2.5 font-semibold">ADDRESS</th>
+                    <th className="px-3 py-2.5 font-semibold">PINCODE</th>
+                    <th className="px-3 py-2.5 font-semibold">DEALER NAME</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  <tr>
+                    <td className="px-3 py-2.5">1</td>
+                    <td className="px-3 py-2.5 font-medium">SRK 77 2050*1080*70*6&quot; LH</td>
+                    <td className="px-3 py-2.5">LH</td>
+                    <td className="px-3 py-2.5">2</td>
+                    <td className="px-3 py-2.5">16/289/A Areekode, Vazhakkad Road, Malappuram</td>
+                    <td className="px-3 py-2.5">673640</td>
+                    <td className="px-3 py-2.5 font-semibold">D STORE</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowTemplateModal(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleDownloadTemplate();
+                  setShowTemplateModal(false);
+                }}
+                className="rounded-xl bg-[#14283F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D3854] cursor-pointer"
+              >
+                Download Excel Template
+              </button>
+            </div>
           </div>
         </div>
       )}
