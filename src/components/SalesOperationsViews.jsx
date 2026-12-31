@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
 import { filterBookingsByScope, filterDealersByScope } from '../salesPermissions';
@@ -31,6 +31,15 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
   }, [dealers]);
   const [dealerForm, setDealerForm] = useState(null);
   const [savingDealer, setSavingDealer] = useState(false);
+  const [fetchedEmployees, setFetchedEmployees] = useState([]);
+
+  useEffect(() => {
+    getDocs(collection(db, 'employees'))
+      .then(snap => setFetchedEmployees(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
+      .catch(() => {});
+  }, []);
+
+  const effectiveEmployees = fetchedEmployees.length > 0 ? fetchedEmployees : employees;
 
   const handleSaveDealer = async (e) => {
     e.preventDefault();
@@ -362,7 +371,7 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
                   >
                     <option value="">Select Sales Person</option>
                     {(() => {
-                      const salesEmps = employees.filter(emp =>
+                      const salesEmps = effectiveEmployees.filter(emp =>
                         String(emp.department || emp.departmentId || '').toLowerCase().includes('sales') ||
                         String(emp.role || '').toLowerCase().includes('sales')
                       );
