@@ -101,6 +101,7 @@ export default function TaskCreateModal({
         reminder,
         notes: notes.trim(),
         description: notes.trim(),
+        isSchedule: true,
         status: initialTask?.status || 'Planned'
       });
       onClose();

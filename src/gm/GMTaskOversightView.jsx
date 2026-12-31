@@ -107,6 +107,8 @@ export default function GMTaskOversightView({
   const mySchedules = useMemo(() => {
     return tasks.filter(t => {
       if (t.isWorkLog || t.selfLogged) return false;
+      const isSched = Boolean(t.isSchedule) || SCHEDULE_TYPES.includes(t.type);
+      if (!isSched) return false;
       const ids = [t.assignedToId, t.assignedTo, t.assigneeId, t.createdById, ...(Array.isArray(t.assigneeIds) ? t.assigneeIds : [])].filter(Boolean).map(String);
       return ids.length === 0 || ids.some(id => myIds.has(id));
     });
@@ -175,11 +177,7 @@ export default function GMTaskOversightView({
     setSavingStatus(true);
     try {
       const payload = { status: statusLabel, lastUpdated: new Date().toISOString(), ...extra };
-      if (onUpdateStatus && Object.keys(extra).length === 0) {
-        await onUpdateStatus(task, statusLabel);
-      } else {
-        await updateDoc(doc(db, 'tasks', task.id), payload);
-      }
+      await updateDoc(doc(db, 'tasks', task.id), payload);
       setSelectedTask(cur => cur?.id === task.id ? { ...cur, ...payload } : cur);
     } catch (err) {
       setStatusError(err?.message || 'Could not update schedule status.');
