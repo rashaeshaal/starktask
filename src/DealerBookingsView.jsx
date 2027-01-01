@@ -6,7 +6,7 @@ import {
   ShieldCheck, FileText, Truck, DollarSign, Upload, Trash2, Check,
   Layers, Lock, Sparkles, Camera, Eye, Edit3
 } from 'lucide-react';
-import { collection, deleteDoc, doc, onSnapshot } from 'firebase/firestore';
+import { arrayUnion, collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { canAccessSales, getSalesScope, filterBookingsByScope, filterDealersByScope } from './salesPermissions';
 import { STARK_DEALER_DIRECTORY } from './dealerDirectory';
@@ -23,6 +23,7 @@ import {
 import { deriveBookingTimeline } from './orderChainWorkflow';
 import { BookingDoorReturns } from './components/DoorReturns';
 import BookingEditRequestSection from './components/BookingEditRequestSection';
+import DispatchRoutes from './DispatchRoutes';
 
 export default function DealerBookingsView({ 
   currentUser, 
@@ -86,6 +87,9 @@ export default function DealerBookingsView({
   const [isImporting, setIsImporting] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [drawerBooking, setDrawerBooking] = useState(null);
+  const [salesRoutes, setSalesRoutes] = useState([]);
+  const [newRouteName, setNewRouteName] = useState('');
+  const [draggedBookingId, setDraggedBookingId] = useState(null);
   const [importResultModal, setImportResultModal] = useState(null);
   const [doorHandles, setDoorHandles] = useState([]);
 
@@ -659,6 +663,7 @@ export default function DealerBookingsView({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
           {[
             { id: 'all', label: 'All Bookings' },
+            { id: 'by_route', label: 'By Route' },
             { id: 'due_soon', label: 'Due Soon (≤3d)' },
             { id: 'overdue', label: 'Overdue' }
           ].map(tab => (
@@ -713,7 +718,140 @@ export default function DealerBookingsView({
         </div>
       </div>
 
-      {/* Bookings Table / Cards */}
+      {/* Bookings Table / Cards or By Route */}
+      {activeTab === 'by_route' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Plan &amp; Assign Routes</h3>
+              <p className="text-xs text-slate-500">Create routes and assign bookings — Transport will see them automatically.</p>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const name = newRouteName.trim();
+                if (!name || salesRoutes.includes(name)) return;
+                setSalesRoutes(prev => [...prev, name]);
+                setNewRouteName('');
+                await setDoc(doc(db, 'organizationSettings', 'transportRoutes'), {
+                  routes: arrayUnion(name)
+                }, { merge: true }).catch(() => {});
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={newRouteName}
+                onChange={(e) => setNewRouteName(e.target.value)}
+                placeholder="Add route (e.g. Calicut)"
+                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer"
+              >
+                Add
+              </button>
+            </form>
+          </div>
+
+          <div className="flex gap-3 overflow-x-auto pb-3">
+            {/* Unassigned column */}
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={async (e) => {
+                e.preventDefault();
+                const id = draggedBookingId || e.dataTransfer.getData('text/plain');
+                if (!id) return;
+                await updateDoc(doc(db, 'dealerBookings', id), { routeName: '' });
+                setDraggedBookingId(null);
+              }}
+              className="w-72 shrink-0 rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2.5"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <span className="text-xs font-bold text-slate-800">Unassigned</span>
+                <span className="text-xs font-semibold text-slate-400">
+                  {scopedBookings.filter(b => !b.routeName).length}
+                </span>
+              </div>
+              <div className="space-y-2 max-h-[460px] overflow-y-auto">
+                {scopedBookings.filter(b => !b.routeName).map(b => (
+                  <div
+                    key={b.id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/plain', b.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                      setDraggedBookingId(b.id);
+                    }}
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs cursor-grab active:cursor-grabbing space-y-1"
+                  >
+                    <p className="font-bold text-slate-900 truncate">{b.dealerName || 'Dealer'}</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {b.sitePincode ? `PIN ${b.sitePincode} · ` : ''}{b.totalQuantity || 1} doors
+                    </p>
+                    <select
+                      value={b.routeName || ''}
+                      onChange={async (e) => {
+                        await updateDoc(doc(db, 'dealerBookings', b.id), { routeName: e.target.value });
+                      }}
+                      className="w-full mt-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700"
+                    >
+                      <option value="">Unassigned</option>
+                      {Array.from(new Set([...salesRoutes, ...scopedBookings.map(x => x.routeName).filter(Boolean)])).map(r => (
+                        <option key={r} value={r}>{r}</option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Route columns */}
+            {Array.from(new Set([...salesRoutes, ...scopedBookings.map(b => b.routeName).filter(Boolean)])).map(route => {
+              const routeBookings = scopedBookings.filter(b => b.routeName === route);
+              return (
+                <div
+                  key={route}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={async (e) => {
+                    e.preventDefault();
+                    const id = draggedBookingId || e.dataTransfer.getData('text/plain');
+                    if (!id) return;
+                    await updateDoc(doc(db, 'dealerBookings', id), { routeName: route });
+                    setDraggedBookingId(null);
+                  }}
+                  className="w-72 shrink-0 rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <span className="text-xs font-bold text-blue-700">{route}</span>
+                    <span className="text-xs font-semibold text-slate-400">{routeBookings.length}</span>
+                  </div>
+                  <div className="space-y-2 max-h-[460px] overflow-y-auto">
+                    {routeBookings.length === 0 ? (
+                      <p className="py-8 text-center text-[11px] text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                        Drag orders here
+                      </p>
+                    ) : routeBookings.map(b => (
+                      <div
+                        key={b.id}
+                        draggable
+                        onDragStart={() => setDraggedBookingId(b.id)}
+                        className="rounded-xl border border-blue-100 bg-blue-50/50 p-2.5 text-xs cursor-grab active:cursor-grabbing space-y-1"
+                      >
+                        <p className="font-bold text-slate-900 truncate">{b.dealerName || 'Dealer'}</p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {b.sitePincode ? `PIN ${b.sitePincode} · ` : ''}{b.totalQuantity || 1} doors
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
         {filteredBookings.length === 0 ? (
           <div className="p-12 text-center text-slate-400 space-y-2">
@@ -843,6 +981,7 @@ export default function DealerBookingsView({
           </div>
         )}
       </div>
+      )}
 
       {/* Booking Detail & Status History Centered Report Modal */}
       {selectedBooking && (

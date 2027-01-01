@@ -825,6 +825,7 @@ export default function App() {
                 <OrderWorkflowView
                   currentUser={activeEmployee}
                   bookings={dealerBookings}
+                  bookingsLoadState={bookingsLoadState}
                   tasks={workflowTasks}
                   stage={isAccountsUser(activeEmployee) ? 'accounts' : isQualityControlUser(activeEmployee) ? 'qc' : 'transportation'}
                   onOpenTaskDetails={(task) => setSelectedTaskForExec(task)}

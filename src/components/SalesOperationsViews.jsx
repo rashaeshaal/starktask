@@ -29,6 +29,10 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
     }
     return dealers.length > 0 ? dealers : STARK_DEALER_DIRECTORY;
   }, [dealers]);
+  const [regionFilter, setRegionFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [bulkSalesPerson, setBulkSalesPerson] = useState('');
+  const [bulkAssigning, setBulkAssigning] = useState(false);
   const [dealerForm, setDealerForm] = useState(null);
   const [savingDealer, setSavingDealer] = useState(false);
   const [fetchedEmployees, setFetchedEmployees] = useState([]);
@@ -53,8 +57,8 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
         'Customer Name': dealerForm.name.trim(),
         region: dealerForm.region.trim(),
         State: dealerForm.region.trim(),
-        district: dealerForm.district.trim(),
-        District: dealerForm.district.trim(),
+        category: dealerForm.district.trim(),
+        Category: dealerForm.district.trim(),
         phone: dealerForm.phone.trim(),
         Phone: dealerForm.phone.trim(),
         address: dealerForm.address.trim(),
@@ -96,7 +100,7 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
   const visible = scoped.filter(d => {
     const name = `${d['Customer Name'] || d.name || d.firmName || ''} ${d['State'] || d.region || d.district || ''}`.toLowerCase();
     const st = String(d['Status'] || d.status || 'Active').toLowerCase();
-    return name.includes(search.toLowerCase()) && (status === 'all' || st === status);
+    return name.includes(search.toLowerCase()) && (status === 'all' || st === status) && (regionFilter === 'all' || String(d['State'] || d.region || d.state || '').trim() === regionFilter) && (categoryFilter === 'all' || String(d['Category'] || d.category || d['District'] || d.district || '').trim() === categoryFilter);
   });
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -177,6 +181,32 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
             className="flex-1 min-w-[200px] px-3 py-1.5 text-[13px] border border-[#E2E8F0] rounded-[8px] bg-white focus:outline-none focus:ring-2 focus:ring-[#1D63D8]"
           />
 
+          <select
+            value={regionFilter}
+            onChange={e => { setRegionFilter(e.target.value); setPage(1); }}
+            className="px-3 py-1.5 text-[13px] border border-[#E2E8F0] rounded-[8px] bg-white text-[#0F172A]"
+          >
+            <option value="all">All Regions</option>
+            {Array.from(new Set(scoped.map(d => String(d['State'] || d.region || d.state || '').trim()).filter(Boolean)))
+              .sort((a, b) => a.localeCompare(b))
+              .map(r => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+          </select>
+
+          <select
+            value={categoryFilter}
+            onChange={e => { setCategoryFilter(e.target.value); setPage(1); }}
+            className="px-3 py-1.5 text-[13px] border border-[#E2E8F0] rounded-[8px] bg-white text-[#0F172A]"
+          >
+            <option value="all">All Categories</option>
+            {Array.from(new Set(scoped.map(d => String(d['Category'] || d.category || d['District'] || d.district || '').trim()).filter(Boolean)))
+              .sort((a, b) => a.localeCompare(b))
+              .map(c => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+          </select>
+
           <div className="flex items-center gap-2 text-[12px] text-[#64748B]">
             <span>Added on</span>
             <input
@@ -188,14 +218,65 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
           </div>
         </div>
 
+        {(regionFilter !== 'all' || categoryFilter !== 'all') && (
+          <div className="px-3 py-2.5 bg-blue-50/70 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#14283F]">
+              Assign all <strong>{[regionFilter !== 'all' ? regionFilter : '', categoryFilter !== 'all' ? categoryFilter : ''].filter(Boolean).join(' · ')}</strong> dealers ({visible.length}) to:
+            </span>
+            <div className="flex items-center gap-2">
+              <select
+                value={bulkSalesPerson}
+                onChange={e => setBulkSalesPerson(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+              >
+                <option value="">Select Sales Person</option>
+                {effectiveEmployees
+                  .filter(emp =>
+                    String(emp.department || emp.departmentId || '').toLowerCase().includes('sales') ||
+                    String(emp.role || '').toLowerCase().includes('sales')
+                  )
+                  .sort((a, b) => String(a.fullName || a.name || '').localeCompare(String(b.fullName || b.name || '')))
+                  .map(emp => {
+                    const n = emp.fullName || emp.name || '';
+                    return <option key={emp.id || n} value={n}>{n}</option>;
+                  })}
+              </select>
+              <button
+                type="button"
+                disabled={!bulkSalesPerson || bulkAssigning}
+                onClick={async () => {
+                  const targets = visible;
+                  setBulkAssigning(true);
+                  try {
+                    for (const d of targets) {
+                      const id = d.id || `dlr_${String(d['Customer Name'] || d.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+                      await setDoc(doc(db, 'dealers', id), {
+                        ...d,
+                        id,
+                        assignedStaff: bulkSalesPerson,
+                        'Sales Person': bulkSalesPerson,
+                        updatedAt: serverTimestamp()
+                      }, { merge: true });
+                    }
+                  } finally {
+                    setBulkAssigning(false);
+                  }
+                }}
+                className="rounded-lg bg-[#152440] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1D3854] disabled:opacity-50 cursor-pointer"
+              >
+                {bulkAssigning ? 'Assigning…' : 'Assign All'}
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px] border-collapse">
             <thead className="border-b border-[#E2E8F0] text-[12px] text-[#64748B] bg-[#F8FAFC]">
               <tr>
                 <th className="py-2.5 px-4 font-semibold">Dealer</th>
-                <th className="py-2.5 px-4 font-semibold">District</th>
-                <th className="py-2.5 px-4 font-semibold">Phone</th>
-                <th className="py-2.5 px-4 font-semibold">Address</th>
+                <th className="py-2.5 px-4 font-semibold">Region</th>
+                <th className="py-2.5 px-4 font-semibold">Category</th>
                 <th className="py-2.5 px-4 font-semibold">Sales person</th>
                 <th className="py-2.5 px-4 font-semibold">Bookings</th>
                 <th className="py-2.5 px-4 font-semibold">Status</th>
@@ -226,11 +307,8 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
                         </div>
                       </div>
                     </td>
-                    <td className="py-2.5 px-4 text-[#0F172A]">{d['District'] || d.district || '—'}</td>
-                    <td className="py-2.5 px-4 text-[#0F172A]">
-                      {phone || '—'}
-                    </td>
-                    <td className="py-2.5 px-4 text-[#64748B] max-w-[200px] truncate">{d['Address'] || d.address || '—'}</td>
+                    <td className="py-2.5 px-4 text-[#0F172A]">{region}</td>
+                    <td className="py-2.5 px-4 text-[#64748B]">{d['Category'] || d.category || d['District'] || d.district || '—'}</td>
                     <td className="py-2.5 px-4 text-[#0F172A]">{sp}</td>
                     <td className="py-2.5 px-4 tabular-nums">
                       {bCount > 0 ? (
@@ -256,7 +334,7 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
                             id: d.id,
                             name,
                             region: region === '—' ? '' : region,
-                            district: d['District'] || d.district || '',
+                            district: d['Category'] || d.category || d['District'] || d.district || '',
                             phone,
                             address: d['Address'] || d.address || '',
                             salesPerson: sp === '—' ? '' : sp,
@@ -343,7 +421,7 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">District</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Category</label>
                   <input
                     type="text"
                     value={dealerForm.district}
