@@ -1299,18 +1299,6 @@ export default function App() {
                   <span className="text-xs font-semibold text-slate-700">Dashboard</span>
                 </button>
 
-                {canOpenTab('my_tasks') && (
-                  <button
-                    onClick={() => { navigateToTabSafe('my_tasks'); setIsMobileMoreOpen(false); }}
-                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                      <Calendar className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs font-semibold text-slate-700">My Schedule</span>
-                  </button>
-                )}
-
                 {canOpenTab('all_tasks') && (
                   <button
                     onClick={() => { navigateToTabSafe('all_tasks'); setIsMobileMoreOpen(false); }}
@@ -1366,18 +1354,6 @@ export default function App() {
                       <Briefcase className="w-5 h-5" />
                     </div>
                     <span className="text-xs font-semibold text-slate-700">Dealers</span>
-                  </button>
-                )}
-
-                {canOpenTab('my_tasks') && (
-                  <button
-                    onClick={() => { navigateToTabSafe('my_tasks'); setIsMobileMoreOpen(false); }}
-                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                      <Calendar className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs font-semibold text-slate-700">My Schedule</span>
                   </button>
                 )}
 
