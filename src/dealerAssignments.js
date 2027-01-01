@@ -16,3 +16,19 @@ export function isDealerAssignedToUser(dealer, user) {
   const assignedName = String(dealer.assignedStaff || dealer['Sales Person'] || dealer.assignedTo || '').trim();
   return Boolean(name && assignedName.toLowerCase() === name.trim().toLowerCase());
 }
+
+export function resolveDealerAssignee(name, employees = [], user = null) {
+  const normalized = String(name || '').trim().toLowerCase();
+  if (!normalized) return null;
+  const matches = employees.filter(e => String(e.fullName || e.name || '').trim().toLowerCase() === normalized);
+  if (matches.length === 1) {
+    const employee = matches[0];
+    const profile = getEmployeeProfileByEmail(employee.email);
+    const id = employee.authUid || employee.uid || profile?.id || employee.id;
+    return id ? { id: String(id), name: employee.fullName || employee.name } : null;
+  }
+  const directoryMatches = ENTERPRISE_EMPLOYEE_DIRECTORY.filter(e => String(e.fullName || '').trim().toLowerCase() === normalized);
+  if (directoryMatches.length === 1) return { id: String(directoryMatches[0].id), name: directoryMatches[0].fullName };
+  if (user && String(user.fullName || user.name || '').trim().toLowerCase() === normalized && user.authUid) return { id: String(user.authUid), name: user.fullName || user.name };
+  return null;
+}

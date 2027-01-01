@@ -504,7 +504,7 @@ export default function DealerBookingsView({
           category: line.category || 'Standard'
         })),
         assignedTo: currentUser.fullName || currentUser.name,
-        assignedToId: currentUser.id || currentUser.uid
+        assignedToId: currentUser.authUid || currentUser.uid || currentUser.id
       }, currentUser);
 
       setIsAddModalOpen(false);

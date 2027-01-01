@@ -545,9 +545,9 @@ export function subscribeToDealerBookings(callback, user, onError = () => {}) {
   const all = hasCompanyReadScope(user) || ['chief sales officer', 'cso'].includes(String(user.role || '').trim().toLowerCase()) ||
     isWarehouseUser(user) || isAccountsUser(user) || isQualityControlUser(user) || isTransportUser(user) ||
     String(user.role || '').trim().toLowerCase() === 'operations head';
-  const uid = user.authUid || user.uid || user.id;
-  if (!all && !uid) { callback([]); return () => {}; }
-  const q = all ? query(collection(db, DEALER_BOOKINGS_COL)) : query(collection(db, DEALER_BOOKINGS_COL), where('assignedToId', '==', uid));
+  const { ids } = dealerAssignmentIdentity(user);
+  if (!all && !ids.length) { callback([]); return () => {}; }
+  const q = all ? query(collection(db, DEALER_BOOKINGS_COL)) : query(collection(db, DEALER_BOOKINGS_COL), where('assignedToId', 'in', ids));
   return onSnapshot(q, (snapshot) => {
     const list = [];
     snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
@@ -926,7 +926,7 @@ export async function createDealerBookingWithChain(bookingData, user) {
     dealerCode: bookingData.dealerCode || '',
     region: bookingData.region || '',
     assignedTo: bookingData.assignedTo || user.fullName || user.name,
-    assignedToId: bookingData.assignedToId || user.id || user.uid,
+    assignedToId: bookingData.assignedToId || user.authUid || user.uid || user.id,
     teamId: bookingData.teamId || 'sales',
     lines: bookingData.lines || [],
     totalQuantity,

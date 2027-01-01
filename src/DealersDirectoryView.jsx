@@ -1,3 +1,4 @@
+import { resolveDealerAssignee } from './dealerAssignments';
 import React, { useState, useMemo } from 'react';
 import { 
   Building2, Users, Search, Phone, Mail, MapPin, 
@@ -126,6 +127,8 @@ export default function DealersDirectoryView({
       return;
     }
 
+    const assignee = resolveDealerAssignee(formAssignedStaff || currentUser?.fullName || currentUser?.name, employees, currentUser);
+    if (!assignee) { setFormError('Select a sales person with a linked employee account.'); return; }
     setIsSubmitting(true);
     setFormError('');
 
@@ -139,7 +142,8 @@ export default function DealersDirectoryView({
         address: formAddress.trim(),
         region: formRegion,
         gstNumber: formGst.trim(),
-        assignedStaff: formAssignedStaff || (currentUser?.fullName || currentUser?.name),
+        assignedStaff: assignee.name,
+        assignedToId: assignee.id,
         code
       }, currentUser);
 
@@ -161,13 +165,16 @@ export default function DealersDirectoryView({
   // Handle Reassign Dealer
   const handleReassignDealer = async () => {
     if (!selectedDealer || !reassignTargetStaff) return;
+    const assignee = resolveDealerAssignee(reassignTargetStaff, employees, currentUser);
+    if (!assignee) { showToast('Select a sales person with a linked employee account.', 'error'); return; }
     setIsReassigning(true);
 
     try {
       await saveDealerRecord({
         ...selectedDealer,
-        assignedStaff: reassignTargetStaff,
-        assignedTo: reassignTargetStaff
+        assignedStaff: assignee.name,
+        assignedTo: assignee.name,
+        assignedToId: assignee.id
       }, currentUser);
 
       setSelectedDealer(prev => prev ? { ...prev, assignedStaff: reassignTargetStaff, assignedTo: reassignTargetStaff } : null);

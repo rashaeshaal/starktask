@@ -248,8 +248,6 @@ export default function App() {
     }, userProfile);
     const unsubTeams = subscribeToTeams(setTeams, userProfile);
     const unsubMembers = subscribeToTeamMembers(setTeamMembers, userProfile);
-    setBookingsLoadState('loading');
-    const unsubBookings = subscribeToDealerBookings((list) => { setDealerBookings(list); setBookingsLoadState('ready'); }, userProfile, () => { setDealerBookings([]); setBookingsLoadState('error'); });
 
     return () => {
       unsubDepts && unsubDepts();
@@ -257,13 +255,18 @@ export default function App() {
       unsubEmps && unsubEmps();
       unsubTeams && unsubTeams();
       unsubMembers && unsubMembers();
-      unsubBookings && unsubBookings();
     };
   }, [currentUser?.uid, userProfile?.role, userProfile?.department, userProfile?.departmentId, canViewGrantedDealers]);
 
   useEffect(() => {
     if (!currentUser?.uid || !userProfile) { setDealers([]); return undefined; }
     return subscribeToDealers(setDealers, activeEmployee);
+  }, [currentUser?.uid, activeEmployee]);
+
+  useEffect(() => {
+    if (!currentUser?.uid || !userProfile) { setDealerBookings([]); return undefined; }
+    setBookingsLoadState('loading');
+    return subscribeToDealerBookings(list => { setDealerBookings(list); setBookingsLoadState('ready'); }, activeEmployee, () => setBookingsLoadState('error'));
   }, [currentUser?.uid, activeEmployee]);
 
   // 2. Real-time Tasks & Notifications Stream filtered strictly by RBAC scope
@@ -357,13 +360,19 @@ export default function App() {
     });
   }, [tasks, activeEmployee, employees]);
 
-  // Active escalations count
-  const escalationsCount = tasks.filter(t => 
-    t.status === 'Blocked' || 
-    t.status === 'Operational Blocker' || 
-    t.paymentStatus === 'Payment Hold' ||
-    (t.deadlineDate && t.deadlineDate < todayStr && t.status !== TASK_STATUSES.COMPLETED)
-  ).length;
+  // Active escalations count (for today, excluding completed/cancelled/schedules)
+  const escalationsCount = tasks.filter(t => {
+    if (t.isSchedule) return false;
+    const s = String(t.status || '').toLowerCase();
+    if (['completed', 'done', 'cancelled', 'canceled', 'closed', 'approved'].includes(s)) return false;
+    const dStr = String(t.deadlineDate || t.dueDate || t.taskDate || t.date || '').slice(0, 10);
+    if (dStr && dStr !== todayStr) return false;
+    return (
+      t.status === 'Blocked' ||
+      t.status === 'Operational Blocker' ||
+      t.paymentStatus === 'Payment Hold'
+    );
+  }).length;
 
   // Task Counts for Badges
   const assignedByMeCount = useMemo(() => {
@@ -729,7 +738,7 @@ export default function App() {
         employeeSubFilter={employeeSubFilter}
         onSubFilterChange={setEmployeeSubFilter}
         taskCounts={taskCounts}
-        pendingApprovalsCount={pendingApprovals.length}
+        pendingApprovalsCount={pendingApprovals.filter(t => t.approvalStatus !== 'approved' && t.approvalStatus !== 'rejected').length}
         escalationsCount={escalationsCount}
         dueRemindersCount={dueRemindersCount}
         onOpenAssignModal={() => setIsAssignModalOpen(true)}
