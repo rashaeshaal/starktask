@@ -18,7 +18,6 @@ import {
   X
 } from 'lucide-react';
 import { db } from '../firebase';
-import { STARK_DEALER_DIRECTORY } from '../dealerDirectory';
 import { getTodayDateString } from '../dateUtils';
 
 const STAGES = ['Added', 'Approved', 'First order', 'Repeat order', 'Regular dealer'];
@@ -58,7 +57,7 @@ export default function AsmNewDealersView({ currentUser, dealers: propDealers = 
   }, []);
 
   const existingDealers = useMemo(
-    () => (propDealers.length > 0 ? propDealers : STARK_DEALER_DIRECTORY),
+    () => propDealers,
     [propDealers]
   );
 

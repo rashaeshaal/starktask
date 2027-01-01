@@ -66,6 +66,7 @@ import TodoReminders from './TodoReminders';
 import { useToast } from './ToastContext';
 import TeamPerformanceView from './TeamPerformanceView';
 import ReportsView from './ReportsView';
+import ServiceTicketsView from './service/ServiceTicketsView';
 import DealersDirectoryView from './DealersDirectoryView';
 import DealerBookingsView from './DealerBookingsView';
 import DispatchRoutes from './DispatchRoutes';
@@ -159,13 +160,17 @@ export default function App() {
   const [announcements, setAnnouncements] = useState([]);
 
   // Active user: authenticated user profile
-  const activeEmployee = userProfile || {
-    id: currentUser?.uid,
-    uid: currentUser?.uid,
-    fullName: currentUser?.displayName || currentUser?.email,
-    role: 'Employee',
-    department: 'operations'
-  };
+  const activeEmployee = useMemo(() => {
+    const profile = userProfile || {
+      id: currentUser?.uid, uid: currentUser?.uid,
+      fullName: currentUser?.displayName || currentUser?.email,
+      role: 'Employee', department: 'operations'
+    };
+    const email = String(currentUser?.email || profile.email || '').trim().toLowerCase();
+    const matchingEmployees = employees.filter(e => email && String(e.email || '').trim().toLowerCase() === email);
+    return { ...profile, authUid: currentUser?.uid || profile.authUid, email: currentUser?.email || profile.email,
+      dealerEmployeeIds: matchingEmployees.flatMap(e => [e.id, e.uid, e.authUid, e.employeeId]).filter(Boolean) };
+  }, [userProfile, currentUser, employees]);
   const [pageVisibility, setPageVisibility] = useState({});
   useEffect(() => {
     if (!currentUser?.uid) return undefined;
@@ -199,7 +204,7 @@ export default function App() {
   const salesRole = String(activeEmployee?.role || '').trim().toLowerCase();
   const canOpenAsmViews = isAsmUser || ['ssm', 'state sales manager', 'cso', 'chief sales officer', 'admin'].includes(salesRole);
   const canOpenSsmViews = ['ssm', 'state sales manager', 'cso', 'chief sales officer', 'admin'].includes(salesRole);
-  const canOpenTab = tab => tab === 'super_admin' ? isSuperAdminUser({ email: currentUser?.email }) : hiddenPages[tab] === false ? false : tab === 'all_tasks' ? true : personVisibility[tab] === true ? true : hasExplicitPageGrant(personGrants, tab) ? true : ['staff_messages', 'staff_self_service'].includes(tab) ? true : tab === 'asm_settings' ? canManageAsmSettings : tab === 'asm_coordinators' ? isAsmUser : ['asm_followup', 'asm_weekly_calls', 'asm_new_dealers', 'asm_notices_reports'].includes(tab) ? canOpenAsmViews : ['ssm_showrooms', 'ssm_visits', 'ssm_materials_needs', 'ssm_reports_expenses'].includes(tab) ? canOpenSsmViews : ['daily_duties', 'dealer_calls', 'sc_new_order', 'sc_targets', 'sc_evening_report', 'sc_door_photos'].includes(tab) ? canOpenSalesCoordinator : (tab === 'order_routing' || tab === 'catalog_dealers') ? canAccess(activeEmployee, PAGES.ORGANIZATION) : tab === 'edit_requests' ? true : tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
+  const canOpenTab = tab => tab === 'super_admin' ? isSuperAdminUser({ email: currentUser?.email }) : hiddenPages[tab] === false ? false : (tab === 'all_tasks' || tab === 'service_tickets') ? true : personVisibility[tab] === true ? true : hasExplicitPageGrant(personGrants, tab) ? true : ['staff_messages', 'staff_self_service'].includes(tab) ? true : tab === 'asm_settings' ? canManageAsmSettings : tab === 'asm_coordinators' ? isAsmUser : ['asm_followup', 'asm_weekly_calls', 'asm_new_dealers', 'asm_notices_reports'].includes(tab) ? canOpenAsmViews : ['ssm_showrooms', 'ssm_visits', 'ssm_materials_needs', 'ssm_reports_expenses'].includes(tab) ? canOpenSsmViews : ['daily_duties', 'dealer_calls', 'sc_new_order', 'sc_targets', 'sc_evening_report', 'sc_door_photos'].includes(tab) ? canOpenSalesCoordinator : (tab === 'order_routing' || tab === 'catalog_dealers') ? canAccess(activeEmployee, PAGES.ORGANIZATION) : tab === 'edit_requests' ? true : tab === 'route_reports' ? (isQualityControlUser(activeEmployee) || isTransportUser(activeEmployee) || isAccountsUser(activeEmployee)) : tab === 'my_sales' ? isSalesEmployee : tab === 'lead_followups' ? canOpenLeads : tab === 'door_returns' ? canOpenReturns : tab === 'team_todo' ? canAccess(activeEmployee, 'team_todo') : tab === 'sales_staff_targets'
     ? ['cso', 'chief sales officer', 'asm', 'ssm', 'asst sales manager', 'assistant sales manager', 'area sales manager'].includes(String(activeEmployee?.role || '').trim().toLowerCase())
     : canAccess(activeEmployee, tab);
 
@@ -243,7 +248,6 @@ export default function App() {
     }, userProfile);
     const unsubTeams = subscribeToTeams(setTeams, userProfile);
     const unsubMembers = subscribeToTeamMembers(setTeamMembers, userProfile);
-    const unsubDealers = subscribeToDealers(setDealers, { ...userProfile, canViewGrantedDealers });
     setBookingsLoadState('loading');
     const unsubBookings = subscribeToDealerBookings((list) => { setDealerBookings(list); setBookingsLoadState('ready'); }, userProfile, () => { setDealerBookings([]); setBookingsLoadState('error'); });
 
@@ -253,10 +257,14 @@ export default function App() {
       unsubEmps && unsubEmps();
       unsubTeams && unsubTeams();
       unsubMembers && unsubMembers();
-      unsubDealers && unsubDealers();
       unsubBookings && unsubBookings();
     };
   }, [currentUser?.uid, userProfile?.role, userProfile?.department, userProfile?.departmentId, canViewGrantedDealers]);
+
+  useEffect(() => {
+    if (!currentUser?.uid || !userProfile) { setDealers([]); return undefined; }
+    return subscribeToDealers(setDealers, activeEmployee);
+  }, [currentUser?.uid, activeEmployee]);
 
   // 2. Real-time Tasks & Notifications Stream filtered strictly by RBAC scope
   useEffect(() => {
@@ -866,7 +874,7 @@ export default function App() {
               <EditRequestsView bookings={dealerBookings} currentUser={activeEmployee} />
             )}
             {activeTab === 'catalog_dealers' && canAccess(activeEmployee, PAGES.ORGANIZATION) && (
-              <CatalogAndDealersView currentUser={activeEmployee} />
+              <CatalogAndDealersView currentUser={activeEmployee} dealers={dealers} />
             )}
             {activeTab === 'order_routing' && canAccess(activeEmployee, PAGES.ORGANIZATION) && (
               <OrganizationManagementView
@@ -878,7 +886,7 @@ export default function App() {
                 initialTab="order_routing"
               />
             )}
-            {activeTab === 'organization' && canAccess(activeEmployee, PAGES.ORGANIZATION) && (
+            {activeTab === 'organization' && canOpenTab('organization') && (
               <OrganizationManagementView
                 key="order_routing"
                 departments={departments}
@@ -997,6 +1005,7 @@ export default function App() {
             {activeTab === 'ssm_materials_needs' && <SsmMaterialsAndNeedsView currentUser={activeEmployee} dealers={dealers} />}
             {activeTab === 'ssm_reports_expenses' && <SsmReportsAndExpensesView currentUser={activeEmployee} />}
             {activeTab === 'staff_messages' && <StaffMessagesView currentUser={activeEmployee} employees={employees} />}
+            {activeTab === 'service_tickets' && <ServiceTicketsView currentUser={activeEmployee} employees={employees} dealers={dealers} />}
             {activeTab === 'staff_self_service' && <StaffSelfServiceView currentUser={activeEmployee} />}
             {activeTab === 'super_admin' && isSuperAdminUser({ email: currentUser?.email }) && (
               <SuperAdminView currentUser={activeEmployee} employees={employees} dealers={dealers} bookings={dealerBookings} onNavigate={navigateToTabSafe} />
@@ -1008,7 +1017,17 @@ export default function App() {
             {/* VIEW 8: All Tasks & Pulse View */}
             {activeTab === 'all_tasks' && canOpenTab('all_tasks') && (
               <TaskPulseTeamView
-                tasks={tasks}
+                tasks={(() => {
+                  const r = String(activeEmployee?.role || '').toLowerCase();
+                  if (['md', 'managing director', 'gm', 'general manager', 'genaral manager', 'director', 'admin'].some(k => r.includes(k))) {
+                    return tasks;
+                  }
+                  const myIds = new Set([activeEmployee?.id, activeEmployee?.uid, activeEmployee?.employeeId].filter(Boolean).map(String));
+                  return tasks.filter(t => {
+                    const ids = [t.assignedToId, t.assignedTo, t.assigneeId, t.createdById, ...(Array.isArray(t.assigneeIds) ? t.assigneeIds : [])].filter(Boolean).map(String);
+                    return ids.some(id => myIds.has(id));
+                  });
+                })()}
                 employees={employees}
                 teams={teams}
                 teamMembers={teamMembers}
@@ -1071,7 +1090,17 @@ export default function App() {
             {/* VIEW 8B: Tasks Assigned By Me */}
             {activeTab === 'assigned_tasks' && (
               <TaskPulseTeamView
-                tasks={tasks}
+                tasks={(() => {
+                  const r = String(activeEmployee?.role || '').toLowerCase();
+                  if (['md', 'managing director', 'gm', 'general manager', 'genaral manager', 'director', 'admin'].some(k => r.includes(k))) {
+                    return tasks;
+                  }
+                  const myIds = new Set([activeEmployee?.id, activeEmployee?.uid, activeEmployee?.employeeId].filter(Boolean).map(String));
+                  return tasks.filter(t => {
+                    const ids = [t.assignedToId, t.assignedTo, t.assigneeId, t.createdById, ...(Array.isArray(t.assigneeIds) ? t.assigneeIds : [])].filter(Boolean).map(String);
+                    return ids.some(id => myIds.has(id));
+                  });
+                })()}
                 employees={employees}
                 teams={teams}
                 teamMembers={teamMembers}
@@ -1163,7 +1192,7 @@ export default function App() {
             )
           )}
 
-          {canAccess(activeEmployee, PAGES.REPORTS) && (
+          {canOpenTab('reports') && (
             <button
               onClick={() => {
                 navigateToTabSafe('reports');
@@ -1219,6 +1248,146 @@ export default function App() {
                   </div>
                   <span className="text-xs font-semibold text-slate-700">Dashboard</span>
                 </button>
+
+                {canOpenTab('my_tasks') && (
+                  <button
+                    onClick={() => { navigateToTabSafe('my_tasks'); setIsMobileMoreOpen(false); }}
+                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                      <Calendar className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700">My Schedule</span>
+                  </button>
+                )}
+
+                {canOpenTab('all_tasks') && (
+                  <button
+                    onClick={() => { navigateToTabSafe('all_tasks'); setIsMobileMoreOpen(false); }}
+                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                      <ListChecks className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700">Task Directory</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => { navigateToTabSafe('staff_messages'); setIsMobileMoreOpen(false); }}
+                  className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-700">Staff Messages</span>
+                </button>
+
+                {canOpenTab('approvals') && (
+                  <button
+                    onClick={() => { navigateToTabSafe('approvals'); setIsMobileMoreOpen(false); }}
+                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                      <CheckCircle2 className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700">Sign-Offs</span>
+                  </button>
+                )}
+
+                {canOpenTab('escalations') && (
+                  <button
+                    onClick={() => { navigateToTabSafe('escalations'); setIsMobileMoreOpen(false); }}
+                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center">
+                      <AlertTriangle className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700">Blockers</span>
+                  </button>
+                )}
+
+                {canOpenTab('dealers') && (
+                  <button
+                    onClick={() => { navigateToTabSafe('dealers'); setIsMobileMoreOpen(false); }}
+                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                      <Briefcase className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700">Dealers</span>
+                  </button>
+                )}
+
+                {canOpenTab('my_tasks') && (
+                  <button
+                    onClick={() => { navigateToTabSafe('my_tasks'); setIsMobileMoreOpen(false); }}
+                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+                      <Calendar className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700">My Schedule</span>
+                  </button>
+                )}
+
+                {canOpenTab('all_tasks') && (
+                  <button
+                    onClick={() => { navigateToTabSafe('all_tasks'); setIsMobileMoreOpen(false); }}
+                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                      <ListChecks className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700">Task Directory</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => { navigateToTabSafe('staff_messages'); setIsMobileMoreOpen(false); }}
+                  className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-700">Staff Messages</span>
+                </button>
+
+                {canOpenTab('approvals') && (
+                  <button
+                    onClick={() => { navigateToTabSafe('approvals'); setIsMobileMoreOpen(false); }}
+                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                      <CheckCircle2 className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700">Sign-Offs</span>
+                  </button>
+                )}
+
+                {canOpenTab('escalations') && (
+                  <button
+                    onClick={() => { navigateToTabSafe('escalations'); setIsMobileMoreOpen(false); }}
+                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center">
+                      <AlertTriangle className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700">Blockers</span>
+                  </button>
+                )}
+
+                {canOpenTab('dealers') && (
+                  <button
+                    onClick={() => { navigateToTabSafe('dealers'); setIsMobileMoreOpen(false); }}
+                    className="p-3 rounded-2xl bg-slate-50 flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                      <Briefcase className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-semibold text-slate-700">Dealers</span>
+                  </button>
+                )}
 
                 {isSales && (
                   <>

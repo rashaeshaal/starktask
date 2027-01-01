@@ -9,8 +9,6 @@ import {
 import { arrayUnion, collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { canAccessSales, getSalesScope, filterBookingsByScope, filterDealersByScope } from './salesPermissions';
-import { STARK_DEALER_DIRECTORY } from './dealerDirectory';
-import { getEmployeeProfileByEmail } from './employeeDirectory';
 import { createDealerBookingWithChain, subscribeToDoorCatalog, applyBookingEdit } from './firestoreService';
 import { getTodayDateString, getDateOffset } from './dateUtils';
 import { 
@@ -60,21 +58,7 @@ export default function DealerBookingsView({
     return filterBookingsByScope(bookings, currentUser, employees);
   }, [bookings, currentUser, employees]);
 
-  const scopedDealers = useMemo(() => {
-    const linkedDealers = filterDealersByScope(dealers, currentUser, employees);
-    if (linkedDealers.length > 0) return linkedDealers;
-    const scopedDirectory = filterDealersByScope(STARK_DEALER_DIRECTORY, currentUser, employees);
-    if (scopedDirectory.length > 0) return scopedDirectory;
-
-    // Legacy directory entries name their sales coordinator instead of storing an account ID.
-    // Only use the name from the verified employee directory, never the editable profile name.
-    const directoryEmployee = getEmployeeProfileByEmail(currentUser?.email);
-    const staffName = String(directoryEmployee?.fullName || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    if (!staffName) return [];
-    return STARK_DEALER_DIRECTORY.filter(dealer =>
-      String(dealer.assignedStaff || '').trim().toLowerCase().replace(/\s+/g, ' ') === staffName
-    );
-  }, [dealers, currentUser, employees]);
+  const scopedDealers = useMemo(() => filterDealersByScope(dealers, currentUser), [dealers, currentUser]);
 
   // Tab Filter: 'today' | 'week' | 'due_soon' | 'overdue' | 'all'
   const isTransportUser = (currentUser?.department || currentUser?.departmentId || '').toLowerCase().includes('transport') ||

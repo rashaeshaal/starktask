@@ -1,3 +1,4 @@
+import { isDealerAssignedToUser } from '../dealerAssignments';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   collection,
@@ -33,7 +34,6 @@ function formatTs(ts) {
 export default function SalesCoordinatorEveningReportView({ currentUser }) {
   const today = getTodayDateString();
   const uid = String(currentUser?.uid || currentUser?.id || currentUser?.employeeId || 'unknown');
-  const userRegion = String(currentUser?.region || currentUser?.state || '').trim().toLowerCase();
   const isManager = ['admin', 'gm', 'general manager', 'md', 'managing director', 'cso', 'chief sales officer', 'asm', 'ssm'].some((r) =>
     String(currentUser?.role || '').toLowerCase().includes(r)
   );
@@ -49,18 +49,8 @@ export default function SalesCoordinatorEveningReportView({ currentUser }) {
   const [submittedMsg, setSubmittedMsg] = useState('');
 
   useEffect(() => {
-    const unsub = subscribeToDealers((list) => {
-      const all = list || [];
-      const scoped = userRegion
-        ? all.filter((d) =>
-            String(d.region || d.state || d.district || '').toLowerCase().includes(userRegion) ||
-            String(d.coordinatorId || '') === uid
-          )
-        : all;
-      setDealers(scoped.length > 0 ? scoped : all);
-    }, currentUser);
-    return () => unsub?.();
-  }, [currentUser, userRegion, uid]);
+    return subscribeToDealers(list => setDealers(list.filter(d => isDealerAssignedToUser(d, currentUser))), currentUser);
+  }, [currentUser, uid]);
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'salesCoordinatorDutyLogs', `${uid}_${selectedDate}`), (snap) => {

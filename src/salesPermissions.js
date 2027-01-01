@@ -1,3 +1,4 @@
+import { isDealerAssignedToUser } from './dealerAssignments';
 import { canViewAll, isGlobalManager } from './permissions';
 import { ORG_TREE, normalizeRole } from './orgTree';
 import { isConfiguredSalesReport } from './salesReportingChain';
@@ -117,9 +118,8 @@ function canReadAllSalesRecords(user) {
 
 export function filterDealersByScope(dealers = [], user) {
   if (!user) return [];
-  if (user.canViewGrantedDealers || canReadAllSalesRecords(user)) return dealers;
-  const uid = String(user.authUid || user.uid || user.id || '');
-  return uid ? dealers.filter(dealer => String(dealer.assignedToId || '') === uid) : [];
+  if (canReadAllSalesRecords(user)) return dealers;
+  return dealers.filter(dealer => isDealerAssignedToUser(dealer, user));
 }
 
 export function filterBookingsByScope(bookings = [], user) {

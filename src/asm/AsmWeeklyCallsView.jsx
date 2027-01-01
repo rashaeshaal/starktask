@@ -17,7 +17,6 @@ import {
   X
 } from 'lucide-react';
 import { db } from '../firebase';
-import { STARK_DEALER_DIRECTORY } from '../dealerDirectory';
 import { getTodayDateString } from '../dateUtils';
 
 function getWeekPrefix(dateStr) {
@@ -45,14 +44,7 @@ export default function AsmWeeklyCallsView({ currentUser, dealers: propDealers =
   const [stockReceived, setStockReceived] = useState('yes');
   const [note, setNote] = useState('');
 
-  const dealers = useMemo(() => {
-    const source = propDealers.length > 0 ? propDealers : STARK_DEALER_DIRECTORY;
-    if (!asmState) return source;
-    const scoped = source.filter((d) =>
-      String(d.state || d.region || d.district || '').toLowerCase().includes(asmState)
-    );
-    return scoped.length > 0 ? scoped : source;
-  }, [propDealers, asmState]);
+  const dealers = propDealers;
 
   useEffect(() => {
     const q = query(collection(db, 'asmWeeklyCallLogs'), where('weekStart', '==', weekStart));

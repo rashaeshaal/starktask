@@ -1,3 +1,4 @@
+import { isDealerAssignedToUser } from '../dealerAssignments';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   addDoc,
@@ -67,7 +68,6 @@ function createEmptyLine(models) {
 export default function SalesCoordinatorOrderView({ currentUser }) {
   const today = getTodayDateString();
   const uid = String(currentUser?.uid || currentUser?.id || currentUser?.employeeId || 'unknown');
-  const userRegion = String(currentUser?.region || currentUser?.state || '').trim().toLowerCase();
 
   const [dealers, setDealers] = useState([]);
   const [catalog, setCatalog] = useState([]);
@@ -86,18 +86,8 @@ export default function SalesCoordinatorOrderView({ currentUser }) {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    const unsub = subscribeToDealers((list) => {
-      const all = list || [];
-      const scoped = userRegion
-        ? all.filter((d) =>
-            String(d.region || d.state || d.district || '').toLowerCase().includes(userRegion) ||
-            String(d.coordinatorId || '') === uid
-          )
-        : all;
-      setDealers(scoped.length > 0 ? scoped : all);
-    }, currentUser);
-    return () => unsub?.();
-  }, [currentUser, userRegion, uid]);
+    return subscribeToDealers(list => setDealers(list.filter(d => isDealerAssignedToUser(d, currentUser))), currentUser);
+  }, [currentUser, uid]);
 
   useEffect(() => {
     const unsub = subscribeToDoorCatalog((items) => {

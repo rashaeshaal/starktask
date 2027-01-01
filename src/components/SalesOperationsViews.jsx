@@ -1,10 +1,10 @@
+import { getEmployeeProfileByEmail } from '../employeeDirectory';
 import React, { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { collection, doc, getDocs, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { getTodayDateString } from '../dateUtils';
 import { filterBookingsByScope, filterDealersByScope } from '../salesPermissions';
-import { STARK_DEALER_DIRECTORY } from '../dealerDirectory';
 
 const Panel = ({ title, children }) => <section className="ops-panel"><h3 className="ops-title">{title}</h3><div className="mt-3">{children}</div></section>;
 const Stats = ({ items }) => <div className="flex flex-wrap gap-3">{items.map(([label,value]) => <div key={label} className="workspace-stat min-w-28 flex-1 rounded-[24px] px-5 py-4"><span className="block text-xs text-slate-500">{label}</span><strong className="text-xl text-[#1F2340]">{value}</strong></div>)}</div>;
@@ -17,18 +17,12 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
   const [selectedDate, setSelectedDate] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 9;
-  const allDealersSource = useMemo(() => {
-    try {
-      const saved = localStorage.getItem('stark_imported_dealers');
-      const imported = saved ? JSON.parse(saved) : [];
-      if (Array.isArray(imported) && imported.length > 0) {
-        return imported;
-      }
-    } catch {
-      // ignore
-    }
-    return dealers.length > 0 ? dealers : STARK_DEALER_DIRECTORY;
-  }, [dealers]);
+  const [allDealersSource, setAllDealersSource] = useState([]);
+  const [dealerError, setDealerError] = useState('');
+  useEffect(() => onSnapshot(collection(db, 'dealers'), snap => {
+    setAllDealersSource(snap.docs.map(d => ({ ...d.data(), id: d.id })));
+    setDealerError('');
+  }, () => setDealerError('Unable to load dealers.')), []);
   const [regionFilter, setRegionFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [bulkSalesPerson, setBulkSalesPerson] = useState('');
@@ -48,6 +42,10 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
   const handleSaveDealer = async (e) => {
     e.preventDefault();
     if (!dealerForm?.name?.trim()) return;
+    const matches = effectiveEmployees.filter(emp => (emp.fullName || emp.name || '') === dealerForm.salesPerson);
+    const assignee = matches.length === 1 ? matches[0] : null;
+    const assigneeId = assignee?.authUid || assignee?.uid || getEmployeeProfileByEmail(assignee?.email)?.id || assignee?.id || '';
+    if (dealerForm.salesPerson && !assigneeId) { setDealerError('Select a sales person with an account to assign this dealer.'); return; }
     setSavingDealer(true);
     try {
       const id = dealerForm.id || `dlr_${dealerForm.name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}_${Date.now()}`;
@@ -63,6 +61,7 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
         Phone: dealerForm.phone.trim(),
         address: dealerForm.address.trim(),
         Address: dealerForm.address.trim(),
+        assignedToId: assigneeId,
         assignedStaff: dealerForm.salesPerson.trim(),
         'Sales Person': dealerForm.salesPerson.trim(),
         status: dealerForm.status || 'Active',
@@ -70,30 +69,15 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
         updatedAt: serverTimestamp()
       }, { merge: true });
       setDealerForm(null);
+      setDealerError('');
+    } catch {
+      setDealerError('Unable to save dealer.');
     } finally {
       setSavingDealer(false);
     }
   };
 
-  const scoped = useMemo(() => {
-    const base = filterDealersByScope(allDealersSource, currentUser, employees);
-    const myName = String(currentUser?.fullName || currentUser?.name || '').trim().toLowerCase();
-    const myFirst = myName.split(/\s+/)[0] || '';
-    if (String(currentUser?.role || '').toLowerCase().includes('sales coordinator') && myName) {
-      const assigned = allDealersSource.filter(d => {
-        const sp = String(d['Sales Person'] || d.assignedStaff || d.assignedTo || '').trim().toLowerCase();
-        const spFirst = sp.split(/\s+/)[0] || '';
-        return sp && (
-          sp === myName ||
-          sp.includes(myName) ||
-          myName.includes(sp) ||
-          (myFirst.length >= 3 && spFirst.startsWith(myFirst.slice(0, 3)))
-        );
-      });
-      if (assigned.length > 0) return assigned;
-    }
-    return base;
-  }, [allDealersSource, currentUser, employees]);
+  const scoped = allDealersSource;
   const scopedBookings = useMemo(() => filterBookingsByScope(bookings, currentUser, employees), [bookings,currentUser,employees]);
   const activeCount = scoped.filter(d => String(d['Status'] || d.status || 'Active').toLowerCase() === 'active').length;
   const inactiveCount = scoped.length - activeCount;
@@ -133,7 +117,7 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold">Dealers</h1>
-          <p className="text-[13px] text-[#64748B]">Dealers in your access scope</p>
+          <p className="text-[13px] text-[#64748B]">Manage all dealers and their assignments</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -153,6 +137,7 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
         </div>
       </div>
 
+      {dealerError && <p role="alert" className="text-sm text-red-700">{dealerError}</p>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { label: 'Total dealers', value: scoped.length, dot: 'bg-blue-600' },
@@ -246,6 +231,10 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
                 disabled={!bulkSalesPerson || bulkAssigning}
                 onClick={async () => {
                   const targets = visible;
+                  const matches = effectiveEmployees.filter(emp => (emp.fullName || emp.name || '') === bulkSalesPerson);
+                  const assignee = matches.length === 1 ? matches[0] : null;
+                  const assigneeId = assignee?.authUid || assignee?.uid || getEmployeeProfileByEmail(assignee?.email)?.id || assignee?.id || '';
+                  if (!assigneeId) { setDealerError('Select a sales person with an account to assign dealers.'); return; }
                   setBulkAssigning(true);
                   try {
                     for (const d of targets) {
@@ -253,11 +242,15 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
                       await setDoc(doc(db, 'dealers', id), {
                         ...d,
                         id,
+                        assignedToId: assigneeId,
                         assignedStaff: bulkSalesPerson,
                         'Sales Person': bulkSalesPerson,
                         updatedAt: serverTimestamp()
                       }, { merge: true });
                     }
+                    setDealerError('');
+                  } catch {
+                    setDealerError('Unable to assign all dealers. Some assignments may have been saved.');
                   } finally {
                     setBulkAssigning(false);
                   }
@@ -345,6 +338,11 @@ export function SalesDirectoryOverview({ currentUser, dealers = [], bookings = [
                       >
                         Edit
                       </button>
+                      <button type="button" className="ml-2 px-2.5 py-1 rounded-lg border border-red-200 text-[11px] font-semibold text-red-700" onClick={async () => {
+                        if (!window.confirm(`Delete ${name}?`)) return;
+                        try { await deleteDoc(doc(db, 'dealers', d.id)); setDealerError(''); }
+                        catch { setDealerError('Unable to delete dealer.'); }
+                      }}>Delete</button>
                     </td>
                   </tr>
                 );

@@ -5,7 +5,7 @@ import { Plus, Upload, Trash2, Edit2, Check, X } from 'lucide-react';
 import { db } from './firebase';
 import { subscribeToDoorCatalog, saveDoorModel, deleteDoorModel } from './firestoreService';
 import { STARK_DOOR_CATALOG } from './doorCatalog';
-import { STARK_DEALER_DIRECTORY } from './dealerDirectory';
+import { filterDealersByScope } from './salesPermissions';
 import DoorModelsTab from './catalog/DoorModelsTab';
 import DealersTab from './catalog/DealersTab';
 import {
@@ -98,11 +98,7 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
   }, []);
 
   const catalogList = doorCatalog.length > 0 ? doorCatalog : STARK_DOOR_CATALOG;
-  const dealerList = importedDealers.length > 0
-    ? importedDealers
-    : dealers.length > 0
-      ? dealers
-      : STARK_DEALER_DIRECTORY;
+  const dealerList = filterDealersByScope(importedDealers.length > 0 ? importedDealers : dealers, currentUser);
 
   const allCategories = useMemo(() => {
     const fromCatalog = catalogList.map(d => d.category || 'Standard Series');
@@ -110,7 +106,7 @@ export default function CatalogAndDealersView({ currentUser, dealers = [] }) {
   }, [catalogList, customCategories]);
 
   const updateDealersList = (updater) => {
-    const base = importedDealers.length > 0 ? importedDealers : (dealers.length > 0 ? dealers : STARK_DEALER_DIRECTORY);
+    const base = importedDealers.length > 0 ? importedDealers : dealers;
     const next = typeof updater === 'function' ? updater(base) : updater;
     setImportedDealers(next);
     localStorage.setItem('stark_imported_dealers', JSON.stringify(next));

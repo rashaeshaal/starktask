@@ -538,6 +538,11 @@ export default function Sidebar({
               <Users className={`w-4 h-4 shrink-0 ${activeTab === 'staff_messages' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
               {!isCollapsed && <span>Staff Messages</span>}
             </button>
+            <button data-page="service_tickets" onClick={() => handleNavClick('service_tickets')} title={isCollapsed ? 'Service Tickets' : ''} className={navItemClass(activeTab === 'service_tickets')}>
+              {activePill(activeTab === 'service_tickets')}
+              <ClipboardCheck className={`w-4 h-4 shrink-0 ${activeTab === 'service_tickets' ? 'text-white' : 'text-[#D0E2D7] group-hover:text-white'}`} />
+              {!isCollapsed && <span>Service Tickets</span>}
+            </button>
             {canAccess(currentUser, 'staff_self_service') && (
               <button data-page="staff_self_service" onClick={() => handleNavClick('staff_self_service')} title={isCollapsed ? 'My Portal' : ''} className={navItemClass(activeTab === 'staff_self_service')}>
                 {activePill(activeTab === 'staff_self_service')}

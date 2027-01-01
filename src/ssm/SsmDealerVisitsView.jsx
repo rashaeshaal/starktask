@@ -17,13 +17,11 @@ import {
   X
 } from 'lucide-react';
 import { db } from '../firebase';
-import { STARK_DEALER_DIRECTORY } from '../dealerDirectory';
 import { getTodayDateString } from '../dateUtils';
 
 export default function SsmDealerVisitsView({ currentUser, dealers: propDealers = [] }) {
   const today = getTodayDateString();
   const uid = String(currentUser?.uid || currentUser?.id || currentUser?.employeeId || 'unknown');
-  const ssmState = String(currentUser?.state || currentUser?.region || '').trim().toLowerCase();
 
   const [visitsToday, setVisitsToday] = useState([]);
   const [search, setSearch] = useState('');
@@ -39,14 +37,7 @@ export default function SsmDealerVisitsView({ currentUser, dealers: propDealers 
   const [dealerSigned, setDealerSigned] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const dealers = useMemo(() => {
-    const source = propDealers.length > 0 ? propDealers : STARK_DEALER_DIRECTORY;
-    if (!ssmState) return source;
-    const scoped = source.filter((d) =>
-      String(d.state || d.region || d.district || '').toLowerCase().includes(ssmState)
-    );
-    return scoped.length > 0 ? scoped : source;
-  }, [propDealers, ssmState]);
+  const dealers = propDealers;
 
   useEffect(() => {
     const q = query(collection(db, 'ssmDealerVisits'), where('ssmUid', '==', uid), where('date', '==', today));

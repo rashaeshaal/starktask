@@ -19,7 +19,6 @@ import {
   X
 } from 'lucide-react';
 import { db } from '../firebase';
-import { STARK_DEALER_DIRECTORY } from '../dealerDirectory';
 import { getTodayDateString } from '../dateUtils';
 
 const MATERIAL_TYPES = ['Catalogues', 'Posters', 'Name Boards', 'Door Samples', 'Display Stands', 'Price Lists'];
@@ -31,7 +30,7 @@ const NEED_TYPES = [
 export default function SsmMaterialsAndNeedsView({ currentUser, dealers: propDealers = [] }) {
   const today = getTodayDateString();
   const uid = String(currentUser?.uid || currentUser?.id || currentUser?.employeeId || 'unknown');
-  const dealers = useMemo(() => (propDealers.length > 0 ? propDealers : STARK_DEALER_DIRECTORY), [propDealers]);
+  const dealers = useMemo(() => propDealers, [propDealers]);
 
   const [tab, setTab] = useState('materials'); // materials | needs
   const [stock, setStock] = useState({
@@ -262,7 +261,7 @@ export default function SsmMaterialsAndNeedsView({ currentUser, dealers: propDea
             </div>
             <select required value={delDealerId} onChange={(e) => setDelDealerId(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
               <option value="">Select Dealer *</option>
-              {dealers.slice(0, 100).map((d) => <option key={d.id} value={d.id}>{d.dealerName || d.name}</option>)}
+              {dealers.map((d) => <option key={d.id} value={d.id}>{d.dealerName || d.name}</option>)}
             </select>
             <select value={delItem} onChange={(e) => setDelItem(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
               {MATERIAL_TYPES.map((m) => <option key={m} value={m}>{m} (Available: {stock[m] ?? 0})</option>)}
@@ -289,7 +288,7 @@ export default function SsmMaterialsAndNeedsView({ currentUser, dealers: propDea
             </div>
             <select required value={needDealerId} onChange={(e) => setNeedDealerId(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
               <option value="">Select Dealer *</option>
-              {dealers.slice(0, 100).map((d) => <option key={d.id} value={d.id}>{d.dealerName || d.name}</option>)}
+              {dealers.map((d) => <option key={d.id} value={d.id}>{d.dealerName || d.name}</option>)}
             </select>
             <select value={needType} onChange={(e) => setNeedType(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
               {NEED_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}

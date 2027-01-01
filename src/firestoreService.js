@@ -1,3 +1,4 @@
+import { dealerAssignmentIdentity, isDealerAssignedToUser } from './dealerAssignments';
 import { 
   collection, doc, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, 
   onSnapshot, query, where, orderBy, serverTimestamp, writeBatch 
@@ -511,18 +512,29 @@ export async function createNotification({ recipientId, title, message, type = '
  */
 export function subscribeToDealers(callback, user) {
   if (!user) { callback([]); return () => {}; }
-  const all = user.canViewGrantedDealers || hasCompanyReadScope(user) || ['chief sales officer', 'cso'].includes(String(user.role || '').trim().toLowerCase());
-  const uid = user.authUid || user.uid || user.id;
-  if (!all && !uid) { callback([]); return () => {}; }
-  const q = all ? query(collection(db, DEALERS_COL)) : query(collection(db, DEALERS_COL), where('assignedToId', '==', uid));
-  return onSnapshot(q, (snapshot) => {
-    const list = [];
-    snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
-    callback(list);
-  }, (err) => {
+  const all = hasCompanyReadScope(user) || ['chief sales officer', 'cso'].includes(String(user.role || '').trim().toLowerCase());
+  const { ids, name } = dealerAssignmentIdentity(user);
+  const queries = all ? [query(collection(db, DEALERS_COL))] : [
+    ...(ids.length ? [query(collection(db, DEALERS_COL), where('assignedToId', 'in', ids))] : []),
+    ...(name ? ['assignedStaff', 'Sales Person', 'assignedTo'].map(field => query(collection(db, DEALERS_COL), where(field, '==', name))) : [])
+  ];
+  if (!queries.length) { callback([]); return () => {}; }
+  const results = new Map();
+  const unsubscribers = queries.map((q, index) => onSnapshot(q, snapshot => {
+    results.set(index, snapshot.docs.map(d => { const data = d.data(); return { ...data, id: d.id, name: data.name || data.dealerName || data['Customer Name'] || data['DEALER NAME'] || data.firmName || '', region: data.region || data.state || data.State || '' }; }));
+    const merged = new Map();
+    results.forEach(list => list.forEach(dealer => {
+      if (all || isDealerAssignedToUser(dealer, user)) merged.set(dealer.id, dealer);
+    }));
+    callback([...merged.values()]);
+  }, err => {
     console.warn('Dealers subscription error:', err);
-    callback([]);
-  });
+    results.delete(index);
+    const merged = new Map();
+    results.forEach(list => list.forEach(dealer => { if (all || isDealerAssignedToUser(dealer, user)) merged.set(dealer.id, dealer); }));
+    callback([...merged.values()]);
+  }));
+  return () => unsubscribers.forEach(unsubscribe => unsubscribe());
 }
 
 /**
