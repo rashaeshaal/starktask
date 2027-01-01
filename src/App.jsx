@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
-  Building2, Phone, Calendar, Clock, Lock, Unlock, CheckCircle2, 
+  Building2, Phone, Calendar, Clock, Lock, Unlock, CheckCircle2, ListChecks, 
   AlertCircle, AlertTriangle, Layers, Filter, PlusCircle, User, Users,
   ShieldAlert, RefreshCw, Eye, Edit3, CheckCheck, ChevronRight,
   TrendingUp, BarChart3, Inbox, Briefcase, FileText, Bell, Database,
@@ -134,6 +134,7 @@ export default function App() {
 
   // Active view tab
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [taskDirTab, setTaskDirTab] = useState('tasks');
   const [salesDetailView, setSalesDetailView] = useState('');
   const [employeeSubFilter, setEmployeeSubFilter] = useState('all');
 
@@ -1023,9 +1024,30 @@ export default function App() {
               <DailyDealerSalesReport currentUser={activeEmployee} />
             )}
 
-            {/* VIEW 8: All Tasks & Pulse View */}
+            {/* VIEW 8: All Tasks & Pulse View (with Tasks, Sign-Offs, Blockers tabs) */}
             {activeTab === 'all_tasks' && canOpenTab('all_tasks') && (
-              <TaskPulseTeamView
+              <div className="space-y-4">
+                <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+                  {[
+                    { id: 'tasks', label: 'Tasks' },
+                    { id: 'signoffs', label: `Sign-Offs${pendingApprovals.filter(t => t.approvalStatus !== 'approved' && t.approvalStatus !== 'rejected').length ? ` (${pendingApprovals.filter(t => t.approvalStatus !== 'approved' && t.approvalStatus !== 'rejected').length})` : ''}` },
+                    { id: 'blockers', label: `Blockers${escalationsCount ? ` (${escalationsCount})` : ''}` }
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setTaskDirTab(tab.id)}
+                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                        taskDirTab === tab.id ? 'bg-[#14283F] text-white' : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {taskDirTab === 'tasks' && (
+                  <TaskPulseTeamView
                 tasks={(() => {
                   const r = String(activeEmployee?.role || '').toLowerCase();
                   if (['md', 'managing director', 'gm', 'general manager', 'genaral manager', 'director', 'admin'].some(k => r.includes(k))) {
@@ -1049,6 +1071,25 @@ export default function App() {
                 onOpenAssignModal={null}
                 onFollowUpTask={handleFollowUpTask}
               />
+                )}
+
+                {taskDirTab === 'signoffs' && (
+                  <ApprovalsInbox
+                    tasks={pendingApprovals}
+                    currentUser={activeEmployee}
+                    onApprovalDecided={handleTaskUpdated}
+                    showToast={showToast}
+                  />
+                )}
+
+                {taskDirTab === 'blockers' && (
+                  <EscalationsView
+                    tasks={tasks}
+                    currentUser={activeEmployee}
+                    onNavigateToTab={navigateToTabSafe}
+                  />
+                )}
+              </div>
             )}
 
             {activeTab === 'team_todo' && (

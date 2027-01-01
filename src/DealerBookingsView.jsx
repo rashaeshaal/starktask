@@ -54,9 +54,19 @@ export default function DealerBookingsView({
   const isSalesPerson = userDept === 'sales' || ['CSO', 'SSM', 'ASM', 'Sales Coordinator', 'Sales Executive', 'Executive Director', 'Director Operations'].includes(userRole);
 
   // Scoped datasets
+  const isLeadership = ['cso', 'chief sales officer', 'md', 'managing director', 'gm', 'general manager', 'genaral manager', 'director', 'admin'].some(
+    k => String(currentUser?.role || '').toLowerCase().includes(k)
+  );
   const scopedBookings = useMemo(() => {
-    return filterBookingsByScope(bookings, currentUser, employees);
-  }, [bookings, currentUser, employees]);
+    if (isLeadership) return bookings;
+    const myIds = new Set([currentUser?.id, currentUser?.uid, currentUser?.employeeId].filter(Boolean).map(String));
+    return bookings.filter(b =>
+      myIds.has(String(b.createdByUid || '')) ||
+      myIds.has(String(b.createdBy || '')) ||
+      myIds.has(String(b.assignedToId || '')) ||
+      myIds.has(String(b.salesExecutiveId || ''))
+    );
+  }, [bookings, currentUser, isLeadership]);
 
   const scopedDealers = useMemo(() => filterDealersByScope(dealers, currentUser), [dealers, currentUser]);
 
